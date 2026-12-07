@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Content-/Schema-Tests – Bezugsraum-KBS</title>
+  <style>
+    :root {
+      --bg: #f4f6f4; --paper: #fff; --ink: #1c1e1d; --muted: #5a5f5c;
+      --line: #d5dad6; --ok: #1f6b3a; --err: #9b2c2c;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+    main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; }
+    .summary { font-weight: 650; margin-bottom: 0.75rem; }
+    .result { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; padding: 0.45rem 0.65rem; border-radius: 6px; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; }
+    .result.ok { background: #e7f6ec; color: var(--ok); }
+    .result.err { background: #fdecea; color: var(--err); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Schema / Content / fake-fs</h1>
+    <p class="lead">Ohne Ordnerwahl (SPEC 8a). Läuft automatisch.</p>
+    <section class="panel">
+      <div class="summary" id="summary">Prüfe …</div>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="fake-fs.js"></script>
+  <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/content.js"></script>
+  <script src="../core/admin/fieldtypes/_shared.js"></script>
+  <script src="../core/admin/fieldtypes/text.js"></script>
+  <script src="../core/admin/fieldtypes/textarea.js"></script>
+  <script src="../core/admin/fieldtypes/image.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var passed = 0;
+      var failed = 0;
+
+      function assert(id, ok, detail) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (ok ? 'ok' : 'err');
+        div.textContent = (ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : '');
+        resultsEl.appendChild(div);
+        if (ok) { passed++; } else { failed++; }
+      }
+
+      var seiteSchema = {
+        type: 'seite',
+        label: 'Unterseite',
+        template: 'seite.html',
+        groups: [
+          {
+            label: 'Kopf',
+            fields: [
+              { id: 'kopf_headline', type: 'text', label: 'Überschrift', maxLength: 10, required: true },
+              { id: 'kopf_bild', type: 'image', label: 'Bild' },
+              { id: 'inhalt_text', type: 'textarea', label: 'Text' },
+              { id: 'leistungen', type: 'repeater', label: 'Leistungen' }
+            ]
+          }
+        ]
+      };
+
+      var globalSchema = {
+        label: 'Global',
+        groups: [
+          {
+            label: 'Footer',
+            fields: [
+              { id: 'footer_hinweis', type: 'text', label: 'Hinweis', maxLength: 5 }
+            ]
+          }
+        ]
+      };
+
+      async function run() {
+        assert('fieldtypes.register', typeof KBS.fieldtypes.register === 'function');
+        assert('fieldtypes.list', KBS.fieldtypes.list().sort().join(',') === 'image,text,textarea');
+
+        // read/validate der echten Feldtypen
+        (function () {
+          var ft = KBS.fieldtypes.get('text');
+          var node = ft.render({ id: 't', label: 'T', maxLength: 3, required: true }, 'ab', {});
+          document.body.appendChild(node);
+          assert('text.read', ft.read(node) === 'ab');
+          assert('text.validate required', ft.validate({ id: 't', label: 'T', required: true }, '').length >= 1);
+          assert('text.validate max', ft.validate({ id: 't', label: 'T', maxLength: 3 }, 'abcd').length >= 1);
+          node.remove();
+        })();
+
+        (function () {
+          var ft = KBS.fieldtypes.get('textarea');
+          var node = ft.render({ id: 'a', label: 'A', rows: 2 }, 'x\ny', {});
+          document.body.appendChild(node);
+          assert('textarea.read', ft.read(node) === 'x\ny');
+          node.remove();
+        })();
+
+        (function () {
+          var ft = KBS.fieldtypes.get('image');
+          var node = ft.render({ id: 'b', label: 'B' }, { src: 'media/a.jpg', alt: 'A' }, {});
+          document.body.appendChild(node);
+          var val = ft.read(node);
+          assert('image.read', val.src === 'media/a.jpg' && val.alt === 'A');
+          assert('image.validate empty', ft.validate({ id: 'b', label: 'B', required: true }, { src: '', alt: '' }).length >= 1);
+          node.remove();
+        })();
+
+        KBS.fieldtypes.register('tmp', {
+          render: function () { return document.createElement('span'); },
+          read: function () { return ''; },
+          validate: function () { return []; }
+        });
+        KBS.fieldtypes.unregister('tmp');
+        assert('fieldtypes.unregister', KBS.fieldtypes.list().indexOf('tmp') === -1);
+
+        // fake-fs
+        KBS.fs.seed({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/seite.json': seiteSchema,
+          'schemas/_global.json': globalSchema,
+          'content/global.json': { fields: { footer_hinweis: 'ok' } },
+          'content/pages/a.json': {
+            id: 'a',
+            type: 'seite',
+            title: 'A',
+            slug: 'a',
+            description: '',
+            parent: null,
+            order: 1,
+            inMenu: true,
+            status: 'published',
+            fields: {
+              kopf_headline: 'Kurz',
+              inhalt_text: 'Hallo',
+              orphan_x: 'bleibt'
+            }
+          }
+        });
+
+        assert('fake-fs.exists', await KBS.fs.exists('content/pages/a.json') === true);
+        assert('fake-fs.missing', await KBS.fs.exists('content/pages/nein.json') === false);
+
+        // schema
+        var loaded = await KBS.schema.load('seite');
+        assert('schema.load', loaded.type === 'seite' && KBS.schema.listFields(loaded).length === 4);
+        var types = await KBS.schema.listTypes();
+        assert('schema.listTypes', types.join(',') === 'seite');
+        var g = await KBS.schema.loadGlobal();
+        assert('schema.loadGlobal', KBS.schema.fieldMap(g).footer_hinweis != null);
+
+        var structBad = KBS.schema.checkStructure({ groups: [{ fields: [{ id: 'Bad', type: 'text' }] }] });
+        assert('schema.checkStructure ID', structBad.some(function (m) { return /Feld-ID/.test(m); }));
+
+        // content validate
+        var page = await KBS.content.loadPage('a');
+        var ok = KBS.content.validatePage(page, seiteSchema);
+        assert('validatePage ok', ok.errors.length === 0, 'e=' + ok.errors.map(function (x) { return x.message; }).join(';'));
+        assert('orphans', ok.orphans.join(',') === 'orphan_x');
+
+        var emptyReq = JSON.parse(JSON.stringify(page));
+        emptyReq.fields.kopf_headline = '';
+        var v1 = KBS.content.validatePage(emptyReq, seiteSchema);
+        assert('required', v1.errors.some(function (e) { return /Pflichtfeld/.test(e.message); }));
+
+        var tooLong = JSON.parse(JSON.stringify(page));
+        tooLong.fields.kopf_headline = '12345678901';
+        var v2 = KBS.content.validatePage(tooLong, seiteSchema);
+        assert('maxLength', v2.errors.some(function (e) { return /zu lang/.test(e.message); }));
+
+        var badImg = JSON.parse(JSON.stringify(page));
+        badImg.fields.kopf_bild = { src: '', alt: 'x' };
+        var v3 = KBS.content.validatePage(badImg, seiteSchema);
+        assert('image leer', v3.errors.some(function (e) { return /Bilddatei|src/.test(e.message); }));
+
+        // Repeater: kein Stub → keine Tiefenfehler, Wert bleibt
+        var withRep = JSON.parse(JSON.stringify(page));
+        withRep.fields.leistungen = [{ titel: 'A' }];
+        var v4 = KBS.content.validatePage(withRep, seiteSchema);
+        assert('repeater unbehandelt', v4.errors.length === 0);
+
+        // Speichern trotz Fehler
+        emptyReq.fields.kopf_headline = '';
+        emptyReq.fields.orphan_x = 'bleibt';
+        var saveResult = await KBS.content.savePage(emptyReq, seiteSchema);
+        assert('save trotz Fehler', saveResult.errors.length > 0);
+        var again = await KBS.content.loadPage('a');
+        assert('orphan erhalten', again.fields.orphan_x === 'bleibt' && again.fields.kopf_headline === '');
+
+        // global maxLength
+        var gv = KBS.content.validateGlobal({ fields: { footer_hinweis: 'zu lang!!' } }, globalSchema);
+        assert('global maxLength', gv.errors.length >= 1);
+
+        var pages = await KBS.content.listPages();
+        assert('listPages', pages.length === 1 && pages[0].id === 'a');
+
+        // Kein showDirectoryPicker in fake-fs
+        var src = Function.prototype.toString.call(KBS.fs.pickProject);
+        assert('fake-fs ohne Browser-API', src.indexOf('showDirectoryPicker') === -1);
+
+        summaryEl.textContent = failed === 0
+          ? 'Alle ' + passed + ' Tests grün.'
+          : failed + ' rot, ' + passed + ' grün.';
+      }
+
+      run().catch(function (err) {
+        assert('Lauf', false, String(err && err.stack || err));
+        summaryEl.textContent = failed + ' rot, ' + passed + ' grün.';
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -18,6 +18,9 @@
     directiveOrder[p] = [];
   });
 
+  /** @type {Object.<string, { render: Function, read: Function, validate: Function }>} */
+  var fieldtypeMap = Object.create(null);
+
   /**
    * Einheitliche Leer-Prüfung (SPEC 7.2).
    * 0 gilt als vorhanden.
@@ -112,6 +115,44 @@
       /** Namen in Registrierungsreihenfolge einer Phase. */
       listByPhase: function (phase) {
         return (directiveOrder[phase] || []).slice();
+      }
+    },
+
+    /**
+     * Feldtypen-Register (SPEC 2a / 8a).
+     * register(name, { render(field, value, ctx), read(element), validate(field, value) })
+     */
+    fieldtypes: {
+      register: function (name, impl) {
+        if (!name || typeof name !== 'string') {
+          throw new Error('KBS.fieldtypes.register: Name fehlt');
+        }
+        if (!impl || typeof impl.render !== 'function') {
+          throw new Error('KBS.fieldtypes.register("' + name + '"): render() fehlt');
+        }
+        if (typeof impl.read !== 'function') {
+          throw new Error('KBS.fieldtypes.register("' + name + '"): read() fehlt');
+        }
+        if (typeof impl.validate !== 'function') {
+          throw new Error('KBS.fieldtypes.register("' + name + '"): validate() fehlt');
+        }
+        fieldtypeMap[name] = {
+          render: impl.render,
+          read: impl.read,
+          validate: impl.validate
+        };
+      },
+
+      unregister: function (name) {
+        delete fieldtypeMap[name];
+      },
+
+      get: function (name) {
+        return fieldtypeMap[name] || null;
+      },
+
+      list: function () {
+        return Object.keys(fieldtypeMap);
       }
     }
   };

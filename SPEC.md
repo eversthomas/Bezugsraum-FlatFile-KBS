@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.7.3 (nach Paket B)
+Stand: v0.8.1 (Plan Schritt 3 freigegeben)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -53,12 +53,18 @@ core/
 │   ├── export.js          # Export nach dist/
 │   └── migrate.js         # Migrationen zwischen specVersions
 └── admin/
-    ├── fieldtypes/        # ein Baustein pro Feldtyp
-    │   ├── text.js
-    │   ├── textarea.js
-    │   ├── image.js
-    │   └── repeater.js
-    └── …                  # Oberfläche
+    ├── app.js             # Start und Orchestrierung
+    ├── shell.js           # Layout, Kopfzeile, Meldezeile
+    ├── pages.js           # Seitenliste
+    ├── form.js            # Formular, Dirty-State, Speichern
+    ├── preview.js         # Vorschau (austauschbar)
+    ├── media.js           # Bild-Upload
+    ├── styles.css
+    └── fieldtypes/        # ein Baustein pro Feldtyp
+        ├── text.js
+        ├── textarea.js
+        ├── image.js
+        └── repeater.js    # ab Schritt 3b
 ```
 
 Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `lib` greift nur `fs.js` auf die Browser-API zu.
@@ -71,7 +77,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `l
   Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register Phase für Phase ab. Eine neue Markierung ist eine neue Datei, die sich mit Phase registriert – ohne Änderung an `render.js`.
   Reserviert sind genau die Namen, die im Register stehen (`data-<name>`). Andere `data-`-Attribute werden ignoriert, nicht gewarnt.
 - **Feldtypen:** Jede Datei in `fieldtypes/` meldet sich selbst an:
-  `KBS.fieldtypes.register('text', { render(field, value), read(element), validate(field, value) })`.
+  `KBS.fieldtypes.register('text', { render(field, value, ctx), read(element), validate(field, value) })`.
+  `ctx` liefert Hilfsfunktionen und Zustand (z. B. Medien-Upload, Meldungen, `disabled` im Nur-Lesen-Modus).
   Das Formular kennt keinen einzelnen Feldtyp. Ein neuer Feldtyp ist eine neue Datei und eine neue Zeile in der Tabelle in Abschnitt 5.4.
 - Unbekannte Feldtypen erzeugen eine sichtbare Warnung, keinen Absturz.
 
@@ -367,6 +374,53 @@ Der Renderer setzt in jedem Dokument automatisch:
 
 ---
 
+## 8a. Backend (ab Schritt 3)
+
+### Einstieg und Start
+- `admin.html` im Projektstamm, geöffnet per Doppelklick. Lädt `core/lib/*` und `core/admin/*` als klassische Skripte.
+- Beim Start nacheinander: Browser prüfen (Chrome/Edge) → gespeicherten Projektordner wiederherstellen, sonst „Projektordner wählen“ → `config/site.json` lesen und `specVersion` mit `KBS.specVersion` vergleichen. Bei Abweichung: verständliche Meldung, nur lesen (Migrationen folgen später).
+- Jeder Schritt mit klarer, deutschsprachiger Meldung, falls er scheitert.
+
+### Aufbau der Oberfläche
+Drei Bereiche:
+1. **Seitenliste** links: Baum nach `parent` und `order`, Status sichtbar (Entwurf / veröffentlicht), darüber ein fester Eintrag „Globale Inhalte“.
+2. **Formular** in der Mitte: zuerst die Seiteneigenschaften (`title`, `slug`, `description`, `status`, `inMenu`), dann die Gruppen aus dem Schema mit ihren Feldern.
+3. **Vorschau** rechts: die gerenderte Seite, umschaltbar auf Handy-Breite.
+
+Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt, Hilfetexte direkt am Feld.
+
+### Formular und Feldtypen
+- Jeder Feldtyp ist ein Baustein in `core/admin/fieldtypes/` mit `render(field, value, ctx)` → Element, `read(element)` → Wert, `validate(field, value)` → Liste von Meldungen.
+- Hilfetexte (`help`) stehen sichtbar unter dem Label, nicht versteckt hinter Icons. Gruppen-Hilfen stehen unter der Gruppenüberschrift.
+- `maxLength` mit Zeichenzähler.
+- **Bildfeld:** Datei wählen → per Canvas auf `maxWidth` verkleinern → als bereinigter Dateiname in `content/media/` speichern (bei Namensgleichheit Suffix `-2`, `-3`, …). Vorschaubild im Formular. Alt-Text-Feld direkt darunter. Fehlt der Alt-Text, erscheint ein Hinweis zur Barrierefreiheit.
+- **Slug ändern:** Hinweis, dass sich damit die Adresse der Seite ändert.
+
+### Speichern
+- Ausdrücklicher Button „Speichern“ und `Cmd/Strg+S`. Ungespeicherte Änderungen sind sichtbar markiert. Beim Seitenwechsel oder Schließen mit offenen Änderungen wird nachgefragt.
+- Vor dem Speichern prüft `content.js` gegen das Schema. **Speichern ist trotz Fehlern immer möglich** – niemand soll Arbeit verlieren. Fehler stehen am Feld und in einer Übersicht. Der Export (Schritt 4) wird durch Fehler blockiert.
+- Felder, die im Inhalt stehen, aber nicht mehr im Schema, werden als „verwaist“ angezeigt und beim Speichern unverändert erhalten.
+
+### Vorschau
+- Nutzt `KBS.render.page` mit dem aktuellen, auch ungespeicherten Formularstand, aktualisiert verzögert (ca. 300 ms nach der letzten Eingabe).
+- Warnungen des Renderers erscheinen unter der Vorschau.
+- **Ressourcen in der Vorschau:** Eine Vorschau aus dem Speicher kann relative Pfade nicht auflösen. Das Modul `core/admin/preview.js` ersetzt deshalb Stylesheets, Skripte, Bilder und `url(…)`-Angaben in CSS durch Blob-URLs, die es über `fs.js` lädt. Links in der Vorschau sind deaktiviert. Diese Logik bleibt vollständig in `preview.js`, damit sie später ausgetauscht werden kann.
+
+### Präzisierungen nach dem Plan zu Schritt 3
+- **Noch nicht unterstützte Feldtypen** (z. B. `repeater` in Schritt 3): Das Formular zeigt einen ruhigen Platzhalter („Dieses Feld kann ab einer späteren Version hier bearbeitet werden“). Der Wert wird beim Speichern **unverändert** übernommen. Gleiches gilt für unbekannte Feldtypen, dann zusätzlich mit Warnung.
+- **Wann Fehler erscheinen:** Zeichenzähler laufen live mit. Fehlermeldungen am Feld erscheinen erst beim Verlassen des Feldes oder beim Speichern, nicht bei jedem Tastendruck. Ist ein Fehler einmal sichtbar, verschwindet er live, sobald er behoben ist.
+- **Seiten mit Hinweisen** sind in der Seitenliste markiert, damit „gespeichert mit Hinweisen“ nicht wie „fertig“ wirkt.
+- **Bildschirmbreite:** Schritt 3 ist für Desktop ab ca. 1280 px gebaut. Die Vorschau lässt sich ein- und ausblenden, damit das Formular auf kleineren Bildschirmen Platz bekommt.
+- **Nach einem Bild-Upload** wird die Vorschau sofort aktualisiert, ohne Verzögerung.
+- **Vorschau-Isolation:** Die Vorschau läuft in einem `<iframe sandbox="allow-scripts">` (ohne `allow-same-origin`), damit Skripte aus dem Prototyp laufen, aber nicht auf das Backend zugreifen können. Links werden durch ein in die Vorschau eingefügtes kleines Skript blockiert.
+- **Eine Zuordnung für Vorschau und Export:** Welche Projektdatei hinter einem Pfad der fertigen Seite steckt (`assets/…` → `assets/…`, `media/…` → `content/media/…`), bestimmt eine einzige Funktion in `paths.js` (`KBS.paths.outputToProject`). Vorschau und Export nutzen beide diese Funktion.
+- **Tests ohne Ordnerwahl:** `tests/fake-fs.js` stellt dieselbe Schnittstelle wie `fs.js` bereit, aber im Speicher. Damit lassen sich `content.js` und `schema.js` ohne echten Ordner testen. Das prüft zugleich, dass nur `fs.js` die Browser-API kennt.
+
+### Nicht in Schritt 3
+Seiten anlegen, löschen, sortieren · Repeater (Schritt 3b) · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
+
+---
+
 ## 9. Beispielprojekt `beispiel/` (Testgrundlage)
 
 Eine fiktive „Beispielpraxis“ mit:
@@ -430,3 +484,5 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-07 | Link auf aktuelle Seite = `./`; strukturierter DOM-Vergleich für Tests; Testseiten unter `tests/` | Vorbereitung Schritt 2 |
 | 2026-12-07 | Renderer liefert `{ html, warnings }`; reservierte Direktiv-Namen, fremde `data-`-Attribute bleiben; Definition „leer“; Canonical-Form | Präzisierungen aus dem Bericht zu Schritt 2 |
 | 2026-12-07 | Sichere URLs, verbotene Attribute, einheitliche Leer-Prüfung, Repeater-Gültigkeitsbereich, Partial-Rekursion über Namenskette, eine Pfadkonvention (alles zum Stamm, einmal zur Seite), Direktiven mit Phasen, Test grün nur ohne Warnungen, Unit-Tests | Review von Claude Code zu Schritt 2 |
+| 2026-12-07 | Drei Versionen getrennt (specVersion, KBS.version, SPEC-Stand) | Code nicht an Dokumentrevisionen koppeln |
+| 2026-12-07 | Backend: Speichern trotz Fehlern, Export blockiert bei Fehlern; Vorschau über Blob-URLs in eigenem Modul | keine verlorene Arbeit; austauschbare Vorschau-Technik |

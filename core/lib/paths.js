@@ -366,6 +366,39 @@
     });
   }
 
+  /**
+   * Pfad in der fertigen Seite → Projektdatei (SPEC 8a).
+   * z. B. von ueber-uns/index.html + ../media/a.jpg → content/media/a.jpg
+   * assets/… → assets/…, media/… → content/media/…
+   * @returns {string|null} Projektpfad oder null (externe/leere URL)
+   */
+  function outputToProject(outputPath, url) {
+    var trimmed = stripControlsAndTrim(url);
+    if (!trimmed || isExemptUrl(trimmed)) {
+      return null;
+    }
+    var parts = splitQueryHash(trimmed);
+    if (!parts.path || parts.path.charAt(0) === '#') {
+      return null;
+    }
+
+    var site;
+    if (parts.path.charAt(0) === '/') {
+      site = normalize(parts.path.slice(1));
+    } else {
+      site = resolveFrom(outputPath || 'index.html', parts.path);
+    }
+    // resolveFrom kann trailing slash liefern – Dateipfade ohne
+    site = String(site).replace(/\/+$/, '');
+    if (!site) {
+      return null;
+    }
+    if (site.indexOf('media/') === 0) {
+      return 'content/' + site;
+    }
+    return site;
+  }
+
   KBS.paths = {
     normalize: normalize,
     dirname: dirname,
@@ -381,6 +414,7 @@
     toSitePath: toSitePath,
     fromSitePath: fromSitePath,
     rebaseToSitePaths: rebaseToSitePaths,
-    rewriteDocument: rewriteDocument
+    rewriteDocument: rewriteDocument,
+    outputToProject: outputToProject
   };
 })(typeof window !== 'undefined' ? window.KBS : null);

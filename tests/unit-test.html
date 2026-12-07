@@ -370,6 +370,22 @@
         assert('nbsp erhalten', diff !== null);
       })();
 
+      // outputToProject (SPEC 8a)
+      (function () {
+        assert(
+          'outputToProject assets',
+          KBS.paths.outputToProject('ueber-uns/index.html', '../assets/style.css') === 'assets/style.css'
+        );
+        assert(
+          'outputToProject media',
+          KBS.paths.outputToProject('ueber-uns/index.html', '../media/team.svg') === 'content/media/team.svg'
+        );
+        assert(
+          'outputToProject https',
+          KBS.paths.outputToProject('index.html', 'https://example.com/x') === null
+        );
+      })();
+
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';

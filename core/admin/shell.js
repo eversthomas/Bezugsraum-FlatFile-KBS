@@ -1,0 +1,143 @@
+/**
+ * KBS.admin.shell – Layout: Kopfzeile, Status, drei Bereiche.
+ */
+(function (KBS) {
+  'use strict';
+
+  if (!KBS) {
+    throw new Error('shell.js: kbs.js zuerst laden');
+  }
+
+  KBS.admin = KBS.admin || {};
+
+  function mount(root) {
+    root.innerHTML = '';
+    root.className = '';
+
+    var app = document.createElement('div');
+    app.id = 'kbs-app';
+
+    var header = document.createElement('header');
+    header.className = 'kbs-header';
+    header.innerHTML =
+      '<div class="kbs-brand">Bezugsraum</div>' +
+      '<div class="kbs-project" id="kbs-project-label"></div>' +
+      '<div class="kbs-header-actions">' +
+      '<span class="kbs-dirty" id="kbs-dirty" hidden>● Ungespeichert</span>' +
+      '<button type="button" id="kbs-toggle-preview" class="kbs-btn">Vorschau aus</button>' +
+      '<button type="button" id="kbs-save" class="primary">Speichern</button>' +
+      '</div>';
+
+    var status = document.createElement('div');
+    status.className = 'kbs-status';
+    status.id = 'kbs-status';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+
+    var main = document.createElement('div');
+    main.className = 'kbs-main';
+    main.id = 'kbs-main';
+
+    var pagesPane = document.createElement('aside');
+    pagesPane.className = 'kbs-pane kbs-pages-pane';
+    pagesPane.innerHTML =
+      '<div class="kbs-pane-head">Seiten</div>' +
+      '<div id="kbs-pages-root"></div>';
+
+    var formPane = document.createElement('section');
+    formPane.className = 'kbs-pane kbs-form-pane';
+    formPane.innerHTML =
+      '<div class="kbs-pane-head" id="kbs-form-title">Formular</div>' +
+      '<div class="kbs-form-body" id="kbs-form-root"></div>';
+
+    var previewPane = document.createElement('section');
+    previewPane.className = 'kbs-pane kbs-preview-pane';
+    previewPane.innerHTML =
+      '<div class="kbs-pane-head">' +
+      '<span>Vorschau</span>' +
+      '<div class="kbs-preview-tools">' +
+      '<button type="button" id="kbs-preview-desktop" class="is-active">Desktop</button>' +
+      '<button type="button" id="kbs-preview-phone">Handy</button>' +
+      '</div></div>' +
+      '<div class="kbs-preview-frame-wrap" id="kbs-preview-wrap">' +
+      '<div class="kbs-preview-empty" id="kbs-preview-empty">Vorschau wird vorbereitet …</div>' +
+      '<iframe id="kbs-preview-frame" title="Seitenvorschau" sandbox="allow-scripts" hidden></iframe>' +
+      '</div>' +
+      '<div class="kbs-preview-warnings" id="kbs-preview-warnings"></div>';
+
+    main.appendChild(pagesPane);
+    main.appendChild(formPane);
+    main.appendChild(previewPane);
+
+    app.appendChild(header);
+    app.appendChild(status);
+    app.appendChild(main);
+    root.appendChild(app);
+
+    return {
+      app: app,
+      statusEl: status,
+      dirtyEl: document.getElementById('kbs-dirty'),
+      projectEl: document.getElementById('kbs-project-label'),
+      saveBtn: document.getElementById('kbs-save'),
+      togglePreviewBtn: document.getElementById('kbs-toggle-preview'),
+      pagesRoot: document.getElementById('kbs-pages-root'),
+      formRoot: document.getElementById('kbs-form-root'),
+      formTitle: document.getElementById('kbs-form-title'),
+      previewWrap: document.getElementById('kbs-preview-wrap'),
+      previewFrame: document.getElementById('kbs-preview-frame'),
+      previewEmpty: document.getElementById('kbs-preview-empty'),
+      previewWarnings: document.getElementById('kbs-preview-warnings'),
+      previewDesktopBtn: document.getElementById('kbs-preview-desktop'),
+      previewPhoneBtn: document.getElementById('kbs-preview-phone'),
+      mainEl: main
+    };
+  }
+
+  function showGate(root, title, message, actions) {
+    root.innerHTML = '';
+    document.body.classList.add('kbs-boot');
+    var gate = document.createElement('div');
+    gate.className = 'kbs-gate';
+    var h = document.createElement('h1');
+    h.textContent = title;
+    var p = document.createElement('p');
+    p.textContent = message;
+    var acts = document.createElement('div');
+    acts.className = 'actions';
+    (actions || []).forEach(function (a) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      if (a.primary) {
+        btn.className = 'primary';
+      }
+      btn.textContent = a.label;
+      btn.addEventListener('click', a.onClick);
+      acts.appendChild(btn);
+    });
+    gate.appendChild(h);
+    gate.appendChild(p);
+    gate.appendChild(acts);
+    root.appendChild(gate);
+  }
+
+  function setStatus(ui, text, kind) {
+    ui.statusEl.textContent = text || '';
+    ui.statusEl.classList.remove('is-ok', 'is-warn', 'is-err');
+    if (kind) {
+      ui.statusEl.classList.add('is-' + kind);
+    }
+  }
+
+  function setDirty(ui, dirty) {
+    ui.dirtyEl.hidden = !dirty;
+    ui.saveBtn.disabled = false;
+  }
+
+  KBS.admin.shell = {
+    mount: mount,
+    showGate: showGate,
+    setStatus: setStatus,
+    setDirty: setDirty
+  };
+})(window.KBS);

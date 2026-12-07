@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bezugsraum – Backend</title>
+  <link rel="stylesheet" href="core/admin/styles.css">
+</head>
+<body>
+  <div id="kbs-root"></div>
+
+  <!-- Core lib -->
+  <script src="core/lib/kbs.js"></script>
+  <script src="core/lib/fs.js"></script>
+  <script src="core/lib/paths.js"></script>
+  <script src="core/lib/schema.js"></script>
+  <script src="core/lib/content.js"></script>
+  <script src="core/lib/directives/field.js"></script>
+  <script src="core/lib/directives/html.js"></script>
+  <script src="core/lib/directives/image.js"></script>
+  <script src="core/lib/directives/attr.js"></script>
+  <script src="core/lib/directives/if.js"></script>
+  <script src="core/lib/directives/repeat.js"></script>
+  <script src="core/lib/directives/partial.js"></script>
+  <script src="core/lib/render.js"></script>
+
+  <!-- Admin fieldtypes + UI -->
+  <script src="core/admin/fieldtypes/_shared.js"></script>
+  <script src="core/admin/fieldtypes/text.js"></script>
+  <script src="core/admin/fieldtypes/textarea.js"></script>
+  <script src="core/admin/fieldtypes/image.js"></script>
+  <script src="core/admin/media.js"></script>
+  <script src="core/admin/preview.js"></script>
+  <script src="core/admin/shell.js"></script>
+  <script src="core/admin/pages.js"></script>
+  <script src="core/admin/form.js"></script>
+  <script src="core/admin/app.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      KBS.admin.app.boot();
+    });
+  </script>
+</body>
+</html>

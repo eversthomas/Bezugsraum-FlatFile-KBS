@@ -181,6 +181,12 @@
       return file.text();
     },
 
+    /** @param {string} path @returns {Promise<Blob>} */
+    readBlob: async function (path) {
+      var fileHandle = await getFile(path, false);
+      return fileHandle.getFile();
+    },
+
     /** @param {string} path @returns {Promise<*>} */
     readJSON: async function (path) {
       var text = await fs.readText(path);
