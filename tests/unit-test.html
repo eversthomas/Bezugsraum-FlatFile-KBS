@@ -297,12 +297,15 @@
 
       // S16
       (function () {
+        assert('S16 unregister existiert', typeof KBS.directives.unregister === 'function');
         KBS.directives.register('upper', {
           phase: 'value',
           apply: function (e) { e.textContent = 'OK'; }
         });
         var res = r('<p data-upper="x">d</p>');
         assert('S16 Register-Phase', res.doc.querySelector('p').textContent === 'OK');
+        KBS.directives.unregister('upper');
+        assert('S16 upper entfernt', KBS.directives.list().indexOf('upper') === -1);
       })();
 
       // S17 – exists unterscheidet NotFound von anderen Fehlern (Quelltext)
@@ -346,9 +349,9 @@
         assert('Schönheit partialPaths', Object.keys(paths).length === 0);
       })();
 
-      // Schönheit: Version
+      // Schönheit: Datenformat-Version (SPEC §4)
       (function () {
-        assert('Schönheit version', KBS.version === '0.7.1', 'version=' + KBS.version);
+        assert('Schönheit specVersion', KBS.specVersion === 1, 'specVersion=' + KBS.specVersion);
       })();
 
       // Selbst-Link über Stamm-Form → ./

@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.7.2 (nach Paket B)
+Stand: v0.7.3 (nach Paket B)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -130,7 +130,12 @@ Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklu
 }
 ```
 
-- `specVersion`: Version dieses Vertrags. Der Core prüft sie beim Laden.
+- `specVersion`: Version des Datenformats (ganze Zahl). Der Core prüft sie beim Laden.
+
+**Drei Versionen, nicht verwechseln:**
+- `specVersion` (ganze Zahl, z. B. `1`) – Version des Datenformats. Steht in `site.json` und als `KBS.specVersion` im Core. Ändert sich nur bei Formatänderungen und löst Migrationen aus.
+- `KBS.version` (z. B. `0.1.0`) – Version des Core-Codes. Wird bei Releases erhöht, unabhängig vom Stand dieses Dokuments.
+- Der „Stand“ oben in diesem Dokument – nur Überarbeitungsstand der SPEC. Kein Code prüft ihn.
 - `baseUrl`: optional, z. B. `https://www.beispiel.de`, für spätere Sitemap und Canonical-Links.
 
 ---
@@ -289,9 +294,11 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 - `global.<feld>` – z. B. `global.footer_adresse`
 - `site.name`, `site.language`
 - `nav` – Liste der Menüseiten für `data-repeat="nav"`. Jedes Element hat `title`, `url` und `current` (`"page"` bei der aktuellen Seite, sonst leer).
-- `home` – URL der Startseite, relativ zur aktuellen Seite. Für Logo- oder Brand-Links: `<a href="../../index.html" data-attr="href:home">`.
+- `home` – URL der Startseite. Für Logo- oder Brand-Links: `<a href="../../index.html" data-attr="href:home">`.
 
-**URL-Konvention für alle internen Links (`nav[].url`, `home`):**
+`nav[].url` und `home` liegen im Kontext in Stamm-Form vor (siehe 7.5). Die Tabelle unten beschreibt, was **in der fertigen Ausgabe** steht, nachdem der Renderer einmal auf die Ausgabeseite umgerechnet hat.
+
+**URL-Konvention für alle internen Links in der Ausgabe (`nav[].url`, `home`):**
 - immer relativ zur gerade gerenderten Seite,
 - immer mit abschließendem `/`,
 - Startseite = Website-Stamm.

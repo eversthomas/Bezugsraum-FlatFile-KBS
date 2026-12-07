@@ -51,7 +51,8 @@
   }
 
   var KBS = {
-    version: '0.7.1',
+    version: '0.1.0',
+    specVersion: 1,
 
     isEmpty: isEmpty,
 
@@ -86,6 +87,18 @@
         if (directiveOrder[phase].indexOf(name) === -1) {
           directiveOrder[phase].push(name);
         }
+      },
+
+      unregister: function (name) {
+        if (!directiveMap[name]) {
+          return;
+        }
+        var phase = directiveMap[name].phase;
+        var idx = directiveOrder[phase].indexOf(name);
+        if (idx !== -1) {
+          directiveOrder[phase].splice(idx, 1);
+        }
+        delete directiveMap[name];
       },
 
       get: function (name) {
