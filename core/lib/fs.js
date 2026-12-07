@@ -339,6 +339,18 @@
       var parentPath = parts.slice(0, -1).join('/');
       var parent = parentPath ? await getDirectory(parentPath, false) : requireRoot();
       await parent.removeEntry(name, { recursive: true });
+    },
+
+    /** @param {string} filePath */
+    removeFile: async function (filePath) {
+      var parts = splitPath(filePath);
+      if (!parts.length) {
+        throw new Error('removeFile: leerer Pfad');
+      }
+      var name = parts[parts.length - 1];
+      var parentPath = parts.slice(0, -1).join('/');
+      var parent = parentPath ? await getDirectory(parentPath, false) : requireRoot();
+      await parent.removeEntry(name);
     }
   };
 

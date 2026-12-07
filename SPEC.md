@@ -124,6 +124,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `l
 
 Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklungsartefakt mit von Hand geschriebenen Soll-Ausgaben. Er gehört nicht zur Projektstruktur, wird nie exportiert und vom Backend ignoriert.
 
+`beispiel/` ist ein fester Prüfstand und wird nur zusammen mit `erwartet/` geändert. Für manuelle Tests dient `spielwiese/`.
+
 ---
 
 ## 4. config/site.json

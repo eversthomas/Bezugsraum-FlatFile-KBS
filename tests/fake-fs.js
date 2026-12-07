@@ -288,6 +288,21 @@
         throw err;
       }
       delete parent.children[name];
+    },
+
+    removeFile: async function (filePath) {
+      var parts = splitPath(filePath);
+      if (!parts.length) {
+        throw new Error('removeFile: leerer Pfad');
+      }
+      var parent = getNode(parts.slice(0, -1), false);
+      var name = parts[parts.length - 1];
+      if (!parent.children[name] || parent.children[name].kind !== 'file') {
+        var err = new Error('NotFoundError');
+        err.name = 'NotFoundError';
+        throw err;
+      }
+      delete parent.children[name];
     }
   };
 

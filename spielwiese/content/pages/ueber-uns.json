@@ -1,0 +1,19 @@
+{
+  "id": "ueber-uns",
+  "type": "seite",
+  "title": "Über uns",
+  "slug": "ueber-uns",
+  "description": "Lernen Sie das Team der Beispielpraxis kennen.",
+  "parent": null,
+  "order": 2,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "kopf_headline": "Wer wir sind",
+    "kopf_bild": {
+      "src": "media/bildschirmfoto-2026-12-07-um-21-07-24.png",
+      "alt": "Das Team vor der Praxis"
+    },
+    "inhalt_text": "Die Beispielpraxis gibt es seit vielen Jahren in Kamp-Lintfort. Unser Team aus Ärztinnen, Ärzten und MFA nimmt sich Zeit für Gespräche und erklärt Befunde verständlich.\n\nUns ist wichtig, dass Sie sich gesehen fühlen – ob zur akuten Erkrankung, zur Vorsorge oder bei längerfristiger Begleitung."
+  }
+}

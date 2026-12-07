@@ -1,0 +1,19 @@
+{
+  "id": "kontakt",
+  "type": "seite",
+  "title": "Kontakt",
+  "slug": "kontakt",
+  "description": "So erreichen Sie die Beispielpraxis in Kamp-Lintfort.",
+  "parent": null,
+  "order": 3,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "kopf_headline": "Sprechen Sie uns an",
+    "kopf_bild": {
+      "src": "media/praxis.svg",
+      "alt": "Eingang der Beispielpraxis"
+    },
+    "inhalt_text": "Telefonisch erreichen Sie uns werktags während der Sprechzeiten. Für Rezepte und Überweisungen nutzen Sie bitte unser Kontaktformular auf der Live-Website oder rufen Sie kurz an.\n\nAdresse: Musterstraße 1, 47475 Kamp-Lintfort\nTelefon: 02842 000000"
+  }
+}

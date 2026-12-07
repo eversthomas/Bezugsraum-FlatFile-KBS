@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Beispielpraxis</title>
+  <meta name="description" content="Hausarztpraxis in Kamp-Lintfort – persönliche Betreuung für die ganze Familie.">
+  <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+  <div data-partial="header">
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="start.html">Beispielpraxis</a>
+        <nav class="site-nav" aria-label="Hauptnavigation">
+          <a href="start.html" aria-current="page">Start</a>
+          <a href="seite.html">Über uns</a>
+          <a href="seite.html">Kontakt</a>
+        </nav>
+      </div>
+    </header>
+  </div>
+
+  <main>
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <h1 data-field="hero_headline">Gut betreut, nah am Leben</h1>
+          <p class="hero-intro" data-field="hero_intro">Willkommen in der Beispielpraxis. Wir begleiten Sie und Ihre Familie mit Zeit, Klarheit und medizinischer Sorgfalt – mitten in Kamp-Lintfort.</p>
+        </div>
+        <div class="hero-visual" data-if="hero_bild">
+          <img src="../content/media/praxis.svg" alt="Heller Empfangsbereich der Beispielpraxis" data-image="hero_bild" width="800" height="600">
+        </div>
+      </div>
+    </section>
+
+    <section class="leistungen" aria-labelledby="leistungen-heading">
+      <h2 id="leistungen-heading">Leistungen</h2>
+      <div class="leistungen-list" data-repeat="leistungen">
+        <article class="leistung">
+          <h3 data-field="titel">Allgemeinmedizin</h3>
+          <p data-field="text">Untersuchung, Beratung und Behandlung bei akuten und chronischen Beschwerden.</p>
+        </article>
+        <article class="leistung">
+          <h3>Vorsorge</h3>
+          <p>Check-ups und Früherkennung, abgestimmt auf Ihr Alter und Ihre Lebenssituation.</p>
+        </article>
+        <article class="leistung">
+          <h3>Hausbesuche</h3>
+          <p>Wenn der Weg zu uns zu weit ist, kommen wir zu Ihnen nach Hause.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div data-partial="footer">
+    <footer class="site-footer">
+      <div class="wrap">
+        <p class="footer-adresse">Musterstraße 1<br>47475 Kamp-Lintfort</p>
+        <p class="footer-hinweis">Termine nach Vereinbarung</p>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

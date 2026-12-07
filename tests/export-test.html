@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Export-Tests – Bezugsraum-KBS</title>
+  <style>
+    :root {
+      --bg: #f4f6f4; --paper: #fff; --ink: #1c1e1d; --muted: #5a5f5c;
+      --line: #d5dad6; --ok: #1f6b3a; --err: #9b2c2c; --accent: #2c5f4e;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+    main { max-width: 960px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    button {
+      appearance: none; border: 1px solid var(--accent); background: var(--accent); color: #fff;
+      border-radius: 6px; padding: 0.4rem 0.85rem; font: inherit; cursor: pointer;
+    }
+    button.secondary { background: #fff; color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status { font-size: 0.9rem; color: var(--muted); }
+    .status strong { color: var(--ink); }
+    .result {
+      font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9rem;
+      padding: 0.5rem 0.7rem; border-radius: 6px; margin: 0.35rem 0; white-space: pre-wrap; word-break: break-word;
+    }
+    .result.ok { background: #e7f6ec; color: var(--ok); }
+    .result.err { background: #fdecea; color: var(--err); }
+    .result.warn { background: #fff7e0; color: #7a5b00; }
+    .result.info { background: #f0f0ee; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Export-Tests</h1>
+    <p class="lead">
+      Wähle den Ordner <code>beispiel/</code> (Prüfstand). Export nach <code>dist/</code>,
+      Vergleich mit <code>erwartet/</code>, Prüfung fehlender Entwürfe und referenzierter Dateien.
+    </p>
+    <section class="panel">
+      <div class="row">
+        <button type="button" id="btnPick">Projektordner wählen</button>
+        <button type="button" class="secondary" id="btnPermission" disabled>Berechtigung anfordern</button>
+        <button type="button" id="btnRun" disabled>Test starten</button>
+      </div>
+      <p class="status">Ordner: <strong id="folderLabel">nicht gewählt</strong></p>
+    </section>
+    <section class="panel">
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="../core/lib/fs.js"></script>
+  <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/content.js"></script>
+  <script src="../core/lib/directives/field.js"></script>
+  <script src="../core/lib/directives/html.js"></script>
+  <script src="../core/lib/directives/image.js"></script>
+  <script src="../core/lib/directives/attr.js"></script>
+  <script src="../core/lib/directives/if.js"></script>
+  <script src="../core/lib/directives/repeat.js"></script>
+  <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/render.js"></script>
+  <script src="../core/lib/export.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var resultsEl = document.getElementById('results');
+      var folderLabel = document.getElementById('folderLabel');
+      var btnPick = document.getElementById('btnPick');
+      var btnPermission = document.getElementById('btnPermission');
+      var btnRun = document.getElementById('btnRun');
+
+      function clearResults() { resultsEl.innerHTML = ''; }
+      function addResult(text, kind) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (kind || 'info');
+        div.textContent = text;
+        resultsEl.appendChild(div);
+      }
+      function setReady(ok) { btnRun.disabled = !ok; }
+
+      function normalizeText(value) {
+        return String(value).replace(/[ \t\r\n\f\v]+/g, ' ').replace(/^ +| +$/g, '');
+      }
+      function normalizeTree(node) {
+        if (node.nodeType === Node.DOCUMENT_NODE) {
+          normalizeTree(node.documentElement);
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        var children = Array.prototype.slice.call(node.childNodes);
+        var i, child;
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.COMMENT_NODE) node.removeChild(child);
+          else if (child.nodeType === Node.ELEMENT_NODE) normalizeTree(child);
+        }
+        node.normalize();
+        children = Array.prototype.slice.call(node.childNodes);
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.TEXT_NODE) {
+            var t = normalizeText(child.nodeValue);
+            if (!t) node.removeChild(child);
+            else child.nodeValue = t;
+          }
+        }
+      }
+      function attrMap(el) {
+        var map = Object.create(null);
+        for (var i = 0; i < el.attributes.length; i++) {
+          map[el.attributes[i].name] = el.attributes[i].value;
+        }
+        return map;
+      }
+      function diffNodes(a, b, path) {
+        if (a.nodeType !== b.nodeType) return { path: path, message: 'type' };
+        if (a.nodeType === Node.TEXT_NODE) {
+          return a.nodeValue === b.nodeValue ? null : { path: path, message: JSON.stringify(a.nodeValue) + '!=' + JSON.stringify(b.nodeValue) };
+        }
+        if (a.nodeType !== Node.ELEMENT_NODE) return null;
+        if (a.tagName !== b.tagName) return { path: path, message: a.tagName };
+        var am = attrMap(a), bm = attrMap(b);
+        var keys = Array.from(new Set(Object.keys(am).concat(Object.keys(bm)))).sort();
+        for (var i = 0; i < keys.length; i++) {
+          if (am[keys[i]] !== bm[keys[i]]) {
+            return { path: path + '/@' + keys[i], message: String(am[keys[i]]) + '!=' + String(bm[keys[i]]) };
+          }
+        }
+        var ac = Array.prototype.filter.call(a.childNodes, function (n) { return n.nodeType === 1 || n.nodeType === 3; });
+        var bc = Array.prototype.filter.call(b.childNodes, function (n) { return n.nodeType === 1 || n.nodeType === 3; });
+        if (ac.length !== bc.length) return { path: path, message: 'children ' + ac.length + '!=' + bc.length };
+        for (var c = 0; c < ac.length; c++) {
+          var d = diffNodes(ac[c], bc[c], path + '/' + c);
+          if (d) return d;
+        }
+        return null;
+      }
+      function compareHtml(actual, expected) {
+        var a = new DOMParser().parseFromString(actual, 'text/html');
+        var e = new DOMParser().parseFromString(expected, 'text/html');
+        normalizeTree(a);
+        normalizeTree(e);
+        return diffNodes(a.documentElement, e.documentElement, '/html');
+      }
+
+      function projectToDist(projectPath) {
+        if (!projectPath) return null;
+        if (projectPath.indexOf('content/media/') === 0) {
+          return 'dist/media/' + projectPath.slice('content/media/'.length);
+        }
+        return 'dist/' + projectPath;
+      }
+
+      async function collectMissingRefs(htmlPath, html) {
+        var outputRel = htmlPath.replace(/^dist\//, '');
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var missing = [];
+        var nodes = doc.querySelectorAll('[src], [href], [poster], [srcset]');
+        for (var i = 0; i < nodes.length; i++) {
+          var el = nodes[i];
+          ['src', 'href', 'poster'].forEach(function (attr) {
+            if (!el.hasAttribute(attr) || el.tagName === 'A') return;
+            var proj = KBS.paths.outputToProject(outputRel, el.getAttribute(attr));
+            if (!proj) return;
+            var distPath = projectToDist(proj);
+            missing.push({ path: distPath, raw: el.getAttribute(attr) });
+          });
+        }
+        var out = [];
+        for (var m = 0; m < missing.length; m++) {
+          if (!(await KBS.fs.exists(missing[m].path))) {
+            out.push(missing[m].path + ' (from ' + missing[m].raw + ')');
+          }
+        }
+        return out;
+      }
+
+      async function runTests() {
+        clearResults();
+        addResult('Prüfe Validierung (Export muss bei Fehlern stoppen) …', 'info');
+        var startPath = 'content/pages/start.json';
+        var originalStart = await KBS.fs.readText(startPath);
+        var bad = JSON.parse(originalStart);
+        bad.fields.hero_headline = '';
+        await KBS.fs.writeJSON(startPath, bad);
+        var blocked = await KBS.export.run();
+        await KBS.fs.writeText(startPath, originalStart);
+        if (blocked.ok === false && blocked.errors && blocked.errors.length) {
+          addResult('✓ Export bei Validierungsfehler blockiert', 'ok');
+        } else {
+          addResult('✗ Export hätte bei leerem Pflichtfeld stoppen müssen', 'err');
+        }
+
+        addResult('Lege temporären Entwurf an …', 'info');
+        var draft = {
+          id: 'entwurf', type: 'seite', title: 'Geheim', slug: 'geheim', description: '',
+          parent: null, order: 99, inMenu: false, status: 'draft',
+          fields: { kopf_headline: 'Geheim', inhalt_text: 'nicht exportieren' }
+        };
+        await KBS.fs.writeJSON('content/pages/entwurf.json', draft);
+
+        addResult('Exportiere …', 'info');
+        var result = await KBS.export.run();
+        try {
+          await KBS.fs.removeFile('content/pages/entwurf.json');
+        } catch (e) {
+          addResult('Hinweis: Entwurf-Datei konnte nicht gelöscht werden: ' + e.message, 'warn');
+        }
+
+        if (!result.ok) {
+          addResult('✗ Export fehlgeschlagen: ' + JSON.stringify(result.errors), 'err');
+          return;
+        }
+        addResult('✓ Export ok (' + result.pages.join(', ') + ')', 'ok');
+
+        if (result.skippedDrafts && result.skippedDrafts.indexOf('entwurf') !== -1) {
+          addResult('✓ Entwurf übersprungen', 'ok');
+        } else {
+          addResult('✗ Entwurf nicht in skippedDrafts: ' + JSON.stringify(result.skippedDrafts), 'err');
+        }
+        if (!(await KBS.fs.exists('dist/geheim/index.html'))) {
+          addResult('✓ Kein dist/geheim/', 'ok');
+        } else {
+          addResult('✗ Entwurf wurde nach dist/geheim/ exportiert', 'err');
+        }
+
+        var indexHtml = await KBS.fs.readText('dist/index.html');
+        var ueberHtml = await KBS.fs.readText('dist/ueber-uns/index.html');
+        var d1 = compareHtml(indexHtml, await KBS.fs.readText('erwartet/index.html'));
+        var d2 = compareHtml(ueberHtml, await KBS.fs.readText('erwartet/ueber-uns/index.html'));
+        addResult(d1 ? ('✗ index ↔ erwartet — ' + d1.path + ' ' + d1.message) : '✓ index ↔ erwartet', d1 ? 'err' : 'ok');
+        addResult(d2 ? ('✗ ueber-uns ↔ erwartet — ' + d2.path + ' ' + d2.message) : '✓ ueber-uns ↔ erwartet', d2 ? 'err' : 'ok');
+
+        var miss1 = await collectMissingRefs('dist/index.html', indexHtml);
+        var miss2 = await collectMissingRefs('dist/ueber-uns/index.html', ueberHtml);
+        addResult(miss1.length ? ('✗ Refs index: ' + miss1.join('; ')) : '✓ Refs index vorhanden', miss1.length ? 'err' : 'ok');
+        addResult(miss2.length ? ('✗ Refs ueber-uns: ' + miss2.join('; ')) : '✓ Refs ueber-uns vorhanden', miss2.length ? 'err' : 'ok');
+
+        if (await KBS.fs.exists('dist/assets/style.css')) addResult('✓ assets kopiert', 'ok');
+        else addResult('✗ dist/assets/style.css fehlt', 'err');
+        if (await KBS.fs.exists('dist/media/team.svg') || await KBS.fs.exists('dist/media/praxis.svg')) {
+          addResult('✓ media kopiert', 'ok');
+        } else {
+          addResult('✗ dist/media/ unvollständig', 'err');
+        }
+      }
+
+      async function afterHandle(permission) {
+        var handle = KBS.fs.getHandle();
+        if (!handle) {
+          folderLabel.textContent = 'nicht gewählt';
+          setReady(false);
+          btnPermission.disabled = true;
+          return;
+        }
+        folderLabel.textContent = handle.name + (permission ? ' (' + permission + ')' : '');
+        if (permission === 'granted') {
+          setReady(true);
+          btnPermission.disabled = true;
+        } else {
+          setReady(false);
+          btnPermission.disabled = false;
+          addResult('Permission „' + permission + '“ – bitte anfordern.', 'warn');
+        }
+      }
+
+      btnPick.addEventListener('click', async function () {
+        clearResults();
+        try {
+          var handle = await KBS.fs.pickProject();
+          folderLabel.textContent = handle.name;
+          setReady(true);
+          btnPermission.disabled = true;
+          addResult('Ordner gewählt: ' + handle.name, 'ok');
+        } catch (err) {
+          if (err && err.name === 'AbortError') addResult('Auswahl abgebrochen.', 'warn');
+          else addResult('Fehler: ' + (err && err.message ? err.message : err), 'err');
+        }
+      });
+
+      btnPermission.addEventListener('click', async function () {
+        try {
+          var perm = await KBS.fs.requestPermission();
+          await afterHandle(perm);
+        } catch (err) {
+          addResult('Permission fehlgeschlagen: ' + (err && err.message ? err.message : err), 'err');
+        }
+      });
+
+      btnRun.addEventListener('click', function () {
+        runTests().catch(function (err) {
+          addResult('Fehler: ' + (err && err.stack ? err.stack : err), 'err');
+        });
+      });
+
+      (async function boot() {
+        if (!KBS.fs.isSupported()) {
+          addResult('File System Access API fehlt (Chrome/Edge, file://).', 'err');
+          return;
+        }
+        try {
+          var restored = await KBS.fs.restoreProject();
+          if (restored.handle) await afterHandle(restored.permission);
+        } catch (e) { /* ignore */ }
+      })();
+    })();
+  </script>
+</body>
+</html>

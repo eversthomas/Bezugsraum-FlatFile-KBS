@@ -1,0 +1,42 @@
+{
+  "type": "seite",
+  "label": "Unterseite",
+  "template": "seite.html",
+  "help": "Für alle normalen Inhaltsseiten wie Über uns oder Kontakt.",
+  "groups": [
+    {
+      "label": "Kopfbereich",
+      "help": "Der obere Bereich mit Überschrift und optionalem Bild.",
+      "fields": [
+        {
+          "id": "kopf_headline",
+          "type": "text",
+          "label": "Überschrift",
+          "help": "Kurz und klar, höchstens 60 Zeichen.",
+          "maxLength": 60,
+          "required": true
+        },
+        {
+          "id": "kopf_bild",
+          "type": "image",
+          "label": "Bild",
+          "help": "Querformat, mindestens 1200 px breit. Kann leer bleiben.",
+          "maxWidth": 1600
+        }
+      ]
+    },
+    {
+      "label": "Inhalt",
+      "help": "Der fortlaufende Text der Seite.",
+      "fields": [
+        {
+          "id": "inhalt_text",
+          "type": "textarea",
+          "label": "Text",
+          "help": "Haupttext der Seite. Absätze durch Leerzeilen trennen.",
+          "rows": 10
+        }
+      ]
+    }
+  ]
+}

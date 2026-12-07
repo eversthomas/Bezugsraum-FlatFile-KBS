@@ -1,0 +1,26 @@
+{
+  "label": "Globale Inhalte",
+  "help": "Angaben, die auf allen Seiten erscheinen (vor allem im Footer).",
+  "groups": [
+    {
+      "label": "Footer",
+      "help": "Fußzeile mit Adresse und kurzem Hinweis.",
+      "fields": [
+        {
+          "id": "footer_adresse",
+          "type": "textarea",
+          "label": "Adresse",
+          "help": "Praxisadresse, Zeile für Zeile. Erscheint im Footer jeder Seite.",
+          "rows": 3
+        },
+        {
+          "id": "footer_hinweis",
+          "type": "text",
+          "label": "Hinweis",
+          "help": "Kurzer Zusatz, z. B. zu Terminen oder Erreichbarkeit.",
+          "maxLength": 80
+        }
+      ]
+    }
+  ]
+}

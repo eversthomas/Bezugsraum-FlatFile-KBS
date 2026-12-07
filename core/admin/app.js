@@ -239,6 +239,77 @@
     }
   }
 
+  async function runExport() {
+    if (state.readOnly) {
+      KBS.admin.shell.setStatus(state.ui, 'Nur Lesen: Export ist deaktiviert.', 'warn');
+      return;
+    }
+    if (state.dirty) {
+      var saveFirst = window.confirm(
+        'Es gibt ungespeicherte Änderungen.\n\nOK = zuerst speichern und dann exportieren\nAbbrechen = Export abbrechen'
+      );
+      if (!saveFirst) {
+        return;
+      }
+      var saved = await saveCurrent();
+      if (!saved) {
+        return;
+      }
+    }
+
+    state.ui.exportBtn.disabled = true;
+    state.ui.saveBtn.disabled = true;
+    KBS.admin.shell.setStatus(state.ui, 'Export läuft …', 'warn');
+
+    try {
+      var result = await KBS.export.run({
+        onProgress: function (info) {
+          var msg = info.message || 'Export läuft …';
+          if (info.ratio != null) {
+            msg += ' (' + Math.round(info.ratio * 100) + ' %)';
+          }
+          KBS.admin.shell.setStatus(state.ui, msg, 'warn');
+        }
+      });
+
+      if (!result.ok) {
+        var lines = (result.errors || []).map(function (e) {
+          var field = e.path ? ' · ' + e.path : '';
+          return e.where + field + ': ' + e.message;
+        });
+        KBS.admin.shell.setStatus(
+          state.ui,
+          'Export abgebrochen – ' + lines.length + ' Fehler. ' + lines.slice(0, 3).join(' | '),
+          'err'
+        );
+        return;
+      }
+
+      var summary =
+        'Export fertig: ' +
+        (result.pages || []).length + ' Seiten, ' +
+        (result.files || []).length + ' Einträge in dist/.';
+      if (result.skippedDrafts && result.skippedDrafts.length) {
+        summary += ' Entwürfe übersprungen: ' + result.skippedDrafts.join(', ') + '.';
+      }
+      if (result.warnings && result.warnings.length) {
+        summary += ' ' + result.warnings.length + ' Warnung(en).';
+        KBS.admin.shell.setStatus(state.ui, summary, 'warn');
+      } else {
+        KBS.admin.shell.setStatus(state.ui, summary, 'ok');
+      }
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Export fehlgeschlagen: ' + (err && err.message ? err.message : err),
+        'err'
+      );
+    } finally {
+      state.ui.exportBtn.disabled = false;
+      state.ui.saveBtn.disabled = false;
+    }
+  }
+
   async function enterApp(root) {
     document.body.classList.remove('kbs-boot');
     state.ui = KBS.admin.shell.mount(root);
@@ -247,6 +318,10 @@
 
     state.ui.saveBtn.addEventListener('click', function () {
       saveCurrent();
+    });
+
+    state.ui.exportBtn.addEventListener('click', function () {
+      runExport();
     });
 
     document.addEventListener('keydown', function (ev) {
