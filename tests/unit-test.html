@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Unit-Tests – Bezugsraum-KBS</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --paper: #fff;
+      --ink: #1c1e1d;
+      --muted: #5a5f5c;
+      --line: #d5dad6;
+      --ok: #1f6b3a;
+      --err: #9b2c2c;
+      --accent: #2c5f4e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+    .summary { font-weight: 650; margin-bottom: 0.75rem; }
+    .result {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.85rem;
+      padding: 0.45rem 0.65rem;
+      border-radius: 6px;
+      margin: 0.3rem 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result.ok { background: #e7f6ec; color: var(--ok); }
+    .result.err { background: #fdecea; color: var(--err); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Unit-Tests</h1>
+    <p class="lead">
+      Einzelfälle ohne Ordnerwahl (Paket&nbsp;A: K1, S1–S5, S10). Läuft automatisch beim Öffnen.
+    </p>
+    <section class="panel">
+      <div class="summary" id="summary">Prüfe …</div>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/directives/field.js"></script>
+  <script src="../core/lib/directives/html.js"></script>
+  <script src="../core/lib/directives/image.js"></script>
+  <script src="../core/lib/directives/attr.js"></script>
+  <script src="../core/lib/directives/if.js"></script>
+  <script src="../core/lib/directives/repeat.js"></script>
+  <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/render.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var passed = 0;
+      var failed = 0;
+
+      // ---- Hilfsfunktion aus review-schritt2.md ----------------------------
+
+      /**
+       * Kleiner Render-Helfer ohne Ordnerwahl.
+       * Standard: Unterseite slug „x“. { slug:'index' } = Startseite.
+       */
+      function r(body, fields, o) {
+        fields = fields || {};
+        o = o || {};
+        var page = { id: 'x', slug: o.slug || 'x', title: 'T', fields: fields };
+        var res = KBS.render.page({
+          templateHtml: '<body>' + body,
+          templatePath: 'templates/seite.html',
+          page: page,
+          pages: o.pages || [page],
+          partials: o.partials || {},
+          global: o.global || {},
+          site: { name: 'S' }
+        });
+        return {
+          doc: new DOMParser().parseFromString(res.html, 'text/html'),
+          w: res.warnings,
+          html: res.html
+        };
+      }
+
+      var A = '<a data-attr="href:u">l</a>';
+
+      function assert(id, ok, detail) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (ok ? 'ok' : 'err');
+        div.textContent = (ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : '');
+        resultsEl.appendChild(div);
+        if (ok) {
+          passed++;
+        } else {
+          failed++;
+        }
+      }
+
+      // ---- K1: sichere URLs -----------------------------------------------
+
+      (function () {
+        var res = r(A, { u: 'java\tscript:alert(1)' }, { slug: 'index' });
+        var href = res.doc.querySelector('a').getAttribute('href');
+        assert(
+          'K1 javascript mit Steuerzeichen',
+          href == null && res.w.length >= 1,
+          'href=' + href + ', warnings=' + res.w.length
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: 'javascript:alert(1)' }, { slug: 'index' });
+        assert(
+          'K1 javascript:',
+          res.doc.querySelector('a').getAttribute('href') == null && res.w.length >= 1,
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: 'data:text/html,<h1>x</h1>' }, { slug: 'index' });
+        assert(
+          'K1 data:',
+          res.doc.querySelector('a').getAttribute('href') == null && res.w.length >= 1,
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      // ---- S1: trailing slash bei Slug mit Unterstrich --------------------
+
+      (function () {
+        var pages = [
+          { id: 'x', slug: 'x', title: 'X', inMenu: true, status: 'published', order: 1, fields: {} },
+          { id: 'u', slug: 'ueber_uns', title: 'U', inMenu: true, status: 'published', order: 2, fields: {} }
+        ];
+        var res = r(
+          '<nav data-repeat="nav"><a data-field="title" data-attr="href:url">a</a></nav>',
+          {},
+          { pages: pages }
+        );
+        var links = res.doc.querySelectorAll('nav a');
+        var target = null;
+        for (var i = 0; i < links.length; i++) {
+          if (links[i].textContent === 'U') {
+            target = links[i].getAttribute('href');
+          }
+        }
+        assert('S1 trailing slash ueber_uns', target === '../ueber_uns/', 'href=' + target);
+      })();
+
+      // ---- S2: Template-Pfad ohne ./ --------------------------------------
+
+      (function () {
+        var res = r('<img src="bild.jpg">');
+        var src = res.doc.querySelector('img').getAttribute('src');
+        assert('S2 relativ zur Template-Datei', src === '../templates/bild.jpg', 'src=' + src);
+      })();
+
+      // ---- S3: absolute / besondere URLs ----------------------------------
+
+      (function () {
+        var res = r(A, { u: '//cdn.example.com/a.js' });
+        assert(
+          'S3 protocol-relative',
+          res.doc.querySelector('a').getAttribute('href') === '//cdn.example.com/a.js',
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: ' https://example.com/a' });
+        assert(
+          'S3 https getrimmt',
+          res.doc.querySelector('a').getAttribute('href') === 'https://example.com/a',
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: 'x.html?u=https://a.de/b' });
+        var href = res.doc.querySelector('a').getAttribute('href');
+        assert(
+          'S3 Query unverändert',
+          href === '../x.html?u=https://a.de/b',
+          'href=' + href
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: '?a=1' });
+        assert(
+          'S3 nur Query',
+          res.doc.querySelector('a').getAttribute('href') === '?a=1',
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      (function () {
+        var res = r(A, { u: '/impressum/' });
+        assert(
+          'S3 Stamm-Pfad mit Slash',
+          res.doc.querySelector('a').getAttribute('href') === '../impressum/',
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      // ---- S4: Inhaltswert kontakt/ wird umgerechnet ---------------------
+
+      (function () {
+        var res = r(A, { u: 'kontakt/' });
+        assert(
+          'S4 kontakt/ von Unterseite',
+          res.doc.querySelector('a').getAttribute('href') === '../kontakt/',
+          'href=' + res.doc.querySelector('a').getAttribute('href')
+        );
+      })();
+
+      // ---- S5: srcset entfernen bei data-image ----------------------------
+
+      (function () {
+        var res = r(
+          '<img data-image="b" src="../assets/d.jpg" srcset="../assets/d.jpg 2x" width="1" height="1">',
+          { b: { src: 'media/a.jpg', alt: 'A' } }
+        );
+        var img = res.doc.querySelector('img');
+        assert(
+          'S5 kein srcset',
+          img && !img.hasAttribute('srcset') && !img.hasAttribute('sizes') &&
+            !img.hasAttribute('width') && !img.hasAttribute('height') &&
+            img.getAttribute('src') === '../media/a.jpg',
+          'srcset=' + img.getAttribute('srcset') + ' src=' + img.getAttribute('src')
+        );
+      })();
+
+      // ---- S10: verbotene Attribute ---------------------------------------
+
+      (function () {
+        var res = r('<a data-attr="onclick:u">a</a>', { u: 'alert(1)' });
+        var a = res.doc.querySelector('a');
+        assert(
+          'S10 kein onclick',
+          !a.hasAttribute('onclick') && res.w.length >= 1,
+          'onclick=' + a.getAttribute('onclick') + ', warnings=' + res.w.length
+        );
+      })();
+
+      (function () {
+        var res = r('<iframe data-attr="srcdoc:u"></iframe>', { u: '<script>alert(1)</script>' });
+        var el = res.doc.querySelector('iframe');
+        assert(
+          'S10 kein srcdoc',
+          el && !el.hasAttribute('srcdoc') && res.w.length >= 1,
+          'srcdoc=' + (el && el.getAttribute('srcdoc'))
+        );
+      })();
+
+      summaryEl.textContent = failed === 0
+        ? 'Alle ' + passed + ' Tests grün.'
+        : failed + ' rot, ' + passed + ' grün.';
+    })();
+  </script>
+</body>
+</html>

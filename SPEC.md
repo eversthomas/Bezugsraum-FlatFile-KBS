@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.6 (nach Schritt 2)
+Stand: v0.7.1 (nach Paket A)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -66,12 +66,14 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `l
 ### Register statt fester Verdrahtung
 
 - **Direktiven:** Jede Datei in `directives/` meldet sich selbst an:
-  `KBS.directives.register('field', { apply(element, value, context) { … } })`.
-  Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register ab. Eine neue Markierung ist eine neue Datei.
+  `KBS.directives.register('field', { phase: 'value', apply(element, context) { … } })`.
+  Phasen in fester Reihenfolge: `partial` → `structure` (repeat) → `condition` (if) → `value` (field, html, image, attr). Danach folgt die Pfad-Umrechnung durch den Renderer selbst. Innerhalb einer Phase gilt die Reihenfolge der Registrierung.
+  Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register Phase für Phase ab. Eine neue Markierung ist eine neue Datei, die sich mit Phase registriert – ohne Änderung an `render.js`.
+  Reserviert sind genau die Namen, die im Register stehen (`data-<name>`). Andere `data-`-Attribute werden ignoriert, nicht gewarnt.
 - **Feldtypen:** Jede Datei in `fieldtypes/` meldet sich selbst an:
   `KBS.fieldtypes.register('text', { render(field, value), read(element), validate(field, value) })`.
   Das Formular kennt keinen einzelnen Feldtyp. Ein neuer Feldtyp ist eine neue Datei und eine neue Zeile in der Tabelle in Abschnitt 5.4.
-- Unbekannte Markierungen oder Feldtypen erzeugen eine sichtbare Warnung, keinen Absturz.
+- Unbekannte Feldtypen erzeugen eine sichtbare Warnung, keinen Absturz.
 
 ### Migrationen
 
@@ -252,8 +254,8 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 |---|---|
 | `data-field="hero_headline"` | ersetzt den Textinhalt des Elements (HTML-escaped). Jeder Zeilenumbruch aus `textarea` wird zu `<br>`, auch doppelte (`\n\n` → `<br><br>`). Es entstehen keine zusätzlichen Absätze – echte Absätze sind Aufgabe von `richtext`. |
 | `data-html="inhalt_text"` | ersetzt den Inhalt als HTML (nur für `richtext`) |
-| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width` und `height`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. |
-| `data-attr="href:url; title:titel"` | setzt beliebige Attribute aus Werten. Leere Werte entfernen das Attribut. |
+| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width`, `height`, `srcset` und `sizes`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. Ist der Wert leer, wird das ganze `<img>` entfernt (mit Warnung, falls das Feld `required` ist) – ein Dummy-Bild bleibt nie stehen. |
+| `data-attr="href:url; title:titel"` | setzt Attribute aus Werten. Leere Werte (siehe „leer“) entfernen das Attribut. Ungültige Attributnamen erzeugen eine Warnung, keinen Abbruch. Verboten sind Attribute, die mit `on` beginnen, sowie `srcdoc` – sie werden mit Warnung übersprungen. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
 | `data-partial="header"` | ersetzt das Element vollständig durch den Inhalt von `templates/partials/header.html`. Das Platzhalter-Element selbst (inklusive seiner Attribute) verschwindet. Ein Partial darf mehrere Wurzelelemente haben. |
@@ -262,7 +264,17 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
 **Reservierte Namen:** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`. Nur diese sind Direktiven. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
 
-**Was als „leer“ gilt** (für `data-if` und für die Prüfung von Pflichtfeldern): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Bildobjekt ohne `src`. Die Zahl `0` gilt als vorhanden.
+**Was als „leer“ gilt** (für `data-if`, `data-attr`, `data-image` und für die Prüfung von Pflichtfeldern – überall dieselbe Funktion): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Objekt ohne Schlüssel, ein Objekt mit Schlüssel `src`, aber leerem `src` oder ein Objekt nur mit `alt`. Die Zahl `0` gilt als vorhanden.
+
+**Sichere URLs:** Für URL-Attribute (`href`, `src`, `action`, `formaction`, `poster`, `cite`) aus Inhaltswerten werden vor der Prüfung Steuerzeichen und Leerraum am Rand entfernt. Erlaubt sind nur relative Pfade sowie `http:`, `https:`, `mailto:`, `tel:` und Anker (`#…`). Alles andere (z. B. `javascript:`, `data:`) wird mit Warnung entfernt.
+
+**Werte, die nicht passen, warnen immer:** ein fehlender Schlüssel, ein Objekt in `data-field`, keine Liste in `data-repeat`, ein verschachtelter Repeater („verschachtelte Repeater sind in v1 nicht erlaubt“).
+
+**Gültigkeitsbereich im Repeater:** Innerhalb eines `data-repeat` beziehen sich Namen ohne Präfix nur auf das aktuelle Element. Es gibt keinen Rückgriff auf Felder der Seite. Erreichbar bleiben `page.*`, `global.*`, `site.*`, `home`.
+
+**Partials:** Ein Partial wird in einen `<template>`-Wrapper geparst, damit auch Tabellenzeilen und andere Fragmente erhalten bleiben. Rekursionsschutz über die Kette der eingebundenen Namen: Taucht ein Name in seiner eigenen Kette erneut auf, wird mit Warnung abgebrochen. Maximale Tiefe 10. Die Anzahl gleicher Partials auf einer Seite ist unbegrenzt.
+
+**`data-html`:** Markierungen innerhalb eingefügter HTML-Inhalte werden nicht ausgewertet. Die Bereinigung des HTML selbst folgt mit dem Feldtyp `richtext`.
 
 **Reihenfolge beim Rendern:** zuerst `data-partial` (rekursiv, damit Partials selbst Markierungen enthalten dürfen), danach `data-repeat`, `data-if`, dann alle übrigen Markierungen, zuletzt die Pfad-Umrechnung.
 
@@ -313,6 +325,18 @@ Der Renderer setzt in jedem Dokument automatisch:
 
 - Pfade sind **immer relativ zu der Datei geschrieben, in der sie stehen**: in `templates/start.html` also `../assets/style.css`, in `templates/partials/header.html` entsprechend `../../assets/logo.svg`. So sieht jede Datei direkt im Browser richtig aus.
 - Der Renderer rechnet Pfade aus Partials zuerst relativ zur Partial-Datei auf, bevor er sie in die Seite einsetzt.
+
+**Interne Konvention (eine einzige Regel, keine Heuristik):**
+1. Beim Einlesen werden alle relativen Pfade in Templates und Partials sofort auf den **Website-Stamm** umgerechnet (`../assets/a.css` in `templates/start.html` → `assets/a.css`). Pfade ohne `./` gelten dabei ebenfalls als relativ zur Datei.
+2. Inhaltswerte (`media/…`, `kontakt/`), `nav[].url` und `home` sind ebenfalls relativ zum Website-Stamm.
+3. Ganz am Ende wird jeder Pfad **genau einmal** relativ zur Ausgabeseite umgerechnet.
+- Nie umgerechnet werden: `http:`, `https:`, protokollrelative URLs (`//…`), `#…`, `mailto:`, `tel:`, `data:`.
+- Query (`?…`) und Anker (`#…`) werden vor der Umrechnung abgetrennt und danach unverändert wieder angehängt.
+- Ein abschließender `/` bleibt immer erhalten.
+- Die Umrechnung gilt für `src`, `href`, `poster`, `action` und jeden Eintrag in `srcset`.
+- Ein Pfad, der mit `/` beginnt, gilt als relativ zum Website-Stamm.
+- **Stamm-Form interner Seiten-URLs:** Startseite `/`, Unterseiten `<slug>/`. Die Umrechnung auf die Ausgabeseite ergibt bei identischem Ziel automatisch `./`. Dafür gibt es keine Sonderbehandlung – es ist das normale Ergebnis der relativen Berechnung.
+- Protokollrelative URLs (`//…`) gelten auch in Inhaltswerten als sicher.
 - Der Renderer rechnet alle relativen `src`/`href`-Angaben auf den Speicherort der Ausgabeseite um.
 - Nicht umgerechnet werden: absolute URLs (`https://`), `#…`, `mailto:`, `tel:`, `data:`.
 - Bildwerte aus Inhalten (`media/…`) sind relativ zum Website-Stamm und werden ebenfalls passend umgerechnet.
@@ -363,7 +387,9 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 
 - Testseiten liegen im Repository-Stamm unter `tests/` und werden wie das Backend per Doppelklick geöffnet.
 - Sie nutzen ausschließlich die Core-Module, keine eigenen Kopien davon.
-- `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`.
+- `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`. Eine Seite ist nur grün, wenn die Struktur gleich ist **und** keine Warnungen auftreten. Das gerenderte HTML wird immer angezeigt, auch bei ✗.
+- `tests/unit-test.html` – kleine Einzelfälle ohne Ordnerwahl (Randfälle von Pfaden, Direktiven, Sicherheit). Jeder Befund aus einem Review bekommt hier einen Testfall, bevor er behoben wird.
+- Beim Vergleich wird nach dem Entfernen von Kommentaren `normalize()` aufgerufen. `&nbsp;` bleibt als eigenes Zeichen erhalten.
 
 ---
 
@@ -392,3 +418,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-07 | Präzisierungen nach Schritt 1: URL-Konvention, `home`, Partial-Semantik, Pfadbasis, Render-Reihenfolge, `textarea` nur `<br>`, `data-image` entfernt `width`/`height`, `erwartet/` als Entwicklungsartefakt | Unklarheiten aus dem Cursor-Bericht |
 | 2026-12-07 | Link auf aktuelle Seite = `./`; strukturierter DOM-Vergleich für Tests; Testseiten unter `tests/` | Vorbereitung Schritt 2 |
 | 2026-12-07 | Renderer liefert `{ html, warnings }`; reservierte Direktiv-Namen, fremde `data-`-Attribute bleiben; Definition „leer“; Canonical-Form | Präzisierungen aus dem Bericht zu Schritt 2 |
+| 2026-12-07 | Sichere URLs, verbotene Attribute, einheitliche Leer-Prüfung, Repeater-Gültigkeitsbereich, Partial-Rekursion über Namenskette, eine Pfadkonvention (alles zum Stamm, einmal zur Seite), Direktiven mit Phasen, Test grün nur ohne Warnungen, Unit-Tests | Review von Claude Code zu Schritt 2 |

@@ -1,5 +1,5 @@
 /**
- * data-image – src/alt aus Bildobjekt setzen, width/height entfernen.
+ * data-image – src/alt setzen; width, height, srcset, sizes entfernen (SPEC 7.2).
  * Wert: { src: "media/…", alt: "…" } (src relativ zum Website-Stamm).
  */
 (function (KBS) {
@@ -15,14 +15,30 @@
       }
       if (element.tagName !== 'IMG') {
         if (context && context.warnings) {
-          context.warnings.push('data-image: erwartet <img>, gefunden <' + element.tagName.toLowerCase() + '>');
+          context.warnings.push(
+            'data-image: erwartet <img>, gefunden <' + element.tagName.toLowerCase() + '>'
+          );
         }
         return;
       }
-      element.setAttribute('src', value.src != null ? String(value.src) : '');
+
+      var src = value.src != null ? String(value.src) : '';
+      if (src) {
+        var safe = KBS.paths.sanitizeSafeUrl(src, context && context.warnings);
+        if (safe == null) {
+          element.removeAttribute('src');
+        } else {
+          element.setAttribute('src', safe);
+        }
+      } else {
+        element.setAttribute('src', '');
+      }
+
       element.setAttribute('alt', value.alt != null ? String(value.alt) : '');
       element.removeAttribute('width');
       element.removeAttribute('height');
+      element.removeAttribute('srcset');
+      element.removeAttribute('sizes');
     }
   });
 })(window.KBS);

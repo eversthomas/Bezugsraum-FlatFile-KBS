@@ -1,11 +1,34 @@
 /**
  * KBS.paths – relative Pfade (SPEC 7.5) und interne URLs (SPEC 7.3).
+ *
+ * Interne Konvention (keine Heuristik):
+ * 1. Template-/Partial-Pfade sofort auf den Website-Stamm umrechnen.
+ * 2. Inhaltswerte, nav[].url und home sind ebenfalls stamm-relativ.
+ * 3. Am Ende genau einmal relativ zur Ausgabeseite umrechnen.
  */
 (function (KBS) {
   'use strict';
 
   if (!KBS) {
     throw new Error('KBS.paths: Bitte kbs.js zuerst laden');
+  }
+
+  /** Attribute, deren Werte Pfade/URLs sind. */
+  var PATH_ATTRS = ['src', 'href', 'poster', 'action'];
+
+  /** URL-Attribute aus Inhaltswerten (sichere URLs, SPEC 7.2). */
+  var SAFE_URL_ATTRS = {
+    href: true,
+    src: true,
+    action: true,
+    formaction: true,
+    poster: true,
+    cite: true
+  };
+
+  /** Steuerzeichen und Rand-Leerraum entfernen. */
+  function stripControlsAndTrim(value) {
+    return String(value).replace(/[\u0000-\u001F\u007F]/g, '').trim();
   }
 
   /** Pfad normalisieren (POSIX, ohne führendes '/'). */
@@ -40,38 +63,95 @@
 
   /**
    * Relativen Pfad gegen eine Basis-Datei auflösen → Standort im Projekt.
-   * @param {string} baseFile z. B. templates/start.html
-   * @param {string} relative z. B. ../assets/style.css
+   * Erhält einen abschließenden '/' am Ergebnis, wenn der Input ihn hatte.
    */
   function resolveFrom(baseFile, relative) {
-    return normalize(dirname(baseFile) + '/' + relative);
+    var wantSlash = /\/$/.test(relative) && relative !== '/';
+    var site = normalize(dirname(baseFile) + '/' + relative);
+    if (wantSlash && site) {
+      return site + '/';
+    }
+    if (wantSlash && !site) {
+      return '/';
+    }
+    return site;
   }
 
   /**
-   * Relativen Link von einer Ausgabedatei zu einem Projektpfad.
-   * @param {string} fromFile z. B. ueber-uns/index.html
-   * @param {string} toPath z. B. assets/style.css
+   * Query und Anker abtrennen (vor der Pfad-Umrechnung).
+   */
+  function splitQueryHash(url) {
+    var hash = '';
+    var query = '';
+    var s = String(url);
+    var hi = s.indexOf('#');
+    if (hi >= 0) {
+      hash = s.slice(hi);
+      s = s.slice(0, hi);
+    }
+    var qi = s.indexOf('?');
+    if (qi >= 0) {
+      query = s.slice(qi);
+      s = s.slice(0, qi);
+    }
+    return { path: s, query: query, hash: hash };
+  }
+
+  /**
+   * Relativen Link von einer Ausgabedatei zu einem Stamm-Pfad.
+   * Erhält abschließenden '/'. '/' oder '' = Website-Stamm.
    */
   function relativeBetween(fromFile, toPath) {
+    if (toPath === './' || toPath === '.') {
+      return './';
+    }
+
+    var wantSlash = false;
+    var raw = String(toPath);
+
+    if (raw === '/' || raw === '') {
+      wantSlash = true;
+      raw = '';
+    } else {
+      if (raw.charAt(0) === '/') {
+        raw = raw.slice(1);
+      }
+      wantSlash = /\/$/.test(raw);
+      if (wantSlash) {
+        raw = raw.replace(/\/+$/, '');
+      }
+    }
+
     var fromDir = dirname(fromFile);
     var fromParts = fromDir ? fromDir.split('/') : [];
-    var toParts = normalize(toPath).split('/').filter(Boolean);
+    var toNorm = normalize(raw);
+    var toParts = toNorm ? toNorm.split('/') : [];
+
     var i = 0;
     while (i < fromParts.length && i < toParts.length && fromParts[i] === toParts[i]) {
       i++;
     }
     var ups = fromParts.length - i;
     var rest = toParts.slice(i).join('/');
+    var result;
     if (ups === 0) {
-      return rest || './';
+      result = rest || './';
+    } else {
+      result = '../'.repeat(ups) + rest;
     }
-    return '../'.repeat(ups) + rest;
+
+    if (wantSlash) {
+      if (result === './') {
+        return './';
+      }
+      if (!/\/$/.test(result)) {
+        result += '/';
+      }
+    }
+    return result;
   }
 
-  /**
-   * Ausgabepfad einer Seite im Export (ohne dist/-Präfix).
-   * Startseite → index.html, sonst <slug>/index.html
-   */
+  /** Ausgabepfad einer Seite (ohne dist/-Präfix). */
   function outputPathForPage(page) {
     if (!page || !page.slug) {
       throw new Error('paths.outputPathForPage: page.slug fehlt');
@@ -83,33 +163,24 @@
   }
 
   /**
-   * Interne URL von fromPage nach toPage (SPEC 7.3).
-   * Immer mit trailing slash; Selbst-Link = ./
+   * Seiten-URL relativ zum Website-Stamm (Konvention Schritt 2/3).
+   * Selbst-Link bleibt './' (wird bei der finalen Umrechnung nicht angefasst).
+   * Startseite = '/'.
    */
   function pageUrl(fromPage, toPage) {
     if (!fromPage || !toPage) {
       throw new Error('paths.pageUrl: fromPage/toPage fehlen');
     }
-    // Link auf die gerade gerenderte Seite selbst
     if (fromPage.id === toPage.id || fromPage.slug === toPage.slug) {
       return './';
     }
-
-    var fromOut = outputPathForPage(fromPage);
-    var fromDir = dirname(fromOut);
-    var depth = fromDir ? fromDir.split('/').length : 0;
-    var prefix = depth ? '../'.repeat(depth) : '';
-
     if (toPage.slug === 'index') {
-      // Startseite = Website-Stamm
-      return depth ? prefix : './';
+      return '/';
     }
-    return prefix + toPage.slug + '/';
+    return toPage.slug + '/';
   }
 
-  /**
-   * URL der Startseite relativ zur aktuellen Seite (= home).
-   */
+  /** home = URL der Startseite (stamm-relativ bzw. './' auf der Startseite). */
   function homeUrl(fromPage, pages) {
     var start = null;
     if (pages && pages.length) {
@@ -126,94 +197,179 @@
     return pageUrl(fromPage, start);
   }
 
-  /** Absolute / besondere URLs nicht umrechnen. */
-  function isExemptUrl(url) {
-    if (!url || typeof url !== 'string') {
-      return true;
-    }
-    if (url.charAt(0) === '#') {
-      return true;
-    }
-    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(url)) {
-      // https:, mailto:, tel:, data:, …
-      return true;
-    }
-    return false;
-  }
-
   /**
-   * Erkennung von nav/home-URLs, die schon output-relativ sind
-   * und nicht nochmals gegen das Template aufgelöst werden dürfen.
+   * Nie umrechnen: http(s), //…, #…, mailto:, tel:, data:, leere Sonderfälle.
    */
-  function isInternalNavUrl(url) {
-    if (url === './' || url === '.') {
+  function isExemptUrl(url) {
+    if (url == null) {
       return true;
     }
-    // nur Aufstiege: ../ oder ../../
-    if (/^(?:\.\.\/)+$/.test(url)) {
+    var u = String(url);
+    if (u === '') {
       return true;
     }
-    // optional ../… dann slug/
-    if (/^(?:\.\.\/)*[a-z0-9-]+\/$/.test(url)) {
+    if (u.charAt(0) === '#') {
+      return true;
+    }
+    if (u.indexOf('//') === 0) {
+      return true;
+    }
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(u)) {
       return true;
     }
     return false;
   }
 
   /**
-   * Alle relativen src/href in einem Teilbaum von baseFile
-   * auf Standort-Pfade (Projektwurzel-relativ) umschreiben.
-   * Wird beim Einsetzen von Partials genutzt.
+   * Sichere URL aus Inhaltswert (SPEC 7.2).
+   * @returns {string|null} bereinigte URL oder null (= Attribut entfernen)
+   */
+  function sanitizeSafeUrl(raw, warnings) {
+    var cleaned = stripControlsAndTrim(raw);
+    if (cleaned === '') {
+      return null;
+    }
+    if (cleaned.charAt(0) === '#') {
+      return cleaned;
+    }
+    if (/^(https?|mailto|tel):/i.test(cleaned)) {
+      return cleaned;
+    }
+    // Protokollrelativ erlauben (wird bei Pfad-Umrechnung ausgenommen)
+    if (cleaned.indexOf('//') === 0) {
+      return cleaned;
+    }
+    // Jedes andere Schema (javascript:, data:, …) ablehnen
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(cleaned)) {
+      if (warnings) {
+        warnings.push('Unsichere URL entfernt: „' + cleaned.slice(0, 40) + '“');
+      }
+      return null;
+    }
+    // relativer Pfad
+    return cleaned;
+  }
+
+  function isSafeUrlAttr(name) {
+    return !!SAFE_URL_ATTRS[String(name).toLowerCase()];
+  }
+
+  /**
+   * Einzelnen URL-Wert von Datei-relativ → Website-Stamm.
+   */
+  function toSitePath(baseFile, url) {
+    var trimmed = stripControlsAndTrim(url);
+    if (isExemptUrl(trimmed)) {
+      return trimmed;
+    }
+    if (trimmed === './' || trimmed === '.') {
+      return './';
+    }
+
+    var parts = splitQueryHash(trimmed);
+    if (!parts.path) {
+      // nur ?query oder leer + hash
+      return trimmed;
+    }
+
+    var path = parts.path;
+    var site;
+    if (path.charAt(0) === '/') {
+      var wantSlash = /\/$/.test(path);
+      site = normalize(path.slice(1));
+      if (wantSlash) {
+        site = site ? site + '/' : '/';
+      }
+    } else {
+      site = resolveFrom(baseFile, path);
+    }
+    return site + parts.query + parts.hash;
+  }
+
+  /**
+   * Einzelnen stamm-relativen URL-Wert → relativ zur Ausgabeseite.
+   */
+  function fromSitePath(outputFile, url) {
+    if (url == null) {
+      return url;
+    }
+    var trimmed = String(url);
+    if (isExemptUrl(trimmed)) {
+      return trimmed;
+    }
+    if (trimmed === './' || trimmed === '.') {
+      return './';
+    }
+
+    var parts = splitQueryHash(trimmed);
+    if (!parts.path) {
+      return trimmed;
+    }
+    return relativeBetween(outputFile, parts.path) + parts.query + parts.hash;
+  }
+
+  function rewriteSrcset(value, convertFn) {
+    return String(value).split(',').map(function (chunk) {
+      var trimmed = chunk.trim();
+      if (!trimmed) {
+        return chunk;
+      }
+      var match = trimmed.match(/^(\S+)(\s+.*)?$/);
+      if (!match) {
+        return chunk;
+      }
+      return convertFn(match[1]) + (match[2] || '');
+    }).join(', ');
+  }
+
+  function forEachPathNode(root, fn) {
+    var scope = (root.nodeType === 9) ? root : root;
+    var selector = '[src], [href], [poster], [action], [srcset]';
+    var nodes = scope.querySelectorAll ? scope.querySelectorAll(selector) : [];
+    for (var i = 0; i < nodes.length; i++) {
+      fn(nodes[i]);
+    }
+  }
+
+  /**
+   * Alle relativen Pfade in einem Teilbaum auf den Website-Stamm umrechnen.
+   * (Templates nach dem Einlesen, Partials vor dem Einsetzen.)
    */
   function rebaseToSitePaths(rootEl, baseFile) {
-    var nodes = rootEl.querySelectorAll('[src], [href]');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      ['src', 'href'].forEach(function (attr) {
+    forEachPathNode(rootEl, function (el) {
+      PATH_ATTRS.forEach(function (attr) {
         if (!el.hasAttribute(attr)) {
           return;
         }
-        var url = el.getAttribute(attr);
-        if (isExemptUrl(url) || isInternalNavUrl(url)) {
-          return;
-        }
-        el.setAttribute(attr, resolveFrom(baseFile, url));
+        el.setAttribute(attr, toSitePath(baseFile, el.getAttribute(attr)));
       });
-    }
+      if (el.hasAttribute('srcset')) {
+        el.setAttribute('srcset', rewriteSrcset(el.getAttribute('srcset'), function (u) {
+          return toSitePath(baseFile, u);
+        }));
+      }
+    });
   }
 
   /**
-   * Finale Umrechnung: Template-/Standort-Pfade → relativ zur Ausgabeseite.
-   * @param {Document|Element} root
-   * @param {{ templatePath: string, outputPath: string }} opts
+   * Finale Umrechnung: stamm-relative Pfade → relativ zur Ausgabeseite.
+   * Genau einmal, ohne Heuristik.
    */
   function rewriteDocument(root, opts) {
-    var templatePath = opts.templatePath;
     var outputPath = opts.outputPath;
-    var scope = root.querySelectorAll ? root : root.documentElement;
-    var nodes = scope.querySelectorAll('[src], [href]');
-
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      ['src', 'href'].forEach(function (attr) {
+    forEachPathNode(root, function (el) {
+      PATH_ATTRS.forEach(function (attr) {
         if (!el.hasAttribute(attr)) {
           return;
         }
-        var url = el.getAttribute(attr);
-        if (isExemptUrl(url) || isInternalNavUrl(url)) {
-          return;
-        }
-
-        var sitePath;
-        // Schon projekt-relativ (z. B. aus Partial-Rebase oder media/… aus Content)?
-        if (url.indexOf('../') === 0 || url.indexOf('./') === 0) {
-          sitePath = resolveFrom(templatePath, url);
-        } else {
-          sitePath = normalize(url);
-        }
-        el.setAttribute(attr, relativeBetween(outputPath, sitePath));
+        el.setAttribute(attr, fromSitePath(outputPath, el.getAttribute(attr)));
       });
-    }
+      if (el.hasAttribute('srcset')) {
+        el.setAttribute('srcset', rewriteSrcset(el.getAttribute('srcset'), function (u) {
+          return fromSitePath(outputPath, u);
+        }));
+      }
+    });
   }
 
   KBS.paths = {
@@ -225,7 +381,11 @@
     pageUrl: pageUrl,
     homeUrl: homeUrl,
     isExemptUrl: isExemptUrl,
-    isInternalNavUrl: isInternalNavUrl,
+    stripControlsAndTrim: stripControlsAndTrim,
+    sanitizeSafeUrl: sanitizeSafeUrl,
+    isSafeUrlAttr: isSafeUrlAttr,
+    toSitePath: toSitePath,
+    fromSitePath: fromSitePath,
     rebaseToSitePaths: rebaseToSitePaths,
     rewriteDocument: rewriteDocument
   };

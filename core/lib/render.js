@@ -322,6 +322,9 @@
 
     var doc = new DOMParser().parseFromString(input.templateHtml, 'text/html');
 
+    // 7.5: Template-Pfade sofort auf den Website-Stamm umrechnen
+    KBS.paths.rebaseToSitePaths(doc.documentElement, templatePath);
+
     // Reihenfolge SPEC 7.2
     applyPartials(doc, ctx);
     applyRepeats(doc.documentElement, ctx);
@@ -330,8 +333,8 @@
 
     stripDirectives(doc, ctx);
     applyHead(doc, pageData, site);
+    // 7.5: genau einmal stamm-relativ → ausgabe-relativ (ohne Heuristik)
     KBS.paths.rewriteDocument(doc, {
-      templatePath: templatePath,
       outputPath: outputPath
     });
 
