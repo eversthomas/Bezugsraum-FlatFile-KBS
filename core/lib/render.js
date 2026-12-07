@@ -1,9 +1,8 @@
 /**
  * KBS.render – reine HTML-Transformation ohne Dateizugriff (SPEC 7).
+ * Arbeitet das Direktiven-Register Phase für Phase ab (SPEC 2a).
  *
- * KBS.render.page({
- *   templateHtml, templatePath, partials, page, pages, global, site
- * }) → HTML-String inkl. <!DOCTYPE html>
+ * KBS.render.page({…}) → { html, warnings }
  */
 (function (KBS) {
   'use strict';
@@ -12,9 +11,6 @@
     throw new Error('KBS.render: Bitte kbs.js und paths.js zuerst laden');
   }
 
-  var DIRECTIVE_ATTRS = ['partial', 'repeat', 'if', 'field', 'html', 'image', 'attr'];
-
-  /** global-Argument: entweder { fields: {…} } oder flaches Felder-Objekt. */
   function globalFields(globalObj) {
     if (!globalObj) {
       return {};
@@ -26,8 +22,8 @@
   }
 
   /**
-   * Wert zu einem Schlüssel im aktuellen Kontext auflösen.
-   * Scopes (Repeater) liegen oben auf dem Stack.
+   * Wert auflösen. In Repeatern (scopes.length > 1) kein Rückgriff auf Seitenfelder.
+   * Prefixe global./site./page.: nur eigene Schlüssel (kein Prototype).
    */
   function lookup(key, ctx) {
     if (!key) {
@@ -40,14 +36,27 @@
       return ctx.nav;
     }
     if (key.indexOf('page.') === 0) {
-      return ctx.page[key.slice(5)];
+      var pk = key.slice(5);
+      return Object.prototype.hasOwnProperty.call(ctx.page, pk) ? ctx.page[pk] : undefined;
     }
     if (key.indexOf('site.') === 0) {
-      return ctx.site[key.slice(5)];
+      var sk = key.slice(5);
+      return Object.prototype.hasOwnProperty.call(ctx.site, sk) ? ctx.site[sk] : undefined;
     }
     if (key.indexOf('global.') === 0) {
-      return ctx.global[key.slice(7)];
+      var gk = key.slice(7);
+      return Object.prototype.hasOwnProperty.call(ctx.global, gk) ? ctx.global[gk] : undefined;
     }
+
+    // Repeater: nur oberster Scope
+    if (ctx.scopes.length > 1) {
+      var top = ctx.scopes[ctx.scopes.length - 1];
+      if (top && Object.prototype.hasOwnProperty.call(top, key)) {
+        return top[key];
+      }
+      return undefined;
+    }
+
     for (var i = ctx.scopes.length - 1; i >= 0; i--) {
       var scope = ctx.scopes[i];
       if (scope && Object.prototype.hasOwnProperty.call(scope, key)) {
@@ -83,10 +92,6 @@
     return d;
   }
 
-  /**
-   * Alle Elemente mit data-<name> unter root (inkl. root selbst).
-   * Statische Liste.
-   */
   function findMarked(root, name) {
     var attr = 'data-' + name;
     var list = [];
@@ -102,95 +107,102 @@
     return list;
   }
 
-  function applyOne(el, name, ctx) {
+  function applyDirective(el, name, ctx) {
     var impl = KBS.directives.get(name);
-    var raw = el.getAttribute('data-' + name);
     if (!impl) {
-      ctx.warnings.push('Unbekannte Direktive „' + name + '“');
       return;
     }
-    var value;
-    if (name === 'attr' || name === 'partial') {
-      value = raw;
-    } else {
-      value = ctx.lookup(raw);
-      if (value === undefined) {
-        ctx.warnings.push('Kein Wert für data-' + name + '="' + raw + '"');
-      }
-    }
-    impl.apply(el, value, ctx);
+    impl.apply(el, ctx);
     if (el.isConnected && el.removeAttribute) {
       el.removeAttribute('data-' + name);
     }
   }
 
-  /** Partials zuerst, rekursiv (neue Partials in eingesetzten Fragmenten). */
-  function applyPartials(doc, ctx) {
+  /** Phase partial: Top-Level-Schleife; Verschachtelung erledigt die Direktive. */
+  function applyPartialPhase(doc, ctx) {
+    ctx.partialChain = [];
     var guard = 0;
-    while (guard++ < 100) {
+    while (guard++ < 1000) {
       var el = doc.querySelector('[data-partial]');
       if (!el) {
         break;
       }
-      applyOne(el, 'partial', ctx);
-    }
-    if (guard >= 100) {
-      ctx.warnings.push('data-partial: Abbruch nach zu vielen Verschachtelungen');
+      applyDirective(el, 'partial', ctx);
     }
   }
 
   /**
-   * Repeats: tiefere zuerst. Pro Eintrag Scope + applyInside
-   * (if + übrige Markierungen im Klon).
+   * Eine Phase auf root anwenden.
+   * Value-Phase: Snapshot aller Markierungen zuerst (S11: kein Nachziehen aus data-html).
    */
-  function applyRepeats(root, ctx) {
-    var nodes = findMarked(root, 'repeat');
-    nodes.sort(function (a, b) {
-      return depth(b) - depth(a);
-    });
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (!el.isConnected) {
-        continue;
-      }
-      applyOne(el, 'repeat', ctx);
+  function applyPhase(root, phase, ctx) {
+    var names = KBS.directives.listByPhase(phase);
+    if (!names.length) {
+      return;
     }
-  }
 
-  function applyIfList(root, ctx) {
-    var nodes = findMarked(root, 'if');
-    // von innen nach außen, damit Eltern nach Kindern geprüft werden
-    nodes.sort(function (a, b) {
-      return depth(b) - depth(a);
-    });
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (!el.isConnected) {
-        continue;
-      }
-      applyOne(el, 'if', ctx);
+    if (phase === 'partial') {
+      applyPartialPhase(root.nodeType === 9 ? root : root.ownerDocument || root, ctx);
+      return;
     }
-  }
 
-  function applyOthers(root, ctx) {
-    var names = ['field', 'html', 'image', 'attr'];
-    for (var n = 0; n < names.length; n++) {
-      var name = names[n];
+    if (phase === 'value') {
+      var jobs = [];
+      for (var n = 0; n < names.length; n++) {
+        var marked = findMarked(root, names[n]);
+        for (var i = 0; i < marked.length; i++) {
+          jobs.push({ el: marked[i], name: names[n] });
+        }
+      }
+      for (var j = 0; j < jobs.length; j++) {
+        var job = jobs[j];
+        if (!job.el.isConnected) {
+          continue;
+        }
+        if (!job.el.hasAttribute('data-' + job.name)) {
+          continue;
+        }
+        applyDirective(job.el, job.name, ctx);
+      }
+      return;
+    }
+
+    // structure / condition: tiefere zuerst
+    // structure: Markierungen innerhalb eines noch nicht expandierten data-repeat
+    // überspringen – die werden in applyInside mit repeatDepth behandelt
+    for (var ni = 0; ni < names.length; ni++) {
+      var name = names[ni];
       var nodes = findMarked(root, name);
-      for (var i = 0; i < nodes.length; i++) {
-        var el = nodes[i];
+      nodes.sort(function (a, b) {
+        return depth(b) - depth(a);
+      });
+      for (var k = 0; k < nodes.length; k++) {
+        var el = nodes[k];
         if (!el.isConnected) {
           continue;
         }
         if (!el.hasAttribute('data-' + name)) {
           continue;
         }
-        applyOne(el, name, ctx);
+        if (phase === 'structure' && name === 'repeat' && ctx.repeatDepth === 0) {
+          var parent = el.parentElement;
+          var nestedInRepeat = false;
+          while (parent) {
+            if (parent.hasAttribute && parent.hasAttribute('data-repeat')) {
+              nestedInRepeat = true;
+              break;
+            }
+            parent = parent.parentElement;
+          }
+          if (nestedInRepeat) {
+            continue;
+          }
+        }
+        applyDirective(el, name, ctx);
       }
     }
   }
 
-  /** Kopfbereich nach SPEC 7.4. */
   function applyHead(doc, page, site) {
     var htmlEl = doc.documentElement;
     if (site.language) {
@@ -221,7 +233,6 @@
     }
     meta.setAttribute('content', page.description != null ? String(page.description) : '');
 
-    // canonical nur bei gesetzter baseUrl
     var existingCanon = head.querySelector('link[rel="canonical"]');
     if (site.baseUrl) {
       var href = String(site.baseUrl).replace(/\/$/, '');
@@ -241,10 +252,10 @@
     }
   }
 
-  /** Verbliebene bekannte data-*-Markierungen entfernen und warnen. */
-  function stripDirectives(doc, ctx) {
-    for (var i = 0; i < DIRECTIVE_ATTRS.length; i++) {
-      var name = DIRECTIVE_ATTRS[i];
+  function stripDirectiveAttrs(doc, ctx) {
+    var names = KBS.directives.list();
+    for (var i = 0; i < names.length; i++) {
+      var name = names[i];
       var nodes = doc.querySelectorAll('[data-' + name + ']');
       for (var j = 0; j < nodes.length; j++) {
         ctx.warnings.push('Markierung data-' + name + ' wurde nicht verarbeitet');
@@ -257,10 +268,6 @@
     return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
   }
 
-  /**
-   * Rendert eine Seite.
-   * @returns {{ html: string, warnings: string[] }}
-   */
   function page(input) {
     if (!input || !input.templateHtml) {
       throw new Error('KBS.render.page: templateHtml fehlt');
@@ -278,9 +285,12 @@
     var pages = input.pages || [];
     var gFields = globalFields(input.global);
     var partials = input.partials || {};
-    var partialPaths = input.partialPaths || {};
-
-    // Default-Partial-Pfade
+    // partialPaths nicht mutieren – Kopie für Defaults
+    var partialPaths = {};
+    var incomingPaths = input.partialPaths || {};
+    Object.keys(incomingPaths).forEach(function (k) {
+      partialPaths[k] = incomingPaths[k];
+    });
     Object.keys(partials).forEach(function (name) {
       if (!partialPaths[name]) {
         partialPaths[name] = 'templates/partials/' + name + '.html';
@@ -305,6 +315,8 @@
       outputPath: outputPath,
       scopes: [pageData.fields || {}],
       warnings: warnings,
+      repeatDepth: 0,
+      partialChain: [],
       lookup: function (key) {
         return lookup(key, ctx);
       },
@@ -314,29 +326,24 @@
     ctx.nav = buildNav(pageData, pages);
     ctx.home = KBS.paths.homeUrl(pageData, pages);
 
-    // Innerhalb von Repeater-Klone: if + übrige Markierungen mit aktuellem Scope
     ctx.applyInside = function (subtree) {
-      applyIfList(subtree, ctx);
-      applyOthers(subtree, ctx);
+      // structure mit: verschachtelte Repeater warnen (S13), Markierungen nicht liegen lassen
+      applyPhase(subtree, 'structure', ctx);
+      applyPhase(subtree, 'condition', ctx);
+      applyPhase(subtree, 'value', ctx);
     };
 
     var doc = new DOMParser().parseFromString(input.templateHtml, 'text/html');
-
-    // 7.5: Template-Pfade sofort auf den Website-Stamm umrechnen
     KBS.paths.rebaseToSitePaths(doc.documentElement, templatePath);
 
-    // Reihenfolge SPEC 7.2
-    applyPartials(doc, ctx);
-    applyRepeats(doc.documentElement, ctx);
-    applyIfList(doc.documentElement, ctx);
-    applyOthers(doc.documentElement, ctx);
+    var phases = KBS.phases;
+    for (var p = 0; p < phases.length; p++) {
+      applyPhase(doc, phases[p], ctx);
+    }
 
-    stripDirectives(doc, ctx);
+    stripDirectiveAttrs(doc, ctx);
     applyHead(doc, pageData, site);
-    // 7.5: genau einmal stamm-relativ → ausgabe-relativ (ohne Heuristik)
-    KBS.paths.rewriteDocument(doc, {
-      outputPath: outputPath
-    });
+    KBS.paths.rewriteDocument(doc, { outputPath: outputPath });
 
     return {
       html: serialize(doc),

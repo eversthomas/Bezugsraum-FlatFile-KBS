@@ -1,32 +1,18 @@
 /**
- * data-if – Element entfernen, wenn der Wert leer ist.
+ * data-if – Element entfernen, wenn der Wert leer ist (KBS.isEmpty).
  */
 (function (KBS) {
   'use strict';
 
-  function isEmpty(value) {
-    if (value == null) {
-      return true;
-    }
-    if (value === false) {
-      return true;
-    }
-    if (typeof value === 'string' && value.trim() === '') {
-      return true;
-    }
-    if (Array.isArray(value) && value.length === 0) {
-      return true;
-    }
-    // Bildobjekt ohne src
-    if (typeof value === 'object' && !Array.isArray(value) && Object.prototype.hasOwnProperty.call(value, 'src')) {
-      return !value.src;
-    }
-    return false;
-  }
-
   KBS.directives.register('if', {
-    apply: function (element, value) {
-      if (isEmpty(value)) {
+    phase: 'condition',
+    apply: function (element, context) {
+      var key = element.getAttribute('data-if');
+      var value = context.lookup(key);
+      if (value === undefined) {
+        context.warnings.push('Kein Wert für data-if="' + key + '"');
+      }
+      if (KBS.isEmpty(value)) {
         if (element.parentNode) {
           element.parentNode.removeChild(element);
         }

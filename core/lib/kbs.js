@@ -9,21 +9,59 @@
     return;
   }
 
+  var PHASES = ['partial', 'structure', 'condition', 'value'];
+  /** @type {Object.<string, { phase: string, apply: Function }>} */
   var directiveMap = Object.create(null);
+  /** Reihenfolge der Registrierung pro Phase */
+  var directiveOrder = Object.create(null);
+  PHASES.forEach(function (p) {
+    directiveOrder[p] = [];
+  });
+
+  /**
+   * Einheitliche Leer-Prüfung (SPEC 7.2).
+   * 0 gilt als vorhanden.
+   */
+  function isEmpty(value) {
+    if (value === undefined || value === null || value === false) {
+      return true;
+    }
+    if (typeof value === 'string' && value.trim() === '') {
+      return true;
+    }
+    if (Array.isArray(value) && value.length === 0) {
+      return true;
+    }
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      var keys = Object.keys(value);
+      if (keys.length === 0) {
+        return true;
+      }
+      if (keys.length === 1 && keys[0] === 'alt') {
+        return true;
+      }
+      if (Object.prototype.hasOwnProperty.call(value, 'src')) {
+        var src = value.src;
+        if (src == null || (typeof src === 'string' && src.trim() === '')) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   var KBS = {
-    /** Version des Core (unabhängig von project specVersion). */
-    version: '0.5',
+    version: '0.7.1',
+
+    isEmpty: isEmpty,
+
+    phases: PHASES.slice(),
 
     /**
-     * Direktiven-Register.
-     * Jede Datei in directives/ meldet sich selbst an.
+     * Direktiven-Register mit Phasen (SPEC 2a).
+     * register(name, { phase, apply(element, context) })
      */
     directives: {
-      /**
-       * @param {string} name – z. B. 'field' für data-field
-       * @param {{ apply: function(Element, *, object): void }} impl
-       */
       register: function (name, impl) {
         if (!name || typeof name !== 'string') {
           throw new Error('KBS.directives.register: Name fehlt');
@@ -31,17 +69,36 @@
         if (!impl || typeof impl.apply !== 'function') {
           throw new Error('KBS.directives.register("' + name + '"): apply()-Funktion fehlt');
         }
-        directiveMap[name] = impl;
+        var phase = impl.phase;
+        if (PHASES.indexOf(phase) === -1) {
+          throw new Error(
+            'KBS.directives.register("' + name + '"): ungültige Phase „' + phase + '“'
+          );
+        }
+        if (directiveMap[name]) {
+          var oldPhase = directiveMap[name].phase;
+          var idx = directiveOrder[oldPhase].indexOf(name);
+          if (idx !== -1) {
+            directiveOrder[oldPhase].splice(idx, 1);
+          }
+        }
+        directiveMap[name] = { phase: phase, apply: impl.apply };
+        if (directiveOrder[phase].indexOf(name) === -1) {
+          directiveOrder[phase].push(name);
+        }
       },
 
-      /** @param {string} name @returns {{ apply: Function }|null} */
       get: function (name) {
         return directiveMap[name] || null;
       },
 
-      /** @returns {string[]} */
       list: function () {
         return Object.keys(directiveMap);
+      },
+
+      /** Namen in Registrierungsreihenfolge einer Phase. */
+      listByPhase: function (phase) {
+        return (directiveOrder[phase] || []).slice();
       }
     }
   };

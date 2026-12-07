@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.7.1 (nach Paket A)
+Stand: v0.7.2 (nach Paket B)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -254,7 +254,11 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 |---|---|
 | `data-field="hero_headline"` | ersetzt den Textinhalt des Elements (HTML-escaped). Jeder Zeilenumbruch aus `textarea` wird zu `<br>`, auch doppelte (`\n\n` → `<br><br>`). Es entstehen keine zusätzlichen Absätze – echte Absätze sind Aufgabe von `richtext`. |
 | `data-html="inhalt_text"` | ersetzt den Inhalt als HTML (nur für `richtext`) |
-| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width`, `height`, `srcset` und `sizes`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. Ist der Wert leer, wird das ganze `<img>` entfernt (mit Warnung, falls das Feld `required` ist) – ein Dummy-Bild bleibt nie stehen. |
+| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width`, `height`, `srcset` und `sizes`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. Ist der Wert leer, wird das ganze `<img>` entfernt – ein Dummy-Bild bleibt nie stehen. |
+
+**Pflichtfelder prüft nicht der Renderer.** Der Renderer kennt keine Schemas. `required`, `maxLength` usw. prüft `content.js` gegen das Schema – beim Speichern im Backend und vor dem Export. Fehlende Pflichtwerte blockieren den Export mit einer verständlichen Meldung.
+
+**Tests räumen auf:** Testfälle, die Direktiven registrieren, entfernen sie danach wieder (`KBS.directives.unregister(name)`), damit Tests sich nicht gegenseitig beeinflussen.
 | `data-attr="href:url; title:titel"` | setzt Attribute aus Werten. Leere Werte (siehe „leer“) entfernen das Attribut. Ungültige Attributnamen erzeugen eine Warnung, keinen Abbruch. Verboten sind Attribute, die mit `on` beginnen, sowie `srcdoc` – sie werden mit Warnung übersprungen. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |

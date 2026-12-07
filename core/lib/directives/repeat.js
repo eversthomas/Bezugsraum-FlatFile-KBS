@@ -1,13 +1,30 @@
 /**
- * data-repeat – erstes Kind-Element als Vorlage für jeden Eintrag;
- * weitere Kinder (Dummys) werden entfernt.
- * Innerhalb gilt ein neuer Scope (Repeater-Felder bzw. nav-Eintrag).
+ * data-repeat – erstes Kind als Vorlage; Dummys entfernen.
+ * Verschachtelung in v1 verboten. Scope ohne Rückgriff auf Seitenfelder.
  */
 (function (KBS) {
   'use strict';
 
   KBS.directives.register('repeat', {
-    apply: function (element, value, context) {
+    phase: 'structure',
+    apply: function (element, context) {
+      var key = element.getAttribute('data-repeat');
+      var value = context.lookup(key);
+
+      if (context.repeatDepth > 0) {
+        context.warnings.push(
+          'data-repeat="' + key + '": verschachtelte Repeater sind in v1 nicht erlaubt'
+        );
+      }
+
+      if (value === undefined) {
+        context.warnings.push('Kein Wert für data-repeat="' + key + '"');
+      }
+      if (value != null && !Array.isArray(value)) {
+        context.warnings.push('data-repeat="' + key + '": Wert ist keine Liste');
+        value = [];
+      }
+
       var items = Array.isArray(value) ? value : [];
       var children = [];
       for (var c = 0; c < element.children.length; c++) {
@@ -15,30 +32,30 @@
       }
 
       if (!children.length) {
-        if (context && context.warnings) {
-          context.warnings.push('data-repeat: kein Kind-Element als Vorlage');
-        }
+        context.warnings.push('data-repeat: kein Kind-Element als Vorlage');
         return;
       }
 
       var template = children[0];
-      // Dummy-Kopien entfernen
       for (var i = 1; i < children.length; i++) {
         element.removeChild(children[i]);
       }
       element.removeChild(template);
 
-      var doc = element.ownerDocument;
       for (var n = 0; n < items.length; n++) {
         var clone = template.cloneNode(true);
         element.appendChild(clone);
 
-        // Scope für diesen Eintrag
-        context.scopes.push(items[n] && typeof items[n] === 'object' ? items[n] : {});
+        var item = items[n] && typeof items[n] === 'object' ? items[n] : {};
+        context.scopes.push(item);
+        context.repeatDepth = (context.repeatDepth || 0) + 1;
         try {
-          // Markierungen innerhalb des Klons anwenden (ohne partial/repeat-Verschachtelung v1)
-          context.applyInside(clone);
+          // condition + value im Klon (keine weiteren Partials/Structures hier nötig)
+          if (context.applyInside) {
+            context.applyInside(clone);
+          }
         } finally {
+          context.repeatDepth -= 1;
           context.scopes.pop();
         }
       }

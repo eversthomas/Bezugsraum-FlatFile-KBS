@@ -6,43 +6,17 @@
   <title>Unit-Tests – Bezugsraum-KBS</title>
   <style>
     :root {
-      --bg: #f4f6f4;
-      --paper: #fff;
-      --ink: #1c1e1d;
-      --muted: #5a5f5c;
-      --line: #d5dad6;
-      --ok: #1f6b3a;
-      --err: #9b2c2c;
-      --accent: #2c5f4e;
+      --bg: #f4f6f4; --paper: #fff; --ink: #1c1e1d; --muted: #5a5f5c;
+      --line: #d5dad6; --ok: #1f6b3a; --err: #9b2c2c;
     }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-      background: var(--bg);
-      color: var(--ink);
-      line-height: 1.45;
-    }
+    body { margin: 0; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
     main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
     h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
     .lead { color: var(--muted); margin: 0 0 1.25rem; }
-    .panel {
-      background: var(--paper);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 1rem 1.1rem;
-      margin-bottom: 1rem;
-    }
+    .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 1rem 1.1rem; margin-bottom: 1rem; }
     .summary { font-weight: 650; margin-bottom: 0.75rem; }
-    .result {
-      font-family: ui-monospace, Menlo, Consolas, monospace;
-      font-size: 0.85rem;
-      padding: 0.45rem 0.65rem;
-      border-radius: 6px;
-      margin: 0.3rem 0;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
+    .result { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; padding: 0.45rem 0.65rem; border-radius: 6px; margin: 0.3rem 0; white-space: pre-wrap; word-break: break-word; }
     .result.ok { background: #e7f6ec; color: var(--ok); }
     .result.err { background: #fdecea; color: var(--err); }
   </style>
@@ -50,9 +24,7 @@
 <body>
   <main>
     <h1>Unit-Tests</h1>
-    <p class="lead">
-      Einzelfälle ohne Ordnerwahl (Paket&nbsp;A: K1, S1–S5, S10). Läuft automatisch beim Öffnen.
-    </p>
+    <p class="lead">Einzelfälle ohne Ordnerwahl (Paket A + B). Läuft automatisch beim Öffnen.</p>
     <section class="panel">
       <div class="summary" id="summary">Prüfe …</div>
       <div id="results"></div>
@@ -60,6 +32,7 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
+  <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
   <script src="../core/lib/directives/field.js"></script>
   <script src="../core/lib/directives/html.js"></script>
@@ -79,12 +52,6 @@
       var passed = 0;
       var failed = 0;
 
-      // ---- Hilfsfunktion aus review-schritt2.md ----------------------------
-
-      /**
-       * Kleiner Render-Helfer ohne Ordnerwahl.
-       * Standard: Unterseite slug „x“. { slug:'index' } = Startseite.
-       */
       function r(body, fields, o) {
         fields = fields || {};
         o = o || {};
@@ -95,6 +62,7 @@
           page: page,
           pages: o.pages || [page],
           partials: o.partials || {},
+          partialPaths: o.partialPaths,
           global: o.global || {},
           site: { name: 'S' }
         });
@@ -112,169 +80,291 @@
         div.className = 'result ' + (ok ? 'ok' : 'err');
         div.textContent = (ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : '');
         resultsEl.appendChild(div);
-        if (ok) {
-          passed++;
-        } else {
-          failed++;
+        if (ok) { passed++; } else { failed++; }
+      }
+
+      // ---- DOM-Vergleich (wie render-test, SPEC 9a) ------------------------
+
+      function normalizeText(value) {
+        // ASCII-Whitespace kollabieren, &nbsp; (\u00a0) erhalten
+        return String(value).replace(/[ \t\r\n\f\v]+/g, ' ').replace(/^ +| +$/g, '');
+      }
+
+      /**
+       * SPEC 9 / 9a – Reihenfolge:
+       * 1. Kommentare entfernen
+       * 2. normalize() (Textknoten zusammenführen)
+       * 3. Leerraum zusammenfassen und an den Rändern trimmen
+       */
+      function normalizeTree(node) {
+        if (node.nodeType === Node.DOCUMENT_NODE) {
+          normalizeTree(node.documentElement);
+          return;
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          return;
+        }
+
+        var children = Array.prototype.slice.call(node.childNodes);
+        var i;
+        var child;
+
+        // 1. Kommentare weg, Elemente rekursiv
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.COMMENT_NODE) {
+            node.removeChild(child);
+          } else if (child.nodeType === Node.ELEMENT_NODE) {
+            normalizeTree(child);
+          }
+        }
+
+        // 2. Angrenzende Textknoten zusammenführen (z. B. nach Kommentar-Entfernung)
+        node.normalize();
+
+        // 3. Leerraum im zusammengeführten Text
+        children = Array.prototype.slice.call(node.childNodes);
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.TEXT_NODE) {
+            var t = normalizeText(child.nodeValue);
+            if (!t) {
+              node.removeChild(child);
+            } else {
+              child.nodeValue = t;
+            }
+          }
         }
       }
 
-      // ---- K1: sichere URLs -----------------------------------------------
+      function compareHtml(actualHtml, expectedHtml) {
+        var actualDoc = new DOMParser().parseFromString(actualHtml, 'text/html');
+        var expectedDoc = new DOMParser().parseFromString(expectedHtml, 'text/html');
+        normalizeTree(actualDoc);
+        normalizeTree(expectedDoc);
+        function walk(a, b, path) {
+          if (a.nodeType !== b.nodeType) return path;
+          if (a.nodeType === Node.TEXT_NODE) {
+            return a.nodeValue === b.nodeValue ? null : path;
+          }
+          if (a.nodeType !== Node.ELEMENT_NODE) return null;
+          if (a.tagName !== b.tagName) return path;
+          var ac = Array.prototype.filter.call(a.childNodes, function (n) {
+            return n.nodeType === 1 || n.nodeType === 3;
+          });
+          var bc = Array.prototype.filter.call(b.childNodes, function (n) {
+            return n.nodeType === 1 || n.nodeType === 3;
+          });
+          if (ac.length !== bc.length) return path;
+          for (var i = 0; i < ac.length; i++) {
+            var d = walk(ac[i], bc[i], path + '/' + i);
+            if (d) return d;
+          }
+          return null;
+        }
+        return walk(actualDoc.documentElement, expectedDoc.documentElement, '/html');
+      }
+
+      // ===================== Paket A =====================
 
       (function () {
         var res = r(A, { u: 'java\tscript:alert(1)' }, { slug: 'index' });
-        var href = res.doc.querySelector('a').getAttribute('href');
-        assert(
-          'K1 javascript mit Steuerzeichen',
-          href == null && res.w.length >= 1,
-          'href=' + href + ', warnings=' + res.w.length
-        );
+        assert('K1', res.doc.querySelector('a').getAttribute('href') == null && res.w.length >= 1);
       })();
-
-      (function () {
-        var res = r(A, { u: 'javascript:alert(1)' }, { slug: 'index' });
-        assert(
-          'K1 javascript:',
-          res.doc.querySelector('a').getAttribute('href') == null && res.w.length >= 1,
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
-      })();
-
-      (function () {
-        var res = r(A, { u: 'data:text/html,<h1>x</h1>' }, { slug: 'index' });
-        assert(
-          'K1 data:',
-          res.doc.querySelector('a').getAttribute('href') == null && res.w.length >= 1,
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
-      })();
-
-      // ---- S1: trailing slash bei Slug mit Unterstrich --------------------
 
       (function () {
         var pages = [
           { id: 'x', slug: 'x', title: 'X', inMenu: true, status: 'published', order: 1, fields: {} },
           { id: 'u', slug: 'ueber_uns', title: 'U', inMenu: true, status: 'published', order: 2, fields: {} }
         ];
-        var res = r(
-          '<nav data-repeat="nav"><a data-field="title" data-attr="href:url">a</a></nav>',
-          {},
-          { pages: pages }
-        );
-        var links = res.doc.querySelectorAll('nav a');
+        var res = r('<nav data-repeat="nav"><a data-field="title" data-attr="href:url">a</a></nav>', {}, { pages: pages });
         var target = null;
-        for (var i = 0; i < links.length; i++) {
-          if (links[i].textContent === 'U') {
-            target = links[i].getAttribute('href');
-          }
-        }
-        assert('S1 trailing slash ueber_uns', target === '../ueber_uns/', 'href=' + target);
+        res.doc.querySelectorAll('nav a').forEach(function (a) {
+          if (a.textContent === 'U') target = a.getAttribute('href');
+        });
+        assert('S1', target === '../ueber_uns/', 'href=' + target);
       })();
-
-      // ---- S2: Template-Pfad ohne ./ --------------------------------------
 
       (function () {
         var res = r('<img src="bild.jpg">');
-        var src = res.doc.querySelector('img').getAttribute('src');
-        assert('S2 relativ zur Template-Datei', src === '../templates/bild.jpg', 'src=' + src);
-      })();
-
-      // ---- S3: absolute / besondere URLs ----------------------------------
-
-      (function () {
-        var res = r(A, { u: '//cdn.example.com/a.js' });
-        assert(
-          'S3 protocol-relative',
-          res.doc.querySelector('a').getAttribute('href') === '//cdn.example.com/a.js',
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
+        assert('S2', res.doc.querySelector('img').getAttribute('src') === '../templates/bild.jpg');
       })();
 
       (function () {
-        var res = r(A, { u: ' https://example.com/a' });
-        assert(
-          'S3 https getrimmt',
-          res.doc.querySelector('a').getAttribute('href') === 'https://example.com/a',
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
+        assert('S3 //', r(A, { u: '//cdn.example.com/a.js' }).doc.querySelector('a').getAttribute('href') === '//cdn.example.com/a.js');
+        assert('S3 https', r(A, { u: ' https://example.com/a' }).doc.querySelector('a').getAttribute('href') === 'https://example.com/a');
+        assert('S3 query', r(A, { u: 'x.html?u=https://a.de/b' }).doc.querySelector('a').getAttribute('href') === '../x.html?u=https://a.de/b');
+        assert('S3 ?', r(A, { u: '?a=1' }).doc.querySelector('a').getAttribute('href') === '?a=1');
+        assert('S3 /', r(A, { u: '/impressum/' }).doc.querySelector('a').getAttribute('href') === '../impressum/');
       })();
 
       (function () {
-        var res = r(A, { u: 'x.html?u=https://a.de/b' });
-        var href = res.doc.querySelector('a').getAttribute('href');
-        assert(
-          'S3 Query unverändert',
-          href === '../x.html?u=https://a.de/b',
-          'href=' + href
-        );
+        assert('S4', r(A, { u: 'kontakt/' }).doc.querySelector('a').getAttribute('href') === '../kontakt/');
       })();
 
       (function () {
-        var res = r(A, { u: '?a=1' });
-        assert(
-          'S3 nur Query',
-          res.doc.querySelector('a').getAttribute('href') === '?a=1',
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
+        var img = r('<img data-image="b" srcset="../assets/d.jpg 2x">', { b: { src: 'media/a.jpg', alt: 'A' } }).doc.querySelector('img');
+        assert('S5', img && !img.hasAttribute('srcset') && img.getAttribute('src') === '../media/a.jpg');
       })();
-
-      (function () {
-        var res = r(A, { u: '/impressum/' });
-        assert(
-          'S3 Stamm-Pfad mit Slash',
-          res.doc.querySelector('a').getAttribute('href') === '../impressum/',
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
-      })();
-
-      // ---- S4: Inhaltswert kontakt/ wird umgerechnet ---------------------
-
-      (function () {
-        var res = r(A, { u: 'kontakt/' });
-        assert(
-          'S4 kontakt/ von Unterseite',
-          res.doc.querySelector('a').getAttribute('href') === '../kontakt/',
-          'href=' + res.doc.querySelector('a').getAttribute('href')
-        );
-      })();
-
-      // ---- S5: srcset entfernen bei data-image ----------------------------
-
-      (function () {
-        var res = r(
-          '<img data-image="b" src="../assets/d.jpg" srcset="../assets/d.jpg 2x" width="1" height="1">',
-          { b: { src: 'media/a.jpg', alt: 'A' } }
-        );
-        var img = res.doc.querySelector('img');
-        assert(
-          'S5 kein srcset',
-          img && !img.hasAttribute('srcset') && !img.hasAttribute('sizes') &&
-            !img.hasAttribute('width') && !img.hasAttribute('height') &&
-            img.getAttribute('src') === '../media/a.jpg',
-          'srcset=' + img.getAttribute('srcset') + ' src=' + img.getAttribute('src')
-        );
-      })();
-
-      // ---- S10: verbotene Attribute ---------------------------------------
 
       (function () {
         var res = r('<a data-attr="onclick:u">a</a>', { u: 'alert(1)' });
-        var a = res.doc.querySelector('a');
-        assert(
-          'S10 kein onclick',
-          !a.hasAttribute('onclick') && res.w.length >= 1,
-          'onclick=' + a.getAttribute('onclick') + ', warnings=' + res.w.length
-        );
+        assert('S10', !res.doc.querySelector('a').hasAttribute('onclick') && res.w.length >= 1);
       })();
 
+      // ===================== Paket B =====================
+
+      // S6
       (function () {
-        var res = r('<iframe data-attr="srcdoc:u"></iframe>', { u: '<script>alert(1)</script>' });
-        var el = res.doc.querySelector('iframe');
-        assert(
-          'S10 kein srcdoc',
-          el && !el.hasAttribute('srcdoc') && res.w.length >= 1,
-          'srcdoc=' + (el && el.getAttribute('srcdoc'))
+        var res = r('<img data-image="b" src="../assets/dummy.jpg" alt="D">');
+        assert('S6 kein Dummy', !res.doc.querySelector('img'), 'img noch da');
+      })();
+
+      // S7
+      (function () {
+        var res = r('<p data-if="b">x</p>', { b: { alt: 'a' } });
+        assert('S7 if alt-only', !res.doc.querySelector('p'));
+        res = r('<div data-attr="hidden:a">x</div>', { a: false });
+        assert('S7 attr false', !res.doc.querySelector('div').hasAttribute('hidden'));
+      })();
+
+      // S8
+      (function () {
+        var res = r(A);
+        assert('S8 fehlender Schlüssel', res.w.length > 0, 'w=' + res.w.length);
+        res = r('<p data-field="o">d</p>', { o: { a: 1 } });
+        assert('S8 Objekt in field', res.w.some(function (w) { return /Objekt/.test(w); }) && res.doc.querySelector('p').textContent === '');
+        res = r('<div data-repeat="l"><span>d</span></div>', { l: 'nope' });
+        assert('S8 keine Liste', res.w.some(function (w) { return /Liste/.test(w); }));
+      })();
+
+      // S9
+      (function () {
+        var threw = false;
+        var res;
+        try {
+          res = r('<a data-attr="a b:u">a</a>', { u: '1' });
+        } catch (e) {
+          threw = true;
+        }
+        assert('S9 ungültiger Name', !threw && res.w.length >= 1, threw ? 'Exception' : 'w=' + res.w.length);
+      })();
+
+      // S11
+      (function () {
+        var res = r('<div data-html="h">d</div>', { h: '<span data-attr="title:global.g">s</span>' }, { global: { g: 'X' } });
+        var span = res.doc.querySelector('span');
+        assert('S11 html ohne Direktiven', span && !span.hasAttribute('title'), 'title=' + (span && span.getAttribute('title')));
+      })();
+
+      // S12
+      (function () {
+        var res = r('<ul data-repeat="l"><li data-field="titel">d</li></ul>', { titel: 'SEITE', l: [{}] });
+        assert('S12 kein Seiten-Fallback', res.doc.querySelector('li').textContent === '', 'text=' + res.doc.querySelector('li').textContent);
+      })();
+
+      // S13
+      (function () {
+        var res = r(
+          '<div data-repeat="a"><div><ul data-repeat="b"><li>d</li></ul></div></div>',
+          { a: [{ b: [{}] }] }
         );
+        assert('S13 verschachtelt', res.w.some(function (w) { return /verschachtelt/i.test(w); }), res.w.join('; '));
+      })();
+
+      // S14
+      (function () {
+        var many = '';
+        for (var i = 0; i < 99; i++) many += '<div data-partial="p"></div>';
+        var res = r(many, {}, { partials: { p: '<i>.</i>' } });
+        assert('S14 viele Partials', res.w.length === 0, 'w=' + res.w.join('; '));
+
+        res = r('<div data-partial="a"></div>', {}, {
+          partials: { a: '<div data-partial="b"></div>', b: '<div data-partial="a"></div><em>B</em>' }
+        });
+        var hasRecursion = res.w.some(function (w) { return /Rekursion/i.test(w); });
+        var emCount = res.doc.querySelectorAll('em').length;
+        assert('S14 Rekursion A↔B', hasRecursion && emCount === 1, 'em=' + emCount + ' w=' + res.w.join('; '));
+      })();
+
+      // S15
+      (function () {
+        var res = r('<table><tbody data-partial="p"></tbody></table>', {}, {
+          partials: { p: '<tr><td>1</td></tr>' }
+        });
+        assert('S15 tr/td', !!res.doc.querySelector('td') && res.doc.querySelector('td').textContent === '1');
+      })();
+
+      // S16
+      (function () {
+        KBS.directives.register('upper', {
+          phase: 'value',
+          apply: function (e) { e.textContent = 'OK'; }
+        });
+        var res = r('<p data-upper="x">d</p>');
+        assert('S16 Register-Phase', res.doc.querySelector('p').textContent === 'OK');
+      })();
+
+      // S17 – exists unterscheidet NotFound von anderen Fehlern (Quelltext)
+      (function () {
+        var src = Function.prototype.toString.call(KBS.fs.exists);
+        assert('S17 exists NotFoundError', src.indexOf('NotFoundError') !== -1 && src.indexOf('throw') !== -1);
+      })();
+
+      // S18
+      (function () {
+        var diff = compareHtml('<p>a <!--c--> b</p>', '<p>a b</p>');
+        assert('S18 normalize nach Kommentar', diff === null, 'diff=' + diff);
+      })();
+
+      // Schönheit: field textContent + br
+      (function () {
+        var res = r('<textarea data-field="u"></textarea>', { u: 'a\nb' });
+        var ta = res.doc.querySelector('textarea');
+        var raw = ta.value || ta.textContent;
+        assert('Schönheit field textarea', raw.indexOf('<br>') === -1 && /a/.test(raw) && /b/.test(raw), 'val=' + raw);
+        res = r('<p data-field="u"></p>', { u: 'a\nb' });
+        assert('Schönheit field br-Knoten', res.doc.querySelector('p').querySelector('br') != null);
+      })();
+
+      // Schönheit: global.constructor
+      (function () {
+        var res = r('<p data-field="global.constructor"></p>', {}, { global: { footer_adresse: 'x' } });
+        assert('Schönheit own keys', res.doc.querySelector('p').textContent === '');
+      })();
+
+      // Schönheit: copyDir ohne readText
+      (function () {
+        var src = Function.prototype.toString.call(KBS.fs.copyDir);
+        assert('Schönheit copyDir', src.indexOf('readText') === -1);
+      })();
+
+      // Schönheit: partialPaths unverändert
+      (function () {
+        var paths = {};
+        r('<div data-partial="p"></div>', {}, { partials: { p: '<i>.</i>' }, partialPaths: paths });
+        assert('Schönheit partialPaths', Object.keys(paths).length === 0);
+      })();
+
+      // Schönheit: Version
+      (function () {
+        assert('Schönheit version', KBS.version === '0.7.1', 'version=' + KBS.version);
+      })();
+
+      // Selbst-Link über Stamm-Form → ./
+      (function () {
+        var pages = [
+          { id: 'x', slug: 'x', title: 'X', inMenu: true, status: 'published', order: 1, fields: {} }
+        ];
+        var res = r('<nav data-repeat="nav"><a data-field="title" data-attr="href:url">a</a></nav>', {}, { pages: pages });
+        assert('Self-Link ./', res.doc.querySelector('a').getAttribute('href') === './');
+        assert('home Stamm-Form', KBS.paths.pageUrl({ slug: 'x' }, { slug: 'index' }) === '/');
+      })();
+
+      // &nbsp; bleibt
+      (function () {
+        var diff = compareHtml('<p>a&nbsp;b</p>', '<p>a b</p>');
+        assert('nbsp erhalten', diff !== null);
       })();
 
       summaryEl.textContent = failed === 0

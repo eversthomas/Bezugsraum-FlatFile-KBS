@@ -156,12 +156,8 @@
       if (handle.queryPermission) {
         permission = await handle.queryPermission({ mode: 'readwrite' });
       }
-      if (permission === 'granted') {
-        rootHandle = handle;
-      } else {
-        // Handle merken, aber noch nicht als aktiv setzen bis Permission da ist
-        rootHandle = handle;
-      }
+      // Handle merken (Permission ggf. später per requestPermission)
+      rootHandle = handle;
       return { handle: handle, permission: permission };
     },
 
@@ -237,37 +233,50 @@
       return out;
     },
 
-    /** @param {string} path @returns {Promise<boolean>} */
+    /**
+     * @param {string} path
+     * @returns {Promise<boolean>}
+     * NotFound → false; andere Fehler (z. B. Berechtigung) werden weitergereicht.
+     */
     exists: async function (path) {
       var parts = splitPath(path);
       if (!parts.length) {
         return !!rootHandle;
       }
-      try {
-        var dir = requireRoot();
-        for (var i = 0; i < parts.length; i++) {
-          var name = parts[i];
-          var isLast = i === parts.length - 1;
-          if (isLast) {
-            try {
-              await dir.getFileHandle(name);
-              return true;
-            } catch (e1) {
-              try {
-                await dir.getDirectoryHandle(name);
-                return true;
-              } catch (e2) {
-                return false;
-              }
+      var dir = requireRoot();
+      for (var i = 0; i < parts.length; i++) {
+        var name = parts[i];
+        var isLast = i === parts.length - 1;
+        if (isLast) {
+          try {
+            await dir.getFileHandle(name);
+            return true;
+          } catch (e1) {
+            if (e1 && e1.name && e1.name !== 'NotFoundError') {
+              throw e1;
             }
-          } else {
+            try {
+              await dir.getDirectoryHandle(name);
+              return true;
+            } catch (e2) {
+              if (e2 && e2.name && e2.name !== 'NotFoundError') {
+                throw e2;
+              }
+              return false;
+            }
+          }
+        } else {
+          try {
             dir = await dir.getDirectoryHandle(name);
+          } catch (err) {
+            if (err && err.name === 'NotFoundError') {
+              return false;
+            }
+            throw err;
           }
         }
-        return true;
-      } catch (err) {
-        return false;
       }
+      return true;
     },
 
     /** @param {string} dirPath */
@@ -290,8 +299,6 @@
         if (entry.kind === 'directory') {
           await fs.copyDir(src, dst);
         } else {
-          var text = await fs.readText(src);
-          // Binär besser über Blob – Text reicht nicht für Bilder.
           var fileHandle = await getFile(src, false);
           var file = await fileHandle.getFile();
           await fs.writeBlob(dst, file);

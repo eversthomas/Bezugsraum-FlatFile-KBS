@@ -157,35 +157,53 @@
 
       // ---- DOM-Vergleich nach SPEC 9 --------------------------------------
 
+      /** ASCII-Whitespace kollabieren; &nbsp; (\u00a0) bleibt erhalten (SPEC 9a). */
       function normalizeText(value) {
-        return String(value).replace(/\s+/g, ' ').trim();
+        return String(value).replace(/[ \t\r\n\f\v]+/g, ' ').replace(/^ +| +$/g, '');
       }
 
-      /** Entfernt Kommentare und reine Leerraum-Textknoten, normalisiert Text. */
+      /**
+       * SPEC 9 / 9a – Reihenfolge:
+       * 1. Kommentare entfernen
+       * 2. normalize() (Textknoten zusammenführen)
+       * 3. Leerraum zusammenfassen und an den Rändern trimmen
+       */
       function normalizeTree(node) {
         if (node.nodeType === Node.DOCUMENT_NODE) {
           normalizeTree(node.documentElement);
           return;
         }
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          var children = Array.prototype.slice.call(node.childNodes);
-          for (var i = 0; i < children.length; i++) {
-            var child = children[i];
-            if (child.nodeType === Node.COMMENT_NODE) {
+        if (node.nodeType !== Node.ELEMENT_NODE) {
+          return;
+        }
+
+        var children = Array.prototype.slice.call(node.childNodes);
+        var i;
+        var child;
+
+        // 1. Kommentare weg, Elemente rekursiv
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.COMMENT_NODE) {
+            node.removeChild(child);
+          } else if (child.nodeType === Node.ELEMENT_NODE) {
+            normalizeTree(child);
+          }
+        }
+
+        // 2. Angrenzende Textknoten zusammenführen (z. B. nach Kommentar-Entfernung)
+        node.normalize();
+
+        // 3. Leerraum im zusammengeführten Text
+        children = Array.prototype.slice.call(node.childNodes);
+        for (i = 0; i < children.length; i++) {
+          child = children[i];
+          if (child.nodeType === Node.TEXT_NODE) {
+            var t = normalizeText(child.nodeValue);
+            if (!t) {
               node.removeChild(child);
-              continue;
-            }
-            if (child.nodeType === Node.TEXT_NODE) {
-              var t = normalizeText(child.nodeValue);
-              if (!t) {
-                node.removeChild(child);
-              } else {
-                child.nodeValue = t;
-              }
-              continue;
-            }
-            if (child.nodeType === Node.ELEMENT_NODE) {
-              normalizeTree(child);
+            } else {
+              child.nodeValue = t;
             }
           }
         }
@@ -372,16 +390,19 @@
               site: site
             });
 
-            if (result.warnings && result.warnings.length) {
-              addResult('Warnungen (' + c.id + '):\n- ' + result.warnings.join('\n- '), 'warn');
-            }
-
             var expectedHtml = await KBS.fs.readText(c.expectedPath);
             var diff = compareHtml(result.html, expectedHtml);
-            if (!diff) {
+            var hasWarnings = result.warnings && result.warnings.length > 0;
+            if (hasWarnings) {
+              addResult('Warnungen (' + c.id + '):\n- ' + result.warnings.join('\n- '), 'warn');
+            }
+            // SPEC 9a: grün nur ohne Strukturdifferenz und ohne Warnungen; HTML immer zeigen
+            if (!diff && !hasWarnings) {
               addResult('✓ ' + c.label, 'ok');
-            } else {
+            } else if (diff) {
               addResult('✗ ' + c.label + '\nErster Unterschied: ' + diff.path + '\n' + diff.message, 'err');
+            } else {
+              addResult('✗ ' + c.label + ' — Struktur ok, aber Warnungen vorhanden', 'err');
             }
             addHtmlDetails('Gerendertes HTML – ' + c.id, result.html);
           }

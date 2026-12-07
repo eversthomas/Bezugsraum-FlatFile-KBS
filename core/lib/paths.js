@@ -163,16 +163,13 @@
   }
 
   /**
-   * Seiten-URL relativ zum Website-Stamm (Konvention Schritt 2/3).
-   * Selbst-Link bleibt './' (wird bei der finalen Umrechnung nicht angefasst).
-   * Startseite = '/'.
+   * Seiten-URL relativ zum Website-Stamm (SPEC 7.5).
+   * Startseite = '/', Unterseiten = '<slug>/'.
+   * Selbst-Link: ebenfalls Stamm-Form; die finale Umrechnung ergibt './'.
    */
   function pageUrl(fromPage, toPage) {
-    if (!fromPage || !toPage) {
-      throw new Error('paths.pageUrl: fromPage/toPage fehlen');
-    }
-    if (fromPage.id === toPage.id || fromPage.slug === toPage.slug) {
-      return './';
+    if (!toPage) {
+      throw new Error('paths.pageUrl: toPage fehlt');
     }
     if (toPage.slug === 'index') {
       return '/';
@@ -180,7 +177,7 @@
     return toPage.slug + '/';
   }
 
-  /** home = URL der Startseite (stamm-relativ bzw. './' auf der Startseite). */
+  /** home = Startseiten-URL in Stamm-Form ('/'). */
   function homeUrl(fromPage, pages) {
     var start = null;
     if (pages && pages.length) {
@@ -296,9 +293,6 @@
     var trimmed = String(url);
     if (isExemptUrl(trimmed)) {
       return trimmed;
-    }
-    if (trimmed === './' || trimmed === '.') {
-      return './';
     }
 
     var parts = splitQueryHash(trimmed);
