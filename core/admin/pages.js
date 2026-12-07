@@ -12,9 +12,24 @@
    * @returns {Array<{ page: object, depth: number }>}
    */
   function buildTree(pages) {
+    var list = pages || [];
+    var ids = Object.create(null);
+    list.forEach(function (p) {
+      if (p && p.id != null) {
+        ids[String(p.id)] = true;
+      }
+    });
+
+    // Unbekannter parent → wie Wurzel (S6). Zyklen: Kante zum bereits besuchten Ahnen kappen.
     var byParent = Object.create(null);
-    (pages || []).forEach(function (p) {
-      var key = p.parent == null ? '' : String(p.parent);
+    list.forEach(function (p) {
+      var key = '';
+      if (p.parent != null && p.parent !== '') {
+        var parentId = String(p.parent);
+        if (ids[parentId] && parentId !== String(p.id)) {
+          key = parentId;
+        }
+      }
       if (!byParent[key]) {
         byParent[key] = [];
       }
@@ -27,11 +42,20 @@
     });
 
     var out = [];
+    var visiting = Object.create(null);
     function walk(parentKey, depth) {
-      var list = byParent[parentKey] || [];
-      list.forEach(function (p) {
+      var children = byParent[parentKey] || [];
+      children.forEach(function (p) {
+        var id = String(p.id);
+        if (visiting[id]) {
+          // Zyklus: Seite auf Wurzelebene belassen, Kinder nicht erneut
+          out.push({ page: p, depth: 0 });
+          return;
+        }
+        visiting[id] = true;
         out.push({ page: p, depth: depth });
-        walk(String(p.id), depth + 1);
+        walk(id, depth + 1);
+        visiting[id] = false;
       });
     }
     walk('', 0);
@@ -94,8 +118,12 @@
 
     buildTree(opts.pages).forEach(function (row) {
       var p = row.page;
+      var sid = p._sourceId || p.id;
       var meta = p.status === 'draft' ? 'Entwurf' : 'Veröffentlicht';
-      addItem(p.id, p.title || p.id, meta, row.depth, opts.selected === p.id);
+      if (p._idMismatch) {
+        meta += ' · ID≠Datei';
+      }
+      addItem(sid, p.title || sid, meta, row.depth, opts.selected === sid);
     });
 
     root.appendChild(ul);

@@ -115,6 +115,85 @@
     return dataUrl;
   }
 
+  var PREVIEW_MAX_EDGE = 800;
+  var PREVIEW_CACHE_MAX = 60;
+  var previewImgCache = Object.create(null);
+  var previewImgOrder = [];
+
+  function rememberPreviewImage(path, entry) {
+    if (!previewImgCache[path]) {
+      previewImgOrder.push(path);
+    }
+    previewImgCache[path] = entry;
+    while (previewImgOrder.length > PREVIEW_CACHE_MAX) {
+      delete previewImgCache[previewImgOrder.shift()];
+    }
+  }
+
+  function downscaleBlob(blob, mime) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        var longest = Math.max(w, h);
+        if (!w || !h || longest <= PREVIEW_MAX_EDGE) {
+          resolve(null); // nichts zu verkleinern
+          return;
+        }
+        var scale = PREVIEW_MAX_EDGE / longest;
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        try {
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          // Transparenzfähige Formate als PNG, sonst JPEG (kleiner)
+          resolve(mime === 'image/jpeg'
+            ? canvas.toDataURL('image/jpeg', 0.8)
+            : canvas.toDataURL('image/png'));
+        } catch (err) {
+          resolve(null);
+        }
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        resolve(null);
+      };
+      img.src = url;
+    });
+  }
+
+  /**
+   * Verkleinerte data:-URL für Rasterbilder (nur Vorschau); begrenzter Cache.
+   * Andere Dateien/SVG/GIF/kleine Bilder → normale data:-URL.
+   */
+  async function previewImageUrl(projectPath) {
+    var mime = mimeFromPath(projectPath, '');
+    if (!/^image\/(png|jpeg|webp)$/.test(mime)) {
+      return dataUrlForProjectPath(projectPath);
+    }
+    if (!(await KBS.fs.exists(projectPath))) {
+      delete previewImgCache[projectPath];
+      return null;
+    }
+    var meta = await KBS.fs.stat(projectPath);
+    var cached = previewImgCache[projectPath];
+    if (cached && cached.size === meta.size && cached.lastModified === meta.lastModified) {
+      return cached.dataUrl;
+    }
+    var blob = await KBS.fs.readBlob(projectPath);
+    var small = await downscaleBlob(new Blob([blob], { type: mime }), mime);
+    var dataUrl = small || await dataUrlForProjectPath(projectPath);
+    rememberPreviewImage(projectPath, {
+      dataUrl: dataUrl,
+      size: meta.size,
+      lastModified: meta.lastModified
+    });
+    return dataUrl;
+  }
+
   function projectPathFromCssUrl(ref, cssProjectPath) {
     var trimmed = String(ref || '').trim();
     if (!trimmed || KBS.paths.isExemptUrl(trimmed) || trimmed.indexOf('data:') === 0) {
@@ -185,10 +264,12 @@
   /**
    * Gerendertes HTML für sandboxed srcdoc aufbereiten (nur data: / inline).
    */
-  async function rewriteHtmlForPreview(html, outputPath) {
+  async function rewriteHtmlForPreview(html, outputPath, warnings) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
 
-    // Stylesheets → <style> mit data:-urls innen
+    warnings = warnings || [];
+
+    // Stylesheets → <style> mit data:-urls innen (externe http(s)-Links bleiben)
     var links = Array.prototype.slice.call(
       doc.querySelectorAll('link[rel="stylesheet"][href]')
     );
@@ -197,32 +278,65 @@
       var href = link.getAttribute('href');
       var cssPath = KBS.paths.outputToProject(outputPath, href);
       if (!cssPath) {
+        continue; // extern / exempt: unverändert als <link> belassen
+      }
+      var cssText;
+      try {
+        cssText = await KBS.fs.readText(cssPath);
+        cssText = await rewriteCssUrlsToData(cssText, cssPath);
+      } catch (err) {
+        warnings.push('Stylesheet nicht ladbar: ' + cssPath);
         link.parentNode.removeChild(link);
         continue;
       }
-      var cssText = await KBS.fs.readText(cssPath);
-      cssText = await rewriteCssUrlsToData(cssText, cssPath);
       var style = doc.createElement('style');
       style.setAttribute('data-kbs-from', cssPath);
+      if (link.hasAttribute('media')) {
+        style.setAttribute('media', link.getAttribute('media'));
+      }
       style.textContent = cssText;
       link.parentNode.replaceChild(style, link);
     }
 
-    // Externe Skripte → Inline
+    // Lokale Skripte → Inline (extern bleibt); defer → ans Ende von body
     var scripts = Array.prototype.slice.call(doc.querySelectorAll('script[src]'));
+    var deferred = [];
     for (var si = 0; si < scripts.length; si++) {
       var script = scripts[si];
       var src = script.getAttribute('src');
       var jsPath = KBS.paths.outputToProject(outputPath, src);
       if (!jsPath) {
+        if (script.hasAttribute('defer')) {
+          deferred.push(script); // externes defer-Skript ebenfalls ans Ende
+        }
+        continue;
+      }
+      var jsText;
+      try {
+        jsText = await KBS.fs.readText(jsPath);
+      } catch (err) {
+        warnings.push('Skript nicht ladbar: ' + jsPath);
         script.parentNode.removeChild(script);
         continue;
       }
-      var jsText = await KBS.fs.readText(jsPath);
       var inline = doc.createElement('script');
       inline.setAttribute('data-kbs-from', jsPath);
+      if (script.hasAttribute('type')) {
+        inline.setAttribute('type', script.getAttribute('type'));
+      }
+      if (script.hasAttribute('defer')) {
+        inline.setAttribute('defer', '');
+        script.parentNode.removeChild(script);
+        inline.textContent = jsText;
+        deferred.push(inline);
+        continue;
+      }
       inline.textContent = jsText;
       script.parentNode.replaceChild(inline, script);
+    }
+    var bodyEl = doc.body || doc.documentElement;
+    for (var di = 0; di < deferred.length; di++) {
+      bodyEl.appendChild(deferred[di]); // appendChild verschiebt bestehende Knoten
     }
 
     async function rewriteMediaAttr(el, attr) {
@@ -234,7 +348,7 @@
       if (!projectPath) {
         return;
       }
-      var dataUrl = await dataUrlForProjectPath(projectPath);
+      var dataUrl = await previewImageUrl(projectPath);
       if (dataUrl) {
         el.setAttribute(attr, dataUrl);
       }
@@ -266,7 +380,7 @@
             continue;
           }
           var pp = KBS.paths.outputToProject(outputPath, m[1]);
-          var u = pp ? await dataUrlForProjectPath(pp) : null;
+          var u = pp ? await previewImageUrl(pp) : null;
           rebuilt.push((u || m[1]) + (m[2] || ''));
         }
         el.setAttribute('srcset', rebuilt.join(', '));
@@ -284,7 +398,10 @@
     return '<!DOCTYPE html>\n' + doc.documentElement.outerHTML;
   }
 
+  var runCounter = 0;
+
   async function update(opts) {
+    var myRun = ++runCounter;
     opts = opts || {};
     var ui = opts.ui;
     if (!ui || !ui.previewFrame) {
@@ -334,7 +451,13 @@
     });
 
     var outputPath = KBS.paths.outputPathForPage(pageData);
-    var previewHtml = await rewriteHtmlForPreview(result.html, outputPath);
+    var extraWarnings = [];
+    var previewHtml = await rewriteHtmlForPreview(result.html, outputPath, extraWarnings);
+
+    // Veralteten Lauf verwerfen (schnelle aufeinanderfolgende update()-Aufrufe)
+    if (myRun !== runCounter) {
+      return;
+    }
 
     ui.previewEmpty.hidden = true;
     ui.previewFrame.hidden = false;
@@ -344,9 +467,10 @@
     ui.previewFrame.srcdoc = previewHtml;
 
     var warnEl = ui.previewWarnings;
-    if (result.warnings && result.warnings.length) {
+    var allWarnings = (result.warnings || []).concat(extraWarnings);
+    if (allWarnings.length) {
       warnEl.innerHTML = '<strong>Hinweise der Vorschau</strong><ul>' +
-        result.warnings.map(function (w) {
+        allWarnings.map(function (w) {
           return '<li>' + String(w).replace(/</g, '&lt;') + '</li>';
         }).join('') + '</ul>';
     } else {
@@ -359,6 +483,8 @@
     /** Test-/Debug-Helfer */
     _clearCache: function () {
       dataCache = Object.create(null);
+      previewImgCache = Object.create(null);
+      previewImgOrder = [];
     },
     _cacheSize: function () {
       return Object.keys(dataCache).length;

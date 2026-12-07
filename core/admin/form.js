@@ -1,5 +1,6 @@
 /**
  * KBS.admin.form – Formular aus Schema, Dirty-State, Speichern.
+ * Unpassende Werte und unbekannte Schlüssel bleiben erhalten (K3, S3).
  */
 (function (KBS) {
   'use strict';
@@ -19,7 +20,21 @@
     wrap.root._kbsReveal = function () {
       return [];
     };
+    wrap.root._kbsMetaId = id;
     return wrap.root;
+  }
+
+  function valueMatchesType(field, value) {
+    if (value === undefined || value === null) {
+      return true;
+    }
+    if (field.type === 'text' || field.type === 'textarea') {
+      return typeof value === 'string';
+    }
+    if (field.type === 'image') {
+      return typeof value === 'object' && !Array.isArray(value);
+    }
+    return true;
   }
 
   /**
@@ -35,6 +50,7 @@
     var data = opts.data;
     var fieldNodes = [];
     var meta = {};
+    var metaNodes = [];
 
     function onChange(detail) {
       if (opts.onChange) {
@@ -46,7 +62,9 @@
       readOnly: readOnly,
       onChange: onChange,
       uploadImage: opts.uploadImage,
-      resolveMediaUrl: opts.resolveMediaUrl
+      resolveMediaUrl: opts.resolveMediaUrl,
+      onUploadStart: opts.onUploadStart,
+      onUploadEnd: opts.onUploadEnd
     };
 
     if (mode === 'page') {
@@ -65,10 +83,35 @@
       titleInput.value = data.title || '';
       titleInput.disabled = readOnly;
       titleInput.addEventListener('input', onChange);
-      secMeta.appendChild(
-        metaField('title', 'Titel *', 'Erscheint in Navigation und Browser-Tab.', titleInput)
+      var titleWrap = metaField(
+        'title',
+        'Titel *',
+        'Erscheint in Navigation und Browser-Tab.',
+        titleInput
       );
+      titleWrap._kbsReveal = function () {
+        if (!String(titleInput.value || '').trim()) {
+          return ['Der Titel fehlt noch.'];
+        }
+        return [];
+      };
+      titleWrap._kbsSetErrors = function (msgs) {
+        var err = titleWrap.querySelector('.kbs-field-errors');
+        if (!err) {
+          err = document.createElement('ul');
+          err.className = 'kbs-field-errors';
+          titleWrap.appendChild(err);
+        }
+        err.innerHTML = '';
+        (msgs || []).forEach(function (m) {
+          var li = document.createElement('li');
+          li.textContent = m;
+          err.appendChild(li);
+        });
+      };
+      secMeta.appendChild(titleWrap);
       meta.title = titleInput;
+      metaNodes.push(titleWrap);
 
       var slugInput = document.createElement('input');
       slugInput.type = 'text';
@@ -91,8 +134,15 @@
         slugNote.hidden = slugInput.value === initialSlug;
         onChange();
       });
+      slugWrap._kbsReveal = function () {
+        if (!String(slugInput.value || '').trim()) {
+          return ['Die Adresse (Slug) fehlt noch.'];
+        }
+        return [];
+      };
       secMeta.appendChild(slugWrap);
       meta.slug = slugInput;
+      metaNodes.push(slugWrap);
 
       var descInput = document.createElement('textarea');
       descInput.rows = 3;
@@ -110,6 +160,7 @@
       meta.description = descInput;
 
       var statusSelect = document.createElement('select');
+      var statusValue = data.status || 'published';
       ;[
         { v: 'published', t: 'Veröffentlicht' },
         { v: 'draft', t: 'Entwurf' }
@@ -117,11 +168,18 @@
         var opt = document.createElement('option');
         opt.value = o.v;
         opt.textContent = o.t;
-        if ((data.status || 'published') === o.v) {
+        if (statusValue === o.v) {
           opt.selected = true;
         }
         statusSelect.appendChild(opt);
       });
+      if (statusValue !== 'published' && statusValue !== 'draft') {
+        var custom = document.createElement('option');
+        custom.value = statusValue;
+        custom.textContent = statusValue + ' (unverändert)';
+        custom.selected = true;
+        statusSelect.appendChild(custom);
+      }
       statusSelect.disabled = readOnly;
       statusSelect.addEventListener('change', onChange);
       secMeta.appendChild(
@@ -144,14 +202,23 @@
         'Wenn gesetzt, erscheint die Seite in der Hauptnavigation.',
         checkLabel
       );
-      // label[for] greift nicht auf nested checkbox – ok
       secMeta.appendChild(inMenuWrap);
       meta.inMenu = inMenu;
 
       root.appendChild(secMeta);
     }
 
-    var fields = (data && data.fields) || {};
+    var fields;
+    if (mode === 'global') {
+      fields =
+        data && data.fields && typeof data.fields === 'object'
+          ? data.fields
+          : data && typeof data === 'object'
+            ? data
+            : {};
+    } else {
+      fields = (data && data.fields) || {};
+    }
     var map = KBS.schema.fieldMap(schema);
 
     (schema.groups || []).forEach(function (group) {
@@ -173,7 +240,10 @@
           ? fields[field.id]
           : undefined;
 
-        if (!impl) {
+        var usePassthrough =
+          !impl || (value !== undefined && !valueMatchesType(field, value));
+
+        if (usePassthrough) {
           var ph = document.createElement('div');
           ph.className = 'kbs-field';
           ph.dataset.fieldId = field.id;
@@ -189,13 +259,30 @@
           var box = document.createElement('div');
           box.className = 'kbs-placeholder-type';
           var msg = PLACEHOLDER_TEXT;
-          if (field.type !== 'repeater') {
-            msg += ' Unbekannter Feldtyp „' + field.type + '“.';
+          if (!impl) {
+            if (field.type !== 'repeater') {
+              msg += ' Unbekannter Feldtyp „' + field.type + '“.';
+            }
+          } else {
+            msg +=
+              ' Der gespeicherte Wert passt nicht zum Feldtyp „' +
+              field.type +
+              '“ und bleibt unverändert.';
           }
           box.textContent = msg;
           ph.appendChild(box);
+          var pre = document.createElement('pre');
+          pre.className = 'kbs-passthrough-value';
+          try {
+            pre.textContent = JSON.stringify(value, null, 2);
+          } catch (e) {
+            pre.textContent = String(value);
+          }
+          ph.appendChild(pre);
           ph._kbsPassthrough = value;
-          ph._kbsReveal = function () { return []; };
+          ph._kbsReveal = function () {
+            return [];
+          };
           sec.appendChild(ph);
           fieldNodes.push({ field: field, el: ph, passthrough: true });
           return;
@@ -248,35 +335,39 @@
 
     function read() {
       if (mode === 'global') {
-        var gFields = {};
+        var gOut;
+        if (data && data.fields && typeof data.fields === 'object') {
+          gOut = Object.assign({}, data);
+          gOut.fields = Object.assign({}, data.fields);
+        } else {
+          gOut = { fields: Object.assign({}, fields) };
+        }
         fieldNodes.forEach(function (item) {
           if (item.passthrough) {
             if (item.el._kbsPassthrough !== undefined) {
-              gFields[item.field.id] = item.el._kbsPassthrough;
+              gOut.fields[item.field.id] = item.el._kbsPassthrough;
             }
             return;
           }
           var ft = KBS.fieldtypes.get(item.field.type);
-          gFields[item.field.id] = ft.read(item.el);
+          gOut.fields[item.field.id] = ft.read(item.el);
         });
         orphans.forEach(function (id) {
-          gFields[id] = fields[id];
+          gOut.fields[id] = fields[id];
         });
-        return { fields: gFields };
+        return gOut;
       }
 
-      var page = {
-        id: data.id,
-        type: data.type,
-        title: meta.title.value,
-        slug: meta.slug.value,
-        description: meta.description.value,
-        parent: data.parent == null ? null : data.parent,
-        order: data.order || 0,
-        inMenu: !!meta.inMenu.checked,
-        status: meta.status.value,
-        fields: {}
-      };
+      // S3: von Originalkopie ausgehen, bekannte Meta überschreiben
+      var page = Object.assign({}, data);
+      page.title = meta.title.value;
+      page.slug = meta.slug.value;
+      page.description = meta.description.value;
+      page.parent = data.parent == null ? null : data.parent;
+      page.order = data.order || 0;
+      page.inMenu = !!meta.inMenu.checked;
+      page.status = meta.status.value;
+      page.fields = Object.assign({}, data.fields || {});
       fieldNodes.forEach(function (item) {
         if (item.passthrough) {
           if (item.el._kbsPassthrough !== undefined) {
@@ -295,10 +386,21 @@
 
     function revealAll() {
       var all = [];
+      metaNodes.forEach(function (el) {
+        if (el._kbsReveal) {
+          var msgs = el._kbsReveal() || [];
+          msgs.forEach(function (m) {
+            all.push({ path: el._kbsMetaId || '', message: m });
+          });
+          if (el._kbsSetErrors) {
+            el._kbsSetErrors(msgs);
+          }
+        }
+      });
       fieldNodes.forEach(function (item) {
         if (item.el._kbsReveal) {
-          var msgs = item.el._kbsReveal() || [];
-          msgs.forEach(function (m) {
+          var fmsgs = item.el._kbsReveal() || [];
+          fmsgs.forEach(function (m) {
             all.push({ path: 'fields.' + item.field.id, message: m });
           });
         }

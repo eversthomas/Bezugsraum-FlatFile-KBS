@@ -36,6 +36,21 @@
     return candidate;
   }
 
+  /** true, wenn mindestens ein Pixel nicht deckend ist. */
+  function canvasHasAlpha(ctx, w, h) {
+    try {
+      var data = ctx.getImageData(0, 0, w, h).data;
+      for (var i = 3; i < data.length; i += 4) {
+        if (data[i] < 255) {
+          return true;
+        }
+      }
+    } catch (err) {
+      return true; // im Zweifel verlustfrei/transparenzsicher
+    }
+    return false;
+  }
+
   /**
    * Bild laden, ggf. verkleinern, Blob erzeugen.
    * PNG mit Transparenz bleibt PNG; sonst JPG.
@@ -49,6 +64,10 @@
         try {
           var w = img.naturalWidth || img.width;
           var h = img.naturalHeight || img.height;
+          if ((!w || !h) && /svg/i.test(file.type + (file.name || ''))) {
+            w = 800; // SVG ohne intrinsische Maße
+            h = 800;
+          }
           if (!w || !h) {
             URL.revokeObjectURL(url);
             reject(new Error('Bildmaße konnten nicht gelesen werden.'));
@@ -64,8 +83,11 @@
           ctx.drawImage(img, 0, 0, cw, ch);
 
           var isPng = /image\/png/i.test(file.type) || /\.png$/i.test(file.name || '');
-          // Transparenz grob: PNG behalten (SPEC: PNG mit Transparenz bleibt PNG)
-          if (isPng) {
+          var mayHaveAlpha = isPng ||
+            /image\/(webp|gif|svg\+xml)/i.test(file.type) ||
+            /\.(webp|gif|svg)$/i.test(file.name || '');
+          // Transparenz erhalten: PNG sowie WebP/GIF/SVG mit Alphakanal → PNG
+          if (isPng || (mayHaveAlpha && canvasHasAlpha(ctx, cw, ch))) {
             canvas.toBlob(function (blob) {
               URL.revokeObjectURL(url);
               if (!blob) {
@@ -107,7 +129,7 @@
     if (!file) {
       throw new Error('Keine Datei gewählt.');
     }
-    if (!/^image\//i.test(file.type) && !/\.(png|jpe?g|gif|webp)$/i.test(file.name || '')) {
+    if (!/^image\//i.test(file.type) && !/\.(png|jpe?g|gif|webp|svg)$/i.test(file.name || '')) {
       throw new Error('Bitte eine Bilddatei wählen.');
     }
     await KBS.fs.ensureDir('content/media');

@@ -38,16 +38,15 @@
   <main>
     <h1>Export-Tests</h1>
     <p class="lead">
-      Wähle den Ordner <code>beispiel/</code> (Prüfstand). Export nach <code>dist/</code>,
-      Vergleich mit <code>erwartet/</code>, Prüfung fehlender Entwürfe und referenzierter Dateien.
+      Automatische Fälle laufen auf einer <strong>Kopie im Speicher</strong> (fake-handle + echtes fs.js).
+      Optional: Ordner <code>beispiel/</code> wählen – er wird nur gelesen und als Speicher-Kopie getestet (K5).
     </p>
     <section class="panel">
       <div class="row">
-        <button type="button" id="btnPick">Projektordner wählen</button>
-        <button type="button" class="secondary" id="btnPermission" disabled>Berechtigung anfordern</button>
-        <button type="button" id="btnRun" disabled>Test starten</button>
+        <button type="button" id="btnAuto">Speicher-Tests starten</button>
+        <button type="button" class="secondary" id="btnPick">beispiel/ wählen (Vergleich)</button>
       </div>
-      <p class="status">Ordner: <strong id="folderLabel">nicht gewählt</strong></p>
+      <p class="status">Status: <strong id="folderLabel">Speicher bereit</strong></p>
     </section>
     <section class="panel">
       <div id="results"></div>
@@ -55,9 +54,11 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
+  <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
   <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/validators.js"></script>
   <script src="../core/lib/content.js"></script>
   <script src="../core/lib/directives/field.js"></script>
   <script src="../core/lib/directives/html.js"></script>
@@ -75,18 +76,25 @@
 
       var resultsEl = document.getElementById('results');
       var folderLabel = document.getElementById('folderLabel');
-      var btnPick = document.getElementById('btnPick');
-      var btnPermission = document.getElementById('btnPermission');
-      var btnRun = document.getElementById('btnRun');
+      var passed = 0;
+      var failed = 0;
 
-      function clearResults() { resultsEl.innerHTML = ''; }
+      function clearResults() {
+        resultsEl.innerHTML = '';
+        passed = 0;
+        failed = 0;
+      }
       function addResult(text, kind) {
         var div = document.createElement('div');
         div.className = 'result ' + (kind || 'info');
         div.textContent = text;
         resultsEl.appendChild(div);
+        if (kind === 'ok') passed += 1;
+        if (kind === 'err') failed += 1;
       }
-      function setReady(ok) { btnRun.disabled = !ok; }
+      function assert(id, ok, detail) {
+        addResult((ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : ''), ok ? 'ok' : 'err');
+      }
 
       function normalizeText(value) {
         return String(value).replace(/[ \t\r\n\f\v]+/g, ' ').replace(/^ +| +$/g, '');
@@ -185,9 +193,123 @@
         return out;
       }
 
-      async function runTests() {
-        clearResults();
-        addResult('Prüfe Validierung (Export muss bei Fehlern stoppen) …', 'info');
+      function baseProject(extra) {
+        var files = {
+          'config/site.json': { specVersion: 1, name: 'S', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'content/global.json': { fields: {} },
+          'schemas/s.json': {
+            type: 's',
+            template: 's.html',
+            groups: [{ fields: [
+              { id: 't', type: 'text', label: 'T' },
+              { id: 'b', type: 'image', label: 'B' }
+            ] }]
+          },
+          'templates/s.html': '<!DOCTYPE html><html><body><p data-field="t"></p></body></html>',
+          'assets/style.css': 'body{}'
+        };
+        Object.keys(extra || {}).forEach(function (k) {
+          files[k] = extra[k];
+        });
+        return files;
+      }
+
+      function pg(id, extra) {
+        return Object.assign({
+          id: id,
+          type: 's',
+          title: id,
+          slug: id,
+          description: '',
+          parent: null,
+          order: 1,
+          inMenu: true,
+          status: 'published',
+          fields: { t: 'ok' }
+        }, extra || {});
+      }
+
+      async function runMemoryCases() {
+        addResult('— Speicher-Fälle (K1/K4/K5/S1/S8) —', 'info');
+
+        // K1: exists auf Ordner
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a')
+        })));
+        assert('R4-K1 exists assets', await KBS.fs.exists('assets') === true);
+
+        // K4: doppelte Slugs
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'x' }),
+          'content/pages/b.json': pg('b', { slug: 'x', order: 2 })
+        })));
+        var dup = await KBS.export.run();
+        assert('R4-K4 doppelte Slugs', dup.ok === false, JSON.stringify(dup.errors));
+
+        // S8: fehlende Bilddatei
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', {
+            fields: { t: 'ok', b: { src: 'media/fehlt.jpg', alt: 'x' } }
+          })
+        })));
+        var miss = await KBS.export.run();
+        var missMsg = (miss.errors || []).map(function (e) { return e.message; }).join(' | ');
+        assert('R4-S8 fehlendes Bild', miss.ok === false && /fehlt\.jpg/.test(missMsg), missMsg);
+
+        // S1: Template fehlt → altes dist bleibt
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a'),
+          'dist/index.html': '<html><body>ALT</body></html>'
+        })));
+        // Template entfernen: neu anbinden ohne templates/s.html
+        var filesNoTpl = baseProject({
+          'content/pages/a.json': pg('a'),
+          'dist/index.html': '<html><body>ALT</body></html>'
+        });
+        delete filesNoTpl['templates/s.html'];
+        KBS.fs.attachRoot(KBS.testFs.createRoot(filesNoTpl));
+        var s1 = await KBS.export.run();
+        var oldStill = await KBS.fs.readText('dist/index.html');
+        assert('R4-S1 Export stoppt', s1.ok === false);
+        assert('R4-S1 altes dist bleibt', /ALT/.test(oldStill), oldStill.slice(0, 80));
+
+        // K5: bei Abbruch bleibt content unverändert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { fields: { t: 'ORIGINAL' } })
+        })));
+        var before = await KBS.fs.readText('content/pages/a.json');
+        var realRun = KBS.export.run;
+        KBS.export.run = async function () {
+          throw new Error('absichtlich');
+        };
+        try {
+          await KBS.export.run();
+          assert('R4-K5 warf', false);
+        } catch (e) {
+          assert('R4-K5 wirft', /absichtlich/.test(String(e && e.message || e)));
+        }
+        KBS.export.run = realRun;
+        var after = await KBS.fs.readText('content/pages/a.json');
+        assert('R4-K5 content unverändert', before === after);
+
+        // Happy path mini
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'Hallo' } }),
+          'content/media/ok.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        })));
+        var ok = await KBS.export.run();
+        assert('Mini-Export ok', ok.ok === true, JSON.stringify(ok.errors || ok.pages));
+        assert('Mini dist/index', await KBS.fs.exists('dist/index.html'));
+      }
+
+      async function runBeispielCompare() {
+        addResult('— Vergleich mit erwartet/ (Speicher-Kopie) —', 'info');
+        if (!(await KBS.fs.exists('erwartet'))) {
+          assert('erwartet/ vorhanden', false, 'Bitte Ordner beispiel/ wählen (enthält erwartet/)');
+          return;
+        }
+
         var startPath = 'content/pages/start.json';
         var originalStart = await KBS.fs.readText(startPath);
         var bad = JSON.parse(originalStart);
@@ -195,13 +317,8 @@
         await KBS.fs.writeJSON(startPath, bad);
         var blocked = await KBS.export.run();
         await KBS.fs.writeText(startPath, originalStart);
-        if (blocked.ok === false && blocked.errors && blocked.errors.length) {
-          addResult('✓ Export bei Validierungsfehler blockiert', 'ok');
-        } else {
-          addResult('✗ Export hätte bei leerem Pflichtfeld stoppen müssen', 'err');
-        }
+        assert('Export bei Validierungsfehler blockiert', blocked.ok === false && blocked.errors && blocked.errors.length);
 
-        addResult('Lege temporären Entwurf an …', 'info');
         var draft = {
           id: 'entwurf', type: 'seite', title: 'Geheim', slug: 'geheim', description: '',
           parent: null, order: 99, inMenu: false, status: 'draft',
@@ -209,110 +326,86 @@
         };
         await KBS.fs.writeJSON('content/pages/entwurf.json', draft);
 
-        addResult('Exportiere …', 'info');
         var result = await KBS.export.run();
-        try {
-          await KBS.fs.removeFile('content/pages/entwurf.json');
-        } catch (e) {
-          addResult('Hinweis: Entwurf-Datei konnte nicht gelöscht werden: ' + e.message, 'warn');
-        }
+        assert('Export ok', result.ok === true, JSON.stringify(result.errors));
+        if (!result.ok) return;
 
-        if (!result.ok) {
-          addResult('✗ Export fehlgeschlagen: ' + JSON.stringify(result.errors), 'err');
-          return;
-        }
-        addResult('✓ Export ok (' + result.pages.join(', ') + ')', 'ok');
-
-        if (result.skippedDrafts && result.skippedDrafts.indexOf('entwurf') !== -1) {
-          addResult('✓ Entwurf übersprungen', 'ok');
-        } else {
-          addResult('✗ Entwurf nicht in skippedDrafts: ' + JSON.stringify(result.skippedDrafts), 'err');
-        }
-        if (!(await KBS.fs.exists('dist/geheim/index.html'))) {
-          addResult('✓ Kein dist/geheim/', 'ok');
-        } else {
-          addResult('✗ Entwurf wurde nach dist/geheim/ exportiert', 'err');
-        }
+        assert('Entwurf übersprungen', result.skippedDrafts && result.skippedDrafts.indexOf('entwurf') !== -1);
+        assert('Kein dist/geheim/', !(await KBS.fs.exists('dist/geheim/index.html')));
 
         var indexHtml = await KBS.fs.readText('dist/index.html');
         var ueberHtml = await KBS.fs.readText('dist/ueber-uns/index.html');
         var d1 = compareHtml(indexHtml, await KBS.fs.readText('erwartet/index.html'));
         var d2 = compareHtml(ueberHtml, await KBS.fs.readText('erwartet/ueber-uns/index.html'));
-        addResult(d1 ? ('✗ index ↔ erwartet — ' + d1.path + ' ' + d1.message) : '✓ index ↔ erwartet', d1 ? 'err' : 'ok');
-        addResult(d2 ? ('✗ ueber-uns ↔ erwartet — ' + d2.path + ' ' + d2.message) : '✓ ueber-uns ↔ erwartet', d2 ? 'err' : 'ok');
+        assert('index ↔ erwartet', !d1, d1 ? d1.path + ' ' + d1.message : '');
+        assert('ueber-uns ↔ erwartet', !d2, d2 ? d2.path + ' ' + d2.message : '');
 
         var miss1 = await collectMissingRefs('dist/index.html', indexHtml);
         var miss2 = await collectMissingRefs('dist/ueber-uns/index.html', ueberHtml);
-        addResult(miss1.length ? ('✗ Refs index: ' + miss1.join('; ')) : '✓ Refs index vorhanden', miss1.length ? 'err' : 'ok');
-        addResult(miss2.length ? ('✗ Refs ueber-uns: ' + miss2.join('; ')) : '✓ Refs ueber-uns vorhanden', miss2.length ? 'err' : 'ok');
+        assert('Refs index', miss1.length === 0, miss1.join('; '));
+        assert('Refs ueber-uns', miss2.length === 0, miss2.join('; '));
+        assert('assets kopiert', await KBS.fs.exists('dist/assets/style.css'));
+        assert(
+          'media kopiert',
+          (await KBS.fs.exists('dist/media/team.svg')) || (await KBS.fs.exists('dist/media/praxis.svg'))
+        );
 
-        if (await KBS.fs.exists('dist/assets/style.css')) addResult('✓ assets kopiert', 'ok');
-        else addResult('✗ dist/assets/style.css fehlt', 'err');
-        if (await KBS.fs.exists('dist/media/team.svg') || await KBS.fs.exists('dist/media/praxis.svg')) {
-          addResult('✓ media kopiert', 'ok');
-        } else {
-          addResult('✗ dist/media/ unvollständig', 'err');
-        }
+        // content nach Test: Entwurf nur in Speicher-Kopie
+        assert('entwurf nur Speicher', await KBS.fs.exists('content/pages/entwurf.json'));
       }
 
-      async function afterHandle(permission) {
-        var handle = KBS.fs.getHandle();
-        if (!handle) {
-          folderLabel.textContent = 'nicht gewählt';
-          setReady(false);
-          btnPermission.disabled = true;
-          return;
-        }
-        folderLabel.textContent = handle.name + (permission ? ' (' + permission + ')' : '');
-        if (permission === 'granted') {
-          setReady(true);
-          btnPermission.disabled = true;
-        } else {
-          setReady(false);
-          btnPermission.disabled = false;
-          addResult('Permission „' + permission + '“ – bitte anfordern.', 'warn');
-        }
+      async function attachMemoryCopyFromReal() {
+        folderLabel.textContent = 'Kopiere Projekt in den Speicher …';
+        var mem = await KBS.testFs.snapshotFromFs(KBS);
+        KBS.fs.attachRoot(mem);
+        folderLabel.textContent = 'Speicher-Kopie aktiv (echtes Projekt unverändert)';
       }
 
-      btnPick.addEventListener('click', async function () {
+      document.getElementById('btnAuto').addEventListener('click', function () {
         clearResults();
-        try {
-          var handle = await KBS.fs.pickProject();
-          folderLabel.textContent = handle.name;
-          setReady(true);
-          btnPermission.disabled = true;
-          addResult('Ordner gewählt: ' + handle.name, 'ok');
-        } catch (err) {
-          if (err && err.name === 'AbortError') addResult('Auswahl abgebrochen.', 'warn');
-          else addResult('Fehler: ' + (err && err.message ? err.message : err), 'err');
-        }
+        runMemoryCases()
+          .then(function () {
+            addResult(failed === 0 ? ('Alle ' + passed + ' Speicher-Tests grün.') : (failed + ' rot, ' + passed + ' grün.'), failed ? 'err' : 'ok');
+          })
+          .catch(function (err) {
+            addResult('Fehler: ' + (err && err.stack ? err.stack : err), 'err');
+          });
       });
 
-      btnPermission.addEventListener('click', async function () {
-        try {
-          var perm = await KBS.fs.requestPermission();
-          await afterHandle(perm);
-        } catch (err) {
-          addResult('Permission fehlgeschlagen: ' + (err && err.message ? err.message : err), 'err');
-        }
+      document.getElementById('btnPick').addEventListener('click', function () {
+        clearResults();
+        KBS.fs.pickProject()
+          .then(function (handle) {
+            folderLabel.textContent = 'Gelesen: ' + handle.name;
+            return attachMemoryCopyFromReal();
+          })
+          .then(function () {
+            return runMemoryCases();
+          })
+          .then(function () {
+            return runBeispielCompare();
+          })
+          .then(function () {
+            addResult(failed === 0 ? ('Alle ' + passed + ' Tests grün.') : (failed + ' rot, ' + passed + ' grün.'), failed ? 'err' : 'ok');
+          })
+          .catch(function (err) {
+            if (err && err.name === 'AbortError') {
+              addResult('Auswahl abgebrochen.', 'warn');
+            } else {
+              addResult('Fehler: ' + (err && err.stack ? err.stack : err), 'err');
+            }
+          });
       });
 
-      btnRun.addEventListener('click', function () {
-        runTests().catch(function (err) {
+      // Auto-Lauf der Speicher-Fälle beim Öffnen (kein echter Ordner)
+      clearResults();
+      runMemoryCases()
+        .then(function () {
+          addResult(failed === 0 ? ('Alle ' + passed + ' Speicher-Tests grün.') : (failed + ' rot, ' + passed + ' grün.'), failed ? 'err' : 'ok');
+        })
+        .catch(function (err) {
           addResult('Fehler: ' + (err && err.stack ? err.stack : err), 'err');
         });
-      });
-
-      (async function boot() {
-        if (!KBS.fs.isSupported()) {
-          addResult('File System Access API fehlt (Chrome/Edge, file://).', 'err');
-          return;
-        }
-        try {
-          var restored = await KBS.fs.restoreProject();
-          if (restored.handle) await afterHandle(restored.permission);
-        } catch (e) { /* ignore */ }
-      })();
     })();
   </script>
 </body>

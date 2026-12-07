@@ -1,24 +1,24 @@
 /**
- * Feldtyp image (Upload wird in Teil c über ctx.uploadImage angebunden)
+ * Feldtyp image – Validierung über KBS.validators; Zusatzschlüssel bleiben (S3).
  */
 (function (KBS) {
   'use strict';
 
-  function normalize(value) {
-    if (!value || typeof value !== 'object') {
+  function baseFrom(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
       return { src: '', alt: '' };
     }
-    return {
-      src: value.src != null ? String(value.src) : '',
-      alt: value.alt != null ? String(value.alt) : ''
-    };
+    var out = Object.assign({}, value);
+    out.src = value.src != null ? String(value.src) : '';
+    out.alt = value.alt != null ? String(value.alt) : '';
+    return out;
   }
 
   KBS.fieldtypes.register('image', {
     render: function (field, value, ctx) {
       var ui = KBS.fieldtypeUi.wrapField(field, {});
       ui.onChange = ctx && ctx.onChange;
-      var current = normalize(value);
+      var current = baseFrom(value);
       var revealed = false;
 
       var box = KBS.fieldtypeUi.el('div', 'kbs-image-box');
@@ -48,6 +48,13 @@
       }
       box.appendChild(file);
 
+      var clearBtn = document.createElement('button');
+      clearBtn.type = 'button';
+      clearBtn.className = 'kbs-btn kbs-image-clear';
+      clearBtn.textContent = 'Bild entfernen';
+      clearBtn.hidden = !current.src || !!(ctx && ctx.readOnly);
+      box.appendChild(clearBtn);
+
       var altWrap = KBS.fieldtypeUi.el('div');
       var altLabel = document.createElement('label');
       var altId = ui.controlId + '-alt';
@@ -73,13 +80,13 @@
 
       function refreshPreview(src) {
         pathEl.textContent = src || 'Kein Bild gewählt';
+        clearBtn.hidden = !src || !!(ctx && ctx.readOnly);
         if (!src) {
           preview.hidden = true;
           preview.removeAttribute('src');
           return;
         }
         preview.hidden = false;
-        // Blob-URL aus Kontext oder später; Pfad allein reicht im Formular nicht unter file://
         if (ctx && typeof ctx.resolveMediaUrl === 'function') {
           ctx.resolveMediaUrl(src).then(function (url) {
             if (url) {
@@ -100,10 +107,13 @@
       }
 
       function validateNow() {
-        var msgs = KBS.fieldtypes.get('image').validate(field, {
-          src: current.src,
-          alt: altInput.value
-        });
+        var msgs = KBS.validators.validate(
+          Object.assign({}, field, { type: 'image' }),
+          {
+            src: current.src,
+            alt: altInput.value
+          }
+        );
         if (revealed) {
           ui.setErrors(msgs);
         }
@@ -127,13 +137,28 @@
         validateNow();
       });
 
+      clearBtn.addEventListener('click', function () {
+        current.src = '';
+        current.alt = altInput.value;
+        refreshPreview('');
+        revealed = true;
+        validateNow();
+        if (ui.onChange) {
+          ui.onChange({ immediatePreview: true });
+        }
+      });
+
       file.addEventListener('change', function () {
         var chosen = file.files && file.files[0];
         file.value = '';
         if (!chosen || !(ctx && typeof ctx.uploadImage === 'function')) {
           return;
         }
-        ctx.uploadImage(chosen, field).then(function (result) {
+        if (ctx.onUploadStart) {
+          ctx.onUploadStart();
+        }
+        var uploadPromise = ctx.uploadImage(chosen, field);
+        uploadPromise.then(function (result) {
           if (!result || !result.src) {
             return;
           }
@@ -147,6 +172,10 @@
         }).catch(function (err) {
           revealed = true;
           ui.setErrors([err && err.message ? err.message : String(err)]);
+        }).then(function () {
+          if (ctx.onUploadEnd) {
+            ctx.onUploadEnd();
+          }
         });
       });
 
@@ -154,7 +183,10 @@
       updateA11y();
 
       ui.root._kbsGetValue = function () {
-        return { src: current.src, alt: altInput.value };
+        var out = Object.assign({}, current);
+        out.src = current.src;
+        out.alt = altInput.value;
+        return out;
       };
       ui.root._kbsReveal = function () {
         revealed = true;
@@ -176,15 +208,10 @@
     },
 
     validate: function (field, value) {
-      var msgs = [];
-      var v = normalize(value);
-      if (field.required && KBS.isEmpty(v)) {
-        msgs.push('„' + (field.label || field.id) + '“ braucht ein Bild.');
-      }
-      if (v.src && KBS.isEmpty(v.src)) {
-        msgs.push('„' + (field.label || field.id) + '“ braucht eine Bilddatei.');
-      }
-      return msgs;
+      return KBS.validators.validate(
+        Object.assign({}, field, { type: 'image' }),
+        value
+      );
     }
   });
 })(window.KBS);

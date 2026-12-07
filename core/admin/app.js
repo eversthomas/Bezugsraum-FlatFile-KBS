@@ -18,8 +18,46 @@
     formApi: null,
     hintIds: Object.create(null),
     previewTimer: null,
-    ui: null
+    ui: null,
+    diskSnapshots: Object.create(null),
+    uploading: 0,
+    bootRoot: null
   };
+
+  function pageKey(page) {
+    return (page && (page._sourceId || page.id)) || null;
+  }
+
+  function findPage(selection) {
+    return state.pages.filter(function (p) {
+      return pageKey(p) === selection || p.id === selection;
+    })[0] || null;
+  }
+
+  function snapshotOf(obj) {
+    return JSON.stringify(obj);
+  }
+
+  async function recomputeHintIds() {
+    state.hintIds = Object.create(null);
+    if (state.globalSchema) {
+      var g = KBS.content.validateGlobal(state.global, state.globalSchema);
+      if (g.errors && g.errors.length) {
+        state.hintIds.global = true;
+      }
+    }
+    for (var i = 0; i < state.pages.length; i++) {
+      var p = state.pages[i];
+      var schema = state.schemas[p.type];
+      if (!schema) {
+        continue;
+      }
+      var r = KBS.content.validatePage(p, schema);
+      if ((r.errors && r.errors.length) || p._idMismatch) {
+        state.hintIds[pageKey(p)] = true;
+      }
+    }
+  }
 
   function isChromeOrEdge() {
     var ua = navigator.userAgent || '';
@@ -101,23 +139,30 @@
           return KBS.admin.media.resolveUrl(src);
         }
       : null;
+    var formOptsBase = {
+      readOnly: state.readOnly,
+      uploadImage: uploadImage,
+      resolveMediaUrl: resolveMediaUrl,
+      onUploadStart: function () {
+        state.uploading += 1;
+      },
+      onUploadEnd: function () {
+        state.uploading = Math.max(0, state.uploading - 1);
+      },
+      onChange: function (detail) {
+        setDirty(true);
+        schedulePreview(detail && detail.immediatePreview);
+      }
+    };
 
     if (selection === 'global') {
       state.ui.formTitle.textContent = 'Globale Inhalte';
-      state.formApi = KBS.admin.form.render(root, {
-        mode: 'global',
-        schema: state.globalSchema,
-        data: state.global,
-        readOnly: state.readOnly,
-        uploadImage: uploadImage,
-        resolveMediaUrl: resolveMediaUrl,
-        onChange: function (detail) {
-          setDirty(true);
-          schedulePreview(detail && detail.immediatePreview);
-        }
-      });
+      state.formApi = KBS.admin.form.render(
+        root,
+        Object.assign({ mode: 'global', schema: state.globalSchema, data: state.global }, formOptsBase)
+      );
     } else {
-      var page = state.pages.filter(function (p) { return p.id === selection; })[0];
+      var page = findPage(selection);
       if (!page) {
         throw new Error('Seite nicht gefunden: ' + selection);
       }
@@ -127,20 +172,19 @@
         state.schemas[page.type] = schema;
       }
       state.ui.formTitle.textContent = page.title || page.id;
-      state.formApi = KBS.admin.form.render(root, {
-        mode: 'page',
-        schema: schema,
-        data: page,
-        readOnly: state.readOnly,
-        uploadImage: uploadImage,
-        resolveMediaUrl: resolveMediaUrl,
-        onChange: function (detail) {
-          setDirty(true);
-          schedulePreview(detail && detail.immediatePreview);
-        }
-      });
+      state.formApi = KBS.admin.form.render(
+        root,
+        Object.assign({ mode: 'page', schema: schema, data: page }, formOptsBase)
+      );
     }
     setDirty(false);
+    if (state.formApi && state.formApi.revealAll) {
+      var openedErrors = state.formApi.revealAll();
+      if (openedErrors && openedErrors.length) {
+        state.hintIds[selection] = true;
+        state.formApi.showSummary(openedErrors);
+      }
+    }
     schedulePreview(true);
   }
 
@@ -148,13 +192,18 @@
     if (id === state.selected && state.formApi) {
       return;
     }
+    if (state.uploading > 0) {
+      window.alert(
+        'Ein Bild-Upload läuft noch. Bitte warten Sie, bis er fertig ist, bevor Sie die Seite wechseln.'
+      );
+      refreshPagesList();
+      return;
+    }
     if (state.dirty) {
       var choice = window.confirm(
         'Es gibt ungespeicherte Änderungen.\n\nOK = Speichern und wechseln\nAbbrechen = auf der Seite bleiben\n\n(Zum Verwerfen: zuerst Abbrechen, dann Speichern rückgängig machen – oder Seite neu laden.)'
       );
-      // confirm nur OK/Abbrechen – für Verwerfen separater Dialog
       if (!choice) {
-        // Zweite Nachfrage: verwerfen?
         var discard = window.confirm('Änderungen verwerfen und wechseln?');
         if (!discard) {
           refreshPagesList();
@@ -185,18 +234,58 @@
 
     state.formApi.revealAll();
     var data = state.formApi.read();
+    var snapBefore = snapshotOf(data);
 
     try {
+      // S4: externe Änderungen erkennen
+      if (state.selected === 'global') {
+        var diskGlobal = await KBS.content.loadGlobal();
+        var prev = state.diskSnapshots.global;
+        if (prev && snapshotOf(diskGlobal) !== prev && snapshotOf(diskGlobal) !== snapBefore) {
+          var overwriteG = window.confirm(
+            'Die Datei content/global.json wurde außerhalb geändert.\n\nOK = trotzdem speichern und überschreiben\nAbbrechen = Speichern abbrechen'
+          );
+          if (!overwriteG) {
+            return false;
+          }
+        }
+      } else {
+        var key = pageKey(data) || state.selected;
+        var diskPage = await KBS.content.loadPage(data._sourceId || key);
+        var prevP = state.diskSnapshots[key];
+        var diskClean = Object.assign({}, diskPage);
+        delete diskClean._sourceId;
+        delete diskClean._idMismatch;
+        if (prevP && snapshotOf(diskClean) !== prevP) {
+          var dataClean = Object.assign({}, data);
+          delete dataClean._sourceId;
+          delete dataClean._idMismatch;
+          if (snapshotOf(diskClean) !== snapshotOf(dataClean)) {
+            var overwriteP = window.confirm(
+              'Die Seitendatei wurde außerhalb geändert.\n\nOK = trotzdem speichern und überschreiben\nAbbrechen = Speichern abbrechen'
+            );
+            if (!overwriteP) {
+              return false;
+            }
+          }
+        }
+      }
+
       var result;
       if (state.selected === 'global') {
         result = await KBS.content.saveGlobal(data, state.globalSchema);
         state.global = data;
+        state.diskSnapshots.global = snapshotOf(data);
       } else {
         var schema = state.schemas[data.type];
         result = await KBS.content.savePage(data, schema);
+        var pk = pageKey(data) || state.selected;
         state.pages = state.pages.map(function (p) {
-          return p.id === data.id ? data : p;
+          return pageKey(p) === pk || p.id === data.id ? data : p;
         });
+        state.diskSnapshots[pk] = snapshotOf(
+          Object.assign({}, data, { _sourceId: undefined, _idMismatch: undefined })
+        );
       }
 
       state.formApi.showSummary(result.errors);
@@ -211,7 +300,10 @@
         delete state.hintIds[state.selected];
         KBS.admin.shell.setStatus(state.ui, 'Gespeichert.', 'ok');
       }
-      setDirty(false);
+
+      // S2: Während des Speicherns getippte Änderungen nicht als „gespeichert“ wegwischen
+      var after = snapshotOf(state.formApi.read());
+      setDirty(after !== snapBefore);
       refreshPagesList();
       schedulePreview(true);
       return true;
@@ -231,12 +323,20 @@
     state.global = await KBS.content.loadGlobal();
     state.pages = await KBS.content.listPages();
     state.schemas = Object.create(null);
+    state.diskSnapshots = Object.create(null);
+    state.diskSnapshots.global = snapshotOf(state.global);
     for (var i = 0; i < state.pages.length; i++) {
       var t = state.pages[i].type;
       if (!state.schemas[t]) {
         state.schemas[t] = await KBS.schema.load(t);
       }
+      var pk = pageKey(state.pages[i]);
+      var clean = Object.assign({}, state.pages[i]);
+      delete clean._sourceId;
+      delete clean._idMismatch;
+      state.diskSnapshots[pk] = snapshotOf(clean);
     }
+    await recomputeHintIds();
   }
 
   async function runExport() {
@@ -274,12 +374,12 @@
 
       if (!result.ok) {
         var lines = (result.errors || []).map(function (e) {
-          var field = e.path ? ' · ' + e.path : '';
-          return e.where + field + ': ' + e.message;
+          return (e.where ? e.where + ': ' : '') + (e.message || String(e));
         });
+        // S11: alle Fehler lesbar, ohne technische Pfade, ohne Kürzen
         KBS.admin.shell.setStatus(
           state.ui,
-          'Export abgebrochen – ' + lines.length + ' Fehler. ' + lines.slice(0, 3).join(' | '),
+          'Export abgebrochen – ' + lines.length + ' Fehler:\n' + lines.join('\n'),
           'err'
         );
         return;
@@ -293,7 +393,12 @@
         summary += ' Entwürfe übersprungen: ' + result.skippedDrafts.join(', ') + '.';
       }
       if (result.warnings && result.warnings.length) {
-        summary += ' ' + result.warnings.length + ' Warnung(en).';
+        // S11 / 7.4a: Warnungen inhaltlich nennen, nicht nur zählen
+        summary +=
+          '\nWarnungen:\n' +
+          result.warnings.map(function (w) {
+            return '• ' + w;
+          }).join('\n');
         KBS.admin.shell.setStatus(state.ui, summary, 'warn');
       } else {
         KBS.admin.shell.setStatus(state.ui, summary, 'ok');
@@ -312,6 +417,7 @@
 
   async function enterApp(root) {
     document.body.classList.remove('kbs-boot');
+    state.bootRoot = root;
     state.ui = KBS.admin.shell.mount(root);
     state.ui.projectEl.textContent = state.site.name || 'Projekt';
     state.ui.app.classList.add('is-ready');
@@ -323,6 +429,21 @@
     state.ui.exportBtn.addEventListener('click', function () {
       runExport();
     });
+
+    if (state.ui.switchFolderBtn) {
+      state.ui.switchFolderBtn.addEventListener('click', function () {
+        if (state.dirty) {
+          var leave = window.confirm(
+            'Es gibt ungespeicherte Änderungen. Ordner trotzdem wechseln? Ungespeicherte Eingaben gehen verloren.'
+          );
+          if (!leave) {
+            return;
+          }
+        }
+        setDirty(false);
+        startPick(root);
+      });
+    }
 
     document.addEventListener('keydown', function (ev) {
       if ((ev.metaKey || ev.ctrlKey) && String(ev.key).toLowerCase() === 's') {
@@ -364,7 +485,7 @@
       KBS.admin.shell.setStatus(state.ui, 'Projekt geladen.', 'ok');
     }
 
-    var first = state.pages[0] ? state.pages[0].id : 'global';
+    var first = state.pages[0] ? pageKey(state.pages[0]) : 'global';
     state.selected = first;
     refreshPagesList();
     await openForm(first);

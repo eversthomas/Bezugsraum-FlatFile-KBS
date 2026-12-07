@@ -123,6 +123,14 @@
     },
 
     /**
+     * Root-Handle setzen (Tests mit fake-handle.js / Speicher-Kopie).
+     * @param {FileSystemDirectoryHandle|null} handle
+     */
+    attachRoot: function (handle) {
+      rootHandle = handle || null;
+    },
+
+    /**
      * Projektordner wählen (readwrite) und in IndexedDB merken.
      * @returns {Promise<FileSystemDirectoryHandle>}
      */
@@ -272,6 +280,18 @@
             await dir.getFileHandle(name);
             return true;
           } catch (e1) {
+            // Chrome: Ordner → TypeMismatchError bei getFileHandle
+            if (e1 && e1.name === 'TypeMismatchError') {
+              try {
+                await dir.getDirectoryHandle(name);
+                return true;
+              } catch (eDir) {
+                if (eDir && eDir.name === 'NotFoundError') {
+                  return false;
+                }
+                throw eDir;
+              }
+            }
             if (e1 && e1.name && e1.name !== 'NotFoundError') {
               throw e1;
             }

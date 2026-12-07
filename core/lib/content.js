@@ -1,12 +1,16 @@
 /**
  * KBS.content – Inhalte lesen, schreiben, gegen Schema prüfen (SPEC 6, 8a).
  * Speichern trotz Validierungsfehlern ist erlaubt; Fehler werden nur gemeldet.
+ * Prüfregeln kommen aus KBS.validators (lib), nicht aus Admin-Feldtypen.
  */
 (function (KBS) {
   'use strict';
 
   if (!KBS || !KBS.fs) {
-    throw new Error('KBS.content: Bitte kbs.js und fs.js (oder fake-fs.js) zuerst laden');
+    throw new Error('KBS.content: Bitte kbs.js und fs.js zuerst laden');
+  }
+  if (!KBS.validators) {
+    throw new Error('KBS.content: Bitte validators.js zuerst laden');
   }
 
   function pushError(errors, path, message) {
@@ -22,6 +26,7 @@
     var errors = [];
     var map = KBS.schema.fieldMap(schema);
     var known = Object.keys(map);
+    var seenMsg = Object.create(null);
 
     known.forEach(function (id) {
       var field = map[id];
@@ -29,56 +34,18 @@
         ? fields[id]
         : undefined;
       var path = 'fields.' + id;
-      var label = field.label || id;
-      var impl = KBS.fieldtypes.get(field.type);
-
-      // Schema-Regeln für die in Schritt 3 bekannten Typen (auch ohne UI-Feldtyp)
-      var knownStep3 = field.type === 'text' || field.type === 'textarea' || field.type === 'image';
-
-      if (knownStep3) {
-        if (field.required && KBS.isEmpty(value)) {
-          pushError(errors, path, '„' + label + '“ ist ein Pflichtfeld und fehlt noch.');
+      var msgs = KBS.validators.validate(field, value);
+      msgs.forEach(function (msg) {
+        if (!msg) {
+          return;
         }
-
-        if (field.type === 'text' || field.type === 'textarea') {
-          if (value != null && typeof value !== 'string') {
-            pushError(errors, path, '„' + label + '“ muss Text sein.');
-          } else if (
-            typeof value === 'string' &&
-            field.maxLength != null &&
-            value.length > field.maxLength
-          ) {
-            pushError(
-              errors,
-              path,
-              '„' + label + '“ ist zu lang (höchstens ' + field.maxLength + ' Zeichen).'
-            );
-          }
+        var key = path + '\0' + msg;
+        if (seenMsg[key]) {
+          return;
         }
-
-        if (field.type === 'image' && value != null) {
-          if (typeof value !== 'object' || Array.isArray(value)) {
-            pushError(errors, path, '„' + label + '“ muss ein Bildobjekt mit src und alt sein.');
-          } else if (
-            Object.prototype.hasOwnProperty.call(value, 'src') &&
-            KBS.isEmpty(value.src)
-          ) {
-            pushError(errors, path, '„' + label + '“ braucht eine Bilddatei (src).');
-          }
-        }
-      }
-      // repeater / unbekannte Typen: keine Tiefenprüfung – Wert bleibt beim Speichern
-
-      if (impl) {
-        var more = impl.validate(field, value);
-        if (Array.isArray(more)) {
-          more.forEach(function (msg) {
-            if (msg) {
-              pushError(errors, path, String(msg));
-            }
-          });
-        }
-      }
+        seenMsg[key] = true;
+        pushError(errors, path, String(msg));
+      });
     });
 
     var orphans = Object.keys(fields).filter(function (id) {
@@ -109,6 +76,17 @@
       pushError(errors, 'status', 'Status muss „published“ oder „draft“ sein.');
     }
     return errors;
+  }
+
+  function stripInternal(page) {
+    var out = {};
+    Object.keys(page || {}).forEach(function (k) {
+      if (k.charAt(0) === '_') {
+        return;
+      }
+      out[k] = page[k];
+    });
+    return out;
   }
 
   var contentApi = {
@@ -163,41 +141,69 @@
       if (!id) {
         throw new Error('KBS.content.loadPage: id fehlt');
       }
-      return KBS.fs.readJSON('content/pages/' + id + '.json');
+      var page = await KBS.fs.readJSON('content/pages/' + id + '.json');
+      page._sourceId = id;
+      if (page.id && page.id !== id) {
+        page._idMismatch = true;
+      }
+      return page;
     },
 
     /**
      * Speichert eine Seite. Prüft vorher, speichert immer (auch mit Fehlern).
-     * Verwaiste Felder in page.fields bleiben erhalten.
+     * Schreibt in die Quelldatei (_sourceId), nicht in eine zweite Datei bei id≠Dateiname.
      * @returns {Promise<{ errors, orphans }>}
      */
     savePage: async function (page, schema) {
-      if (!page || !page.id) {
+      if (!page || (!page.id && !page._sourceId)) {
         throw new Error('KBS.content.savePage: page.id fehlt');
       }
       var result = contentApi.validatePage(page, schema);
-      await KBS.fs.writeJSON('content/pages/' + page.id + '.json', page);
+      var fileId = page._sourceId || page.id;
+      await KBS.fs.writeJSON(
+        'content/pages/' + fileId + '.json',
+        stripInternal(page)
+      );
       return result;
     },
 
     /**
      * Alle Seiten aus content/pages/*.json
+     * Seiten mit id ≠ Dateiname tragen _idMismatch / _sourceId.
      * @returns {Promise<object[]>}
      */
     listPages: async function () {
       var entries = await KBS.fs.list('content/pages');
       var pages = [];
+      var mismatches = [];
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (e.kind !== 'file' || e.name.slice(-5) !== '.json') {
           continue;
         }
-        pages.push(await KBS.fs.readJSON('content/pages/' + e.name));
+        var fileId = e.name.slice(0, -5);
+        var page = await KBS.fs.readJSON('content/pages/' + e.name);
+        page._sourceId = fileId;
+        if (page.id && page.id !== fileId) {
+          page._idMismatch = true;
+          mismatches.push({
+            file: e.name,
+            id: page.id,
+            message: 'Seiten-ID „' + page.id + '“ weicht vom Dateinamen „' + fileId + '“ ab.'
+          });
+        }
+        pages.push(page);
       }
       pages.sort(function (a, b) {
         return (a.order || 0) - (b.order || 0);
       });
+      pages._idMismatches = mismatches;
       return pages;
+    },
+
+    /** Abweichungen id ↔ Dateiname aus dem letzten listPages-Aufruf-Hilfsstatus */
+    idMismatchesFrom: function (pages) {
+      return (pages && pages._idMismatches) || [];
     }
   };
 

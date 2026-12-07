@@ -416,7 +416,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Nach einem Bild-Upload** wird die Vorschau sofort aktualisiert, ohne Verzögerung.
 - **Vorschau-Isolation:** Die Vorschau läuft in einem `<iframe sandbox="allow-scripts">` (ohne `allow-same-origin`), damit Skripte aus dem Prototyp laufen, aber nicht auf das Backend zugreifen können. Links werden durch ein in die Vorschau eingefügtes kleines Skript blockiert.
 - **Eine Zuordnung für Vorschau und Export:** Welche Projektdatei hinter einem Pfad der fertigen Seite steckt (`assets/…` → `assets/…`, `media/…` → `content/media/…`), bestimmt eine einzige Funktion in `paths.js` (`KBS.paths.outputToProject`). Vorschau und Export nutzen beide diese Funktion.
-- **Tests ohne Ordnerwahl:** `tests/fake-fs.js` stellt dieselbe Schnittstelle wie `fs.js` bereit, aber im Speicher. Damit lassen sich `content.js` und `schema.js` ohne echten Ordner testen. Das prüft zugleich, dass nur `fs.js` die Browser-API kennt.
+- **Tests ohne Ordnerwahl:** `tests/fake-handle.js` liefert Speicher-Handles; das echte `fs.js` läuft darüber. Damit lassen sich Content, Schema und Export ohne echten Ordner testen.
 
 ### Nicht in Schritt 3
 Seiten anlegen, löschen, sortieren · Repeater (Schritt 3b) · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
@@ -454,8 +454,12 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 
 - Testseiten liegen im Repository-Stamm unter `tests/` und werden wie das Backend per Doppelklick geöffnet.
 - Sie nutzen ausschließlich die Core-Module, keine eigenen Kopien davon.
+- **Tests prüfen Verhalten, nie den Quelltext.**
+- **`fs.js` wird über `tests/fake-handle.js` getestet:** Die Nachbildung liefert `FileSystemDirectoryHandle` / `FileHandle` im Speicher (inkl. Chrome-Fehlerarten wie `NotFoundError` und `TypeMismatchError`). Das echte `core/lib/fs.js` läuft darüber.
+- **Testseiten schreiben nie in einen echten Ordner;** sie arbeiten auf einer Kopie im Speicher (`KBS.fs.attachRoot` mit Handles aus `fake-handle.js`).
 - `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`. Eine Seite ist nur grün, wenn die Struktur gleich ist **und** keine Warnungen auftreten. Das gerenderte HTML wird immer angezeigt, auch bei ✗.
 - `tests/unit-test.html` – kleine Einzelfälle ohne Ordnerwahl (Randfälle von Pfaden, Direktiven, Sicherheit). Jeder Befund aus einem Review bekommt hier einen Testfall, bevor er behoben wird.
+- `tests/content-test.html`, `tests/export-test.html`, `tests/form-test.html` – Schema/Content, Export und Formularverhalten auf Speicher-Kopie (`fake-handle.js`).
 - Beim Vergleich wird nach dem Entfernen von Kommentaren `normalize()` aufgerufen. `&nbsp;` bleibt als eigenes Zeichen erhalten.
 
 ---

@@ -1,6 +1,7 @@
 /**
  * KBS.export – Projekt nach dist/ exportieren (SPEC 8).
  * Validierung über content.js; bei Fehlern kein Schreiben.
+ * Erst alle Seiten im Speicher rendern, dann dist/ leeren und schreiben (S1).
  */
 (function (KBS) {
   'use strict';
@@ -64,6 +65,44 @@
     };
   }
 
+  /** media/… in Inhalten → content/media/… */
+  function projectMediaPath(src) {
+    var s = String(src || '').replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!s) {
+      return null;
+    }
+    if (s.indexOf('content/media/') === 0) {
+      return s;
+    }
+    if (s.indexOf('media/') === 0) {
+      return 'content/' + s;
+    }
+    return s;
+  }
+
+  function collectImageSrcs(value, out) {
+    if (!value) {
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach(function (v) {
+        collectImageSrcs(v, out);
+      });
+      return;
+    }
+    if (typeof value === 'object') {
+      if (Object.prototype.hasOwnProperty.call(value, 'src') && value.src) {
+        out.push(String(value.src));
+      }
+      Object.keys(value).forEach(function (k) {
+        if (k === 'src' || k === 'alt') {
+          return;
+        }
+        collectImageSrcs(value[k], out);
+      });
+    }
+  }
+
   /**
    * @param {{ onProgress?: Function }} [opts]
    * @returns {Promise<{
@@ -90,6 +129,15 @@
     var pages = await KBS.content.listPages();
     var schemas = Object.create(null);
 
+    var mismatches = KBS.content.idMismatchesFrom(pages);
+    mismatches.forEach(function (m) {
+      errors.push({
+        where: 'Seite „' + m.id + '“',
+        path: 'id',
+        message: m.message
+      });
+    });
+
     var gResult = KBS.content.validateGlobal(globalData, globalSchema);
     gResult.errors.forEach(function (e) {
       errors.push(formatError('Globale Inhalte', e));
@@ -106,37 +154,80 @@
       });
     }
 
+    // K4: doppelte Slugs unter veröffentlichten Seiten
+    var publishedForCheck = pages.filter(function (p) {
+      return p.status === 'published';
+    });
+    var slugSeen = Object.create(null);
+    publishedForCheck.forEach(function (p) {
+      var slug = String(p.slug || '').trim();
+      if (!slug) {
+        return;
+      }
+      if (slugSeen[slug]) {
+        errors.push({
+          where: 'Export',
+          path: 'slug',
+          message:
+            'Doppelte Adresse (Slug) „' +
+            slug +
+            '“: Seiten „' +
+            slugSeen[slug] +
+            '“ und „' +
+            (p.title || p.id) +
+            '“.'
+        });
+      } else {
+        slugSeen[slug] = p.title || p.id;
+      }
+    });
+
+    // S8: referenzierte Bilddateien müssen existieren
+    var imageSrcs = [];
+    collectImageSrcs(globalData && globalData.fields ? globalData.fields : globalData, imageSrcs);
+    pages.forEach(function (p) {
+      collectImageSrcs(p.fields, imageSrcs);
+    });
+    var seenSrc = Object.create(null);
+    for (var si = 0; si < imageSrcs.length; si++) {
+      var raw = imageSrcs[si];
+      if (seenSrc[raw]) {
+        continue;
+      }
+      seenSrc[raw] = true;
+      var proj = projectMediaPath(raw);
+      if (!proj) {
+        continue;
+      }
+      if (!(await KBS.fs.exists(proj))) {
+        errors.push({
+          where: 'Medien',
+          path: raw,
+          message: 'Bilddatei fehlt: „' + raw + '“ (erwartet unter „' + proj + '“).'
+        });
+      }
+    }
+
     if (errors.length) {
       return { ok: false, errors: errors };
     }
 
-    progress(onProgress, 'dist/ wird geleert …', 0.15);
-    await clearDist();
-
-    progress(onProgress, 'assets/ und media/ werden kopiert …', 0.3);
-    if (await KBS.fs.exists('assets')) {
-      await KBS.fs.copyDir('assets', 'dist/assets');
-      assertUnderDist('dist/assets');
-      filesWritten.push('dist/assets/');
-    }
-    if (await KBS.fs.exists('content/media')) {
-      await KBS.fs.copyDir('content/media', 'dist/media');
-      assertUnderDist('dist/media');
-      filesWritten.push('dist/media/');
-    }
+    progress(onProgress, 'Seiten werden gerendert …', 0.2);
 
     var packed = await loadPartials();
-    var published = pages.filter(function (p) {
-      return p.status === 'published';
-    });
+    var published = publishedForCheck;
     var skippedDrafts = pages
-      .filter(function (p) { return p.status === 'draft'; })
-      .map(function (p) { return p.id; });
+      .filter(function (p) {
+        return p.status === 'draft';
+      })
+      .map(function (p) {
+        return p.id;
+      });
 
-    var exportedPages = [];
+    var renderedPages = [];
     for (var p = 0; p < published.length; p++) {
       var pg = published[p];
-      var ratio = 0.4 + (0.55 * (p / Math.max(published.length, 1)));
+      var ratio = 0.2 + (0.45 * (p / Math.max(published.length, 1)));
       progress(
         onProgress,
         'Seite „' + (pg.title || pg.id) + '“ wird gerendert …',
@@ -145,7 +236,27 @@
 
       var schema = schemas[pg.type];
       var templatePath = 'templates/' + schema.template;
-      var templateHtml = await KBS.fs.readText(templatePath);
+      var templateHtml;
+      try {
+        templateHtml = await KBS.fs.readText(templatePath);
+      } catch (err) {
+        return {
+          ok: false,
+          errors: [
+            {
+              where: 'Seite „' + (pg.title || pg.id) + '“',
+              path: templatePath,
+              message:
+                'Template fehlt: „' +
+                templatePath +
+                '“ (' +
+                (err && err.message ? err.message : err) +
+                ').'
+            }
+          ]
+        };
+      }
+
       var rendered = KBS.render.page({
         templateHtml: templateHtml,
         templatePath: templatePath,
@@ -162,16 +273,41 @@
       });
 
       var outRel = KBS.paths.outputPathForPage(pg);
-      var outPath = 'dist/' + outRel;
+      renderedPages.push({
+        id: pg.id,
+        outRel: outRel,
+        html: rendered.html
+      });
+    }
+
+    progress(onProgress, 'dist/ wird geleert …', 0.7);
+    await clearDist();
+
+    progress(onProgress, 'assets/ und media/ werden kopiert …', 0.8);
+    if (await KBS.fs.exists('assets')) {
+      await KBS.fs.copyDir('assets', 'dist/assets');
+      assertUnderDist('dist/assets');
+      filesWritten.push('dist/assets/');
+    }
+    if (await KBS.fs.exists('content/media')) {
+      await KBS.fs.copyDir('content/media', 'dist/media');
+      assertUnderDist('dist/media');
+      filesWritten.push('dist/media/');
+    }
+
+    var exportedPages = [];
+    for (var r = 0; r < renderedPages.length; r++) {
+      var item = renderedPages[r];
+      var outPath = 'dist/' + item.outRel;
       assertUnderDist(outPath);
       var dir = KBS.paths.dirname(outPath);
       if (dir) {
         assertUnderDist(dir);
         await KBS.fs.ensureDir(dir);
       }
-      await KBS.fs.writeText(outPath, rendered.html);
+      await KBS.fs.writeText(outPath, item.html);
       filesWritten.push(outPath);
-      exportedPages.push(pg.id);
+      exportedPages.push(item.id);
     }
 
     progress(onProgress, 'Export fertig.', 1);

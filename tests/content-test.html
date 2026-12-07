@@ -23,7 +23,7 @@
 </head>
 <body>
   <main>
-    <h1>Schema / Content / fake-fs</h1>
+    <h1>Schema / Content / Speicher-Handles</h1>
     <p class="lead">Ohne Ordnerwahl (SPEC 8a). Läuft automatisch.</p>
     <section class="panel">
       <div class="summary" id="summary">Prüfe …</div>
@@ -32,8 +32,10 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
-  <script src="fake-fs.js"></script>
+  <script src="fake-handle.js"></script>
+  <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/validators.js"></script>
   <script src="../core/lib/content.js"></script>
   <script src="../core/admin/fieldtypes/_shared.js"></script>
   <script src="../core/admin/fieldtypes/text.js"></script>
@@ -96,8 +98,16 @@
           var node = ft.render({ id: 't', label: 'T', maxLength: 3, required: true }, 'ab', {});
           document.body.appendChild(node);
           assert('text.read', ft.read(node) === 'ab');
-          assert('text.validate required', ft.validate({ id: 't', label: 'T', required: true }, '').length >= 1);
-          assert('text.validate max', ft.validate({ id: 't', label: 'T', maxLength: 3 }, 'abcd').length >= 1);
+          assert(
+            'text.validate required',
+            ft.validate({ id: 't', label: 'T', required: true }, '').length >= 1,
+            'msgs=' + ft.validate({ id: 't', label: 'T', required: true }, '').join(';')
+          );
+          assert(
+            'text.validate max',
+            ft.validate({ id: 't', label: 'T', maxLength: 3 }, 'abcd').length >= 1,
+            'msgs=' + ft.validate({ id: 't', label: 'T', maxLength: 3 }, 'abcd').join(';')
+          );
           node.remove();
         })();
 
@@ -127,12 +137,12 @@
         KBS.fieldtypes.unregister('tmp');
         assert('fieldtypes.unregister', KBS.fieldtypes.list().indexOf('tmp') === -1);
 
-        // fake-fs
-        KBS.fs.seed({
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
           'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
           'schemas/seite.json': seiteSchema,
           'schemas/_global.json': globalSchema,
           'content/global.json': { fields: { footer_hinweis: 'ok' } },
+          'assets/style.css': 'body{}',
           'content/pages/a.json': {
             id: 'a',
             type: 'seite',
@@ -149,10 +159,11 @@
               orphan_x: 'bleibt'
             }
           }
-        });
+        }));
 
-        assert('fake-fs.exists', await KBS.fs.exists('content/pages/a.json') === true);
-        assert('fake-fs.missing', await KBS.fs.exists('content/pages/nein.json') === false);
+        assert('fs.exists Datei', await KBS.fs.exists('content/pages/a.json') === true);
+        assert('fs.exists fehlt', await KBS.fs.exists('content/pages/nein.json') === false);
+        assert('fs.exists Ordner', await KBS.fs.exists('assets') === true);
 
         // schema
         var loaded = await KBS.schema.load('seite');
@@ -181,10 +192,11 @@
         var v2 = KBS.content.validatePage(tooLong, seiteSchema);
         assert('maxLength', v2.errors.some(function (e) { return /zu lang/.test(e.message); }));
 
+        // R4-K2: leeres optionales Bild ist kein Fehler
         var badImg = JSON.parse(JSON.stringify(page));
-        badImg.fields.kopf_bild = { src: '', alt: 'x' };
+        badImg.fields.kopf_bild = { src: '', alt: '' };
         var v3 = KBS.content.validatePage(badImg, seiteSchema);
-        assert('image leer', v3.errors.some(function (e) { return /Bilddatei|src/.test(e.message); }));
+        assert('R4-K2 optionales Bild leer ok', v3.errors.length === 0, v3.errors.map(function (e) { return e.message; }).join(';'));
 
         // Repeater: kein Stub → keine Tiefenfehler, Wert bleibt
         var withRep = JSON.parse(JSON.stringify(page));
@@ -207,9 +219,7 @@
         var pages = await KBS.content.listPages();
         assert('listPages', pages.length === 1 && pages[0].id === 'a');
 
-        // Kein showDirectoryPicker in fake-fs
-        var src = Function.prototype.toString.call(KBS.fs.pickProject);
-        assert('fake-fs ohne Browser-API', src.indexOf('showDirectoryPicker') === -1);
+        assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 
         summaryEl.textContent = failed === 0
           ? 'Alle ' + passed + ' Tests grün.'

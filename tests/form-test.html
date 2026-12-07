@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Formular-Tests – Bezugsraum-KBS</title>
+  <style>
+    :root { --bg:#f4f6f4; --paper:#fff; --ink:#1c1e1d; --muted:#5a5f5c; --line:#d5dad6; --ok:#1f6b3a; --err:#9b2c2c; }
+    body { margin:0; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:920px; margin:0 auto; padding:1.5rem 1.25rem 3rem; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:1rem; }
+    .result { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.85rem; padding:0.45rem 0.65rem; border-radius:6px; margin:0.3rem 0; white-space:pre-wrap; }
+    .result.ok { background:#e7f6ec; color:var(--ok); }
+    .result.err { background:#fdecea; color:var(--err); }
+    .summary { font-weight:650; margin-bottom:0.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Formular- / Content-Verhalten</h1>
+    <p>K3, S3, S5, S6, S17 – Speicher-Handles, kein echter Ordner.</p>
+    <section class="panel">
+      <div class="summary" id="summary">Prüfe …</div>
+      <div id="results"></div>
+      <div id="mount" hidden></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="fake-handle.js"></script>
+  <script src="../core/lib/fs.js"></script>
+  <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/validators.js"></script>
+  <script src="../core/lib/content.js"></script>
+  <script src="../core/admin/fieldtypes/_shared.js"></script>
+  <script src="../core/admin/fieldtypes/text.js"></script>
+  <script src="../core/admin/fieldtypes/textarea.js"></script>
+  <script src="../core/admin/fieldtypes/image.js"></script>
+  <script src="../core/admin/form.js"></script>
+  <script src="../core/admin/pages.js"></script>
+
+  <script>
+    (async function () {
+      'use strict';
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var mount = document.getElementById('mount');
+      var passed = 0, failed = 0;
+
+      function assert(id, ok, detail) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (ok ? 'ok' : 'err');
+        div.textContent = (ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : '');
+        resultsEl.appendChild(div);
+        if (ok) passed++; else failed++;
+      }
+
+      var schema = {
+        type: 's',
+        template: 's.html',
+        groups: [{ fields: [
+          { id: 't', type: 'text', label: 'T' },
+          { id: 'b', type: 'image', label: 'B' }
+        ] }]
+      };
+
+      function pg(id, extra) {
+        return Object.assign({
+          id: id, type: 's', title: id, slug: id, description: '',
+          parent: null, order: 1, inMenu: true, status: 'published', fields: {}
+        }, extra || {});
+      }
+
+      function read(data) {
+        mount.innerHTML = '';
+        return KBS.admin.form.render(mount, { mode: 'page', schema: schema, data: data }).read();
+      }
+
+      // R4-K3
+      var rObj = read(pg('a', { fields: { t: { x: 1 } } }));
+      assert('R4-K3 text-Objekt passthrough', rObj.fields.t && rObj.fields.t.x === 1, JSON.stringify(rObj.fields.t));
+      var rDraft = read(pg('a', { status: 'Draft' }));
+      assert('R4-K3 Status Draft', rDraft.status === 'Draft', rDraft.status);
+
+      // R4-S3
+      var rSeo = read(pg('a', { seoTitle: 'x', fields: { t: 'hi' } }));
+      assert('R4-S3 seoTitle', rSeo.seoTitle === 'x');
+      var rFocus = read(pg('a', { fields: { b: { src: 'media/a.svg', alt: 'a', focus: 'center' } } }));
+      assert('R4-S3 image focus', rFocus.fields.b && rFocus.fields.b.focus === 'center', JSON.stringify(rFocus.fields.b));
+
+      // R4-K2
+      var vEmpty = KBS.content.validatePage(pg('a', { fields: { b: { src: '', alt: '' } } }), schema);
+      assert('R4-K2 optionales Bild', vEmpty.errors.length === 0, vEmpty.errors.map(function (e) { return e.message; }).join(';'));
+
+      // R4-S17: mit und ohne fieldtypes gleiche Fehler
+      var pageBad = pg('a', { fields: { t: '' }, title: '' });
+      schema.groups[0].fields[0].required = true;
+      var withFt = KBS.content.validatePage(pageBad, schema);
+      var saved = {
+        text: KBS.fieldtypes.get('text'),
+        textarea: KBS.fieldtypes.get('textarea'),
+        image: KBS.fieldtypes.get('image')
+      };
+      KBS.fieldtypes.unregister('text');
+      KBS.fieldtypes.unregister('textarea');
+      KBS.fieldtypes.unregister('image');
+      var withoutFt = KBS.content.validatePage(pageBad, schema);
+      assert(
+        'R4-S17 gleiche Fehlerliste',
+        withFt.errors.map(function (e) { return e.message; }).join('|') ===
+          withoutFt.errors.map(function (e) { return e.message; }).join('|'),
+        'with=' + withFt.errors.length + ' without=' + withoutFt.errors.length
+      );
+      // fieldtypes wiederherstellen nicht nötig für restliche Tests außer image clear
+      if (saved.text) {
+        KBS.fieldtypes.register('text', saved.text);
+        KBS.fieldtypes.register('textarea', saved.textarea);
+        KBS.fieldtypes.register('image', saved.image);
+      }
+      schema.groups[0].fields[0].required = false;
+
+      // R4-S6
+      var tree = KBS.admin.pages.buildTree([pg('a', { parent: 'gibtsnicht' })]);
+      assert('R4-S6 unbekannter parent', tree.length === 1, 'len=' + tree.length);
+
+      // R4-S5 id≠Datei
+      KBS.fs.attachRoot(KBS.testFs.createRoot({
+        'content/pages/kontakt.json': pg('contact', { title: 'Kontakt', slug: 'kontakt' })
+      }));
+      var pages = await KBS.content.listPages();
+      var mm = KBS.content.idMismatchesFrom(pages);
+      assert('R4-S5 listPages meldet', mm.length === 1 && pages[0]._idMismatch === true, JSON.stringify(mm));
+      await KBS.content.savePage(pages[0], schema);
+      assert('R4-S5 keine Zweitdatei', await KBS.fs.exists('content/pages/contact.json') === false);
+      assert('R4-S5 Quelldatei', await KBS.fs.exists('content/pages/kontakt.json') === true);
+
+      // Bild entfernen-Button
+      mount.innerHTML = '';
+      var api = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { b: { src: 'media/a.svg', alt: 'a' } } })
+      });
+      var clearBtn = mount.querySelector('.kbs-image-clear');
+      assert('R4-K2 Clear-Button', !!clearBtn && clearBtn.hidden === false);
+      if (clearBtn) {
+        clearBtn.click();
+        var afterClear = api.read();
+        assert('R4-K2 Bild entfernt', !afterClear.fields.b.src, JSON.stringify(afterClear.fields.b));
+      }
+
+      summaryEl.textContent = failed === 0
+        ? 'Alle ' + passed + ' Tests grün.'
+        : failed + ' rot, ' + passed + ' grün.';
+    })().catch(function (err) {
+      summaryEl.textContent = 'Abbruch: ' + err;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>

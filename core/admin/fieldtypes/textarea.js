@@ -1,5 +1,5 @@
 /**
- * Feldtyp textarea
+ * Feldtyp textarea – Validierung über KBS.validators (lib).
  */
 (function (KBS) {
   'use strict';
@@ -20,7 +20,10 @@
       ui.setCount(input.value.length, field.maxLength);
 
       KBS.fieldtypeUi.bindDeferredErrors(input, field, function () {
-        return [];
+        return KBS.validators.validate(
+          Object.assign({}, field, { type: 'textarea' }),
+          input.value
+        );
       }, ui);
 
       ui.root._kbsInput = input;
@@ -36,21 +39,10 @@
     },
 
     validate: function (field, value) {
-      var msgs = [];
-      if (field.required && KBS.isEmpty(value)) {
-        msgs.push('„' + (field.label || field.id) + '“ ist ein Pflichtfeld.');
-      }
-      if (
-        typeof value === 'string' &&
-        field.maxLength != null &&
-        value.length > field.maxLength
-      ) {
-        msgs.push(
-          '„' + (field.label || field.id) + '“ ist zu lang (höchstens ' +
-          field.maxLength + ' Zeichen).'
-        );
-      }
-      return msgs;
+      return KBS.validators.validate(
+        Object.assign({}, field, { type: 'textarea' }),
+        value
+      );
     }
   });
 })(window.KBS);

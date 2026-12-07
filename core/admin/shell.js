@@ -24,6 +24,7 @@
       '<div class="kbs-project" id="kbs-project-label"></div>' +
       '<div class="kbs-header-actions">' +
       '<span class="kbs-dirty" id="kbs-dirty" hidden>● Ungespeichert</span>' +
+      '<button type="button" id="kbs-switch-folder" class="kbs-btn">Ordner wechseln</button>' +
       '<button type="button" id="kbs-toggle-preview" class="kbs-btn">Vorschau aus</button>' +
       '<button type="button" id="kbs-export" class="kbs-btn">Exportieren</button>' +
       '<button type="button" id="kbs-save" class="primary">Speichern</button>' +
@@ -82,6 +83,7 @@
       projectEl: document.getElementById('kbs-project-label'),
       saveBtn: document.getElementById('kbs-save'),
       exportBtn: document.getElementById('kbs-export'),
+      switchFolderBtn: document.getElementById('kbs-switch-folder'),
       togglePreviewBtn: document.getElementById('kbs-toggle-preview'),
       pagesRoot: document.getElementById('kbs-pages-root'),
       formRoot: document.getElementById('kbs-form-root'),

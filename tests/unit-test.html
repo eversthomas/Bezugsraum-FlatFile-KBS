@@ -32,6 +32,7 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
+  <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
   <script src="../core/lib/directives/field.js"></script>
@@ -44,7 +45,7 @@
   <script src="../core/lib/render.js"></script>
 
   <script>
-    (function () {
+    (async function () {
       'use strict';
 
       var resultsEl = document.getElementById('results');
@@ -308,10 +309,30 @@
         assert('S16 upper entfernt', KBS.directives.list().indexOf('upper') === -1);
       })();
 
-      // S17 – exists unterscheidet NotFound von anderen Fehlern (Quelltext)
-      (function () {
-        var src = Function.prototype.toString.call(KBS.fs.exists);
-        assert('S17 exists NotFoundError', src.indexOf('NotFoundError') !== -1 && src.indexOf('throw') !== -1);
+      // S17 / R4-K1 – exists-Verhalten über echte fs.js + fake-handle (kein Quelltext)
+      await (async function () {
+        var root = KBS.testFs.createRoot({
+          'assets/style.css': 'body{}',
+          'content/pages/a.json': { id: 'a' }
+        });
+        KBS.fs.attachRoot(root);
+        assert('S17 exists Datei', await KBS.fs.exists('content/pages/a.json') === true);
+        assert('S17 exists fehlt', await KBS.fs.exists('content/pages/nein.json') === false);
+        var dirOk = false;
+        var dirErr = null;
+        try {
+          dirOk = await KBS.fs.exists('assets') === true;
+        } catch (err) {
+          dirErr = err && err.name ? err.name : String(err);
+        }
+        assert('R4-K1 exists Ordner', dirOk, dirErr ? 'geworfen: ' + dirErr : 'assets=' + dirOk);
+        var threw = false;
+        try {
+          await KBS.fs.list('content/pages/a.json');
+        } catch (e) {
+          threw = e && e.name === 'TypeMismatchError';
+        }
+        assert('S17 TypeMismatch durchgereicht', threw);
       })();
 
       // S18
@@ -336,10 +357,21 @@
         assert('Schönheit own keys', res.doc.querySelector('p').textContent === '');
       })();
 
-      // Schönheit: copyDir ohne readText
-      (function () {
-        var src = Function.prototype.toString.call(KBS.fs.copyDir);
-        assert('Schönheit copyDir', src.indexOf('readText') === -1);
+      // copyDir kopiert Binärinhalt (Verhalten, kein Quelltext)
+      await (async function () {
+        var bin = new Uint8Array([1, 2, 3, 4]).buffer;
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'assets/a.bin': new Blob([bin], { type: 'application/octet-stream' })
+        }));
+        await KBS.fs.copyDir('assets', 'dist/assets');
+        var out = await KBS.fs.readBlob('dist/assets/a.bin');
+        var buf = await out.arrayBuffer();
+        var view = new Uint8Array(buf);
+        assert(
+          'copyDir Binär',
+          view.length === 4 && view[0] === 1 && view[3] === 4,
+          'len=' + view.length
+        );
       })();
 
       // Schönheit: partialPaths unverändert
