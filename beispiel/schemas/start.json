@@ -1,0 +1,68 @@
+{
+  "type": "start",
+  "label": "Startseite",
+  "template": "start.html",
+  "help": "Die Einstiegsseite der Praxis. Hero und Leistungen.",
+  "groups": [
+    {
+      "label": "Hero",
+      "help": "Der große Einstiegsbereich oben auf der Startseite.",
+      "fields": [
+        {
+          "id": "hero_headline",
+          "type": "text",
+          "label": "Überschrift",
+          "help": "Die Hauptaussage der Praxis, kurz und einladend. Höchstens 60 Zeichen.",
+          "maxLength": 60,
+          "required": true
+        },
+        {
+          "id": "hero_intro",
+          "type": "textarea",
+          "label": "Einleitung",
+          "help": "Zwei bis drei Sätze, die Besucher willkommen heißen und den Schwerpunkt der Praxis nennen.",
+          "rows": 4
+        },
+        {
+          "id": "hero_bild",
+          "type": "image",
+          "label": "Hero-Bild",
+          "help": "Ruhiges Querformat, mindestens 1200 px breit. Zeigt Praxisräume oder Atmosphäre.",
+          "maxWidth": 1600
+        }
+      ]
+    },
+    {
+      "label": "Leistungen",
+      "help": "Drei kurze Leistungsblöcke unter dem Hero.",
+      "fields": [
+        {
+          "id": "leistungen",
+          "type": "repeater",
+          "label": "Leistungen",
+          "help": "Typischerweise drei Einträge. Kurzer Titel, knappe Erklärung.",
+          "min": 1,
+          "max": 6,
+          "itemLabel": "Leistung",
+          "fields": [
+            {
+              "id": "titel",
+              "type": "text",
+              "label": "Titel",
+              "help": "Name der Leistung, z. B. „Vorsorge“.",
+              "maxLength": 40,
+              "required": true
+            },
+            {
+              "id": "text",
+              "type": "textarea",
+              "label": "Beschreibung",
+              "help": "Ein bis zwei Sätze, was Patientinnen und Patienten erwartet.",
+              "rows": 3
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

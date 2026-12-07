@@ -1,0 +1,33 @@
+{
+  "id": "start",
+  "type": "start",
+  "title": "Start",
+  "slug": "index",
+  "description": "Hausarztpraxis in Kamp-Lintfort – persönliche Betreuung für die ganze Familie.",
+  "parent": null,
+  "order": 1,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "hero_headline": "Gut betreut, nah am Leben",
+    "hero_intro": "Willkommen in der Beispielpraxis. Wir begleiten Sie und Ihre Familie mit Zeit, Klarheit und medizinischer Sorgfalt – mitten in Kamp-Lintfort.",
+    "hero_bild": {
+      "src": "media/praxis.svg",
+      "alt": "Heller Empfangsbereich der Beispielpraxis"
+    },
+    "leistungen": [
+      {
+        "titel": "Allgemeinmedizin",
+        "text": "Untersuchung, Beratung und Behandlung bei akuten und chronischen Beschwerden."
+      },
+      {
+        "titel": "Vorsorge",
+        "text": "Check-ups und Früherkennung, abgestimmt auf Ihr Alter und Ihre Lebenssituation."
+      },
+      {
+        "titel": "Hausbesuche",
+        "text": "Wenn der Weg zu uns zu weit ist, kommen wir zu Ihnen nach Hause."
+      }
+    ]
+  }
+}

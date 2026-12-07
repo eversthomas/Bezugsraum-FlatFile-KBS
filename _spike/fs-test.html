@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FS-API Machbarkeitstest</title>
+  <style>
+    :root {
+      --bg: #f6f5f2;
+      --panel: #ffffff;
+      --ink: #1f1f1c;
+      --muted: #5c5c56;
+      --line: #d9d6ce;
+      --accent: #2f5d50;
+      --accent-soft: #e7efec;
+      --ok: #1f6b3a;
+      --err: #9b2c2c;
+      --warn: #8a6d1d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at top left, #ebe8e0 0%, transparent 50%),
+        radial-gradient(ellipse at bottom right, #e4ebe8 0%, transparent 45%),
+        var(--bg);
+      min-height: 100vh;
+      line-height: 1.45;
+    }
+
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 3rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 650;
+      margin: 0 0 0.35rem;
+    }
+
+    .lead {
+      color: var(--muted);
+      margin: 0 0 1.5rem;
+      max-width: 42rem;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+
+    .panel h2 {
+      font-size: 0.95rem;
+      margin: 0 0 0.75rem;
+      font-weight: 650;
+    }
+
+    .status-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem 1rem;
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .status-row strong { color: var(--ink); font-weight: 600; }
+
+    .steps {
+      display: grid;
+      gap: 0.65rem;
+    }
+
+    .step {
+      display: grid;
+      gap: 0.45rem;
+      padding: 0.75rem 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .step:first-child { border-top: 0; padding-top: 0; }
+
+    .step-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem 0.75rem;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .step-title { font-weight: 600; }
+
+    .hint {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    button, .file-label {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      border-radius: 6px;
+      padding: 0.4rem 0.8rem;
+      font: inherit;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    button.secondary, .file-label {
+      background: #fff;
+      color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .fields {
+      display: grid;
+      gap: 0.5rem;
+      margin-top: 0.25rem;
+    }
+
+    label {
+      display: grid;
+      gap: 0.25rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0.45rem 0.6rem;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    textarea { min-height: 4.5rem; resize: vertical; }
+
+    #fileInput { display: none; }
+
+    .log {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      background: #1c1c1a;
+      color: #e8e6df;
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      min-height: 14rem;
+      max-height: 28rem;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .log .ok { color: #7dcea0; }
+    .log .err { color: #f1948a; }
+    .log .warn { color: #f7dc6f; }
+    .log .info { color: #aed6f1; }
+    .log .meta { color: #9a9890; }
+
+    .log-actions {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 0.65rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>File System Access API – Machbarkeitstest</h1>
+    <p class="lead">
+      Schritt 0 für Bezugsraum-FlatFile-KBS. Öffne diese Datei per Doppelklick
+      (<code>file://</code>) und wähle den Ordner <code>testprojekt</code>.
+    </p>
+
+    <section class="panel">
+      <h2>Status</h2>
+      <div class="status-row">
+        <span>Ordner: <strong id="folderLabel">nicht gewählt</strong></span>
+        <span>Handle-Persistenz: <strong id="persistLabel">unbekannt</strong></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Tests</h2>
+      <div class="steps">
+
+        <!-- TEST 1 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">1</span>
+            <span class="step-title">Umgebung prüfen</span>
+            <button type="button" id="btnEnv">Umgebung prüfen</button>
+          </div>
+          <p class="hint">Secure Context, showDirectoryPicker, Browser-Name.</p>
+        </div>
+
+        <!-- TEST 2 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">2</span>
+            <span class="step-title">Projektordner wählen</span>
+            <button type="button" id="btnPick" disabled>Projektordner wählen</button>
+          </div>
+          <p class="hint">Bitte den Ordner <code>testprojekt</code> auswählen (readwrite).</p>
+        </div>
+
+        <!-- TEST 3 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">3</span>
+            <span class="step-title">Inhalt lesen</span>
+            <button type="button" id="btnRead" disabled>Inhalt lesen</button>
+          </div>
+          <p class="hint">Liest <code>content/start.json</code> und füllt die Felder.</p>
+          <div class="fields">
+            <label>title
+              <input type="text" id="fieldTitle" placeholder="wird nach dem Lesen gefüllt">
+            </label>
+            <label>text
+              <textarea id="fieldText" placeholder="wird nach dem Lesen gefüllt"></textarea>
+            </label>
+          </div>
+        </div>
+
+        <!-- TEST 4 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">4</span>
+            <span class="step-title">Inhalt speichern</span>
+            <button type="button" id="btnSave" disabled>Inhalt speichern</button>
+          </div>
+          <p class="hint">Schreibt die Felder formatiert zurück nach <code>content/start.json</code>.</p>
+        </div>
+
+        <!-- TEST 5 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">5</span>
+            <span class="step-title">Export testen</span>
+            <button type="button" id="btnExport" disabled>Export testen</button>
+          </div>
+          <p class="hint">Legt <code>dist/</code> an und schreibt <code>dist/index.html</code>.</p>
+        </div>
+
+        <!-- TEST 6 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">6</span>
+            <span class="step-title">Bild testen</span>
+            <label class="file-label" for="fileInput">Bild wählen &amp; speichern</label>
+            <input type="file" id="fileInput" accept="image/*">
+          </div>
+          <p class="hint">Verkleinert auf max. 800&nbsp;px Breite und speichert als <code>content/media/test.jpg</code>.</p>
+        </div>
+
+        <!-- TEST 7 -->
+        <div class="step">
+          <div class="step-head">
+            <span class="step-num">7</span>
+            <span class="step-title">Handle merken / wiederherstellen</span>
+            <button type="button" id="btnRemember" disabled>Handle in IndexedDB speichern</button>
+            <button type="button" class="secondary" id="btnPermission" disabled>Berechtigung anfordern</button>
+          </div>
+          <p class="hint">Beim Neuladen wird die Wiederherstellung automatisch versucht.</p>
+        </div>
+
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Log</h2>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="log-actions">
+        <button type="button" class="secondary" id="btnClearLog">Log leeren</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =====================================================================
+    // Bezugsraum-FlatFile-KBS – Spike: File System Access API
+    // Einzeldatei, kein Server, keine Bibliotheken.
+    // =====================================================================
+
+    /** Aktueller Directory-Handle für testprojekt (oder null). */
+    let projectHandle = null;
+
+    /** IndexedDB-Name / Store für persistierten Ordner-Handle. */
+    const IDB_NAME = 'bezugsraum-fs-spike';
+    const IDB_STORE = 'handles';
+    const IDB_KEY = 'projectDir';
+
+    // ---- DOM-Referenzen -------------------------------------------------
+    const logEl = document.getElementById('log');
+    const folderLabel = document.getElementById('folderLabel');
+    const persistLabel = document.getElementById('persistLabel');
+    const fieldTitle = document.getElementById('fieldTitle');
+    const fieldText = document.getElementById('fieldText');
+
+    const btnEnv = document.getElementById('btnEnv');
+    const btnPick = document.getElementById('btnPick');
+    const btnRead = document.getElementById('btnRead');
+    const btnSave = document.getElementById('btnSave');
+    const btnExport = document.getElementById('btnExport');
+    const fileInput = document.getElementById('fileInput');
+    const btnRemember = document.getElementById('btnRemember');
+    const btnPermission = document.getElementById('btnPermission');
+    const btnClearLog = document.getElementById('btnClearLog');
+
+    // ---- Logging --------------------------------------------------------
+
+    /** Zeitstempel für Log-Zeilen. */
+    function ts() {
+      return new Date().toLocaleTimeString('de-DE', { hour12: false });
+    }
+
+    /**
+     * Schreibt eine Zeile ins sichtbare Log-Panel.
+     * @param {string} message
+     * @param {'ok'|'err'|'warn'|'info'|'meta'} [level='info']
+     */
+    function log(message, level) {
+      const line = document.createElement('div');
+      line.className = level || 'info';
+      line.textContent = '[' + ts() + '] ' + message;
+      logEl.appendChild(line);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    /** Fehlerobjekt lesbar machen und loggen – nie still scheitern. */
+    function logError(prefix, err) {
+      const name = err && err.name ? err.name : 'Error';
+      const msg = err && err.message ? err.message : String(err);
+      log(prefix + ': ' + name + ' – ' + msg, 'err');
+      if (err && err.stack) {
+        log(err.stack.split('\n').slice(0, 4).join(' | '), 'meta');
+      }
+    }
+
+    // ---- UI-Helfer ------------------------------------------------------
+
+    /** Aktiviert/deaktiviert Buttons, die einen Ordner-Handle brauchen. */
+    function setProjectButtonsEnabled(enabled) {
+      btnRead.disabled = !enabled;
+      btnSave.disabled = !enabled;
+      btnExport.disabled = !enabled;
+      btnRemember.disabled = !enabled;
+      // Bild-Input bleibt klickbar; Fehler kommt dann im Handler, falls kein Handle.
+    }
+
+    function updateFolderLabel(name) {
+      folderLabel.textContent = name || 'nicht gewählt';
+    }
+
+    function updatePersistLabel(text) {
+      persistLabel.textContent = text;
+    }
+
+    // ---- IndexedDB für Directory-Handle (Test 7) ------------------------
+
+    /** Öffnet die Spike-Datenbank. */
+    function openDb() {
+      return new Promise(function (resolve, reject) {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = function () {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('IndexedDB open fehlgeschlagen')); };
+      });
+    }
+
+    /** Speichert den Directory-Handle unter festem Key. */
+    async function saveHandleToIdb(handle) {
+      const db = await openDb();
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(handle, IDB_KEY);
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error || new Error('Handle speichern fehlgeschlagen')); };
+      });
+    }
+
+    /** Lädt den gespeicherten Directory-Handle oder null. */
+    async function loadHandleFromIdb() {
+      const db = await openDb();
+      return new Promise(function (resolve, reject) {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = function () { resolve(req.result || null); };
+        req.onerror = function () { reject(req.error || new Error('Handle laden fehlgeschlagen')); };
+      });
+    }
+
+    // ---- FS-Hilfsfunktionen (relativ zum Projekt-Handle) ----------------
+
+    /**
+     * Holt einen Unterordner-Handle relativ zum Projektordner.
+     * create=true legt fehlende Ordner an.
+     */
+    async function getDir(pathParts, create) {
+      let dir = projectHandle;
+      for (let i = 0; i < pathParts.length; i++) {
+        dir = await dir.getDirectoryHandle(pathParts[i], { create: !!create });
+      }
+      return dir;
+    }
+
+    /** Liest eine Textdatei relativ zum Projektordner. */
+    async function readTextFile(pathParts) {
+      const fileName = pathParts[pathParts.length - 1];
+      const dirParts = pathParts.slice(0, -1);
+      const dir = dirParts.length ? await getDir(dirParts, false) : projectHandle;
+      const fileHandle = await dir.getFileHandle(fileName);
+      const file = await fileHandle.getFile();
+      return await file.text();
+    }
+
+    /** Schreibt Text in eine Datei relativ zum Projektordner (legt Ordner an). */
+    async function writeTextFile(pathParts, contents) {
+      const fileName = pathParts[pathParts.length - 1];
+      const dirParts = pathParts.slice(0, -1);
+      const dir = dirParts.length ? await getDir(dirParts, true) : projectHandle;
+      const fileHandle = await dir.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(contents);
+      await writable.close();
+    }
+
+    /** Schreibt binäre Daten (Blob/ArrayBuffer) in eine Datei. */
+    async function writeBinaryFile(pathParts, data) {
+      const fileName = pathParts[pathParts.length - 1];
+      const dirParts = pathParts.slice(0, -1);
+      const dir = dirParts.length ? await getDir(dirParts, true) : projectHandle;
+      const fileHandle = await dir.getFileHandle(fileName, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(data);
+      await writable.close();
+    }
+
+    // =====================================================================
+    // TEST 1 – Umgebung prüfen
+    // =====================================================================
+    function detectBrowserName() {
+      const ua = navigator.userAgent;
+      if (/Edg\//.test(ua)) return 'Microsoft Edge';
+      if (/Chrome\//.test(ua) && !/Edg\//.test(ua)) return 'Google Chrome';
+      if (/Safari\//.test(ua) && !/Chrome\//.test(ua)) return 'Safari';
+      if (/Firefox\//.test(ua)) return 'Firefox';
+      return 'Unbekannt (' + ua.slice(0, 60) + '…)';
+    }
+
+    function testEnvironment() {
+      log('--- Test 1: Umgebung prüfen ---', 'meta');
+      try {
+        const browser = detectBrowserName();
+        const secure = window.isSecureContext === true;
+        const hasPicker = typeof window.showDirectoryPicker === 'function';
+        const protocol = location.protocol;
+        const href = location.href;
+
+        log('Browser: ' + browser, 'info');
+        log('URL: ' + href, 'info');
+        log('Protokoll: ' + protocol, 'info');
+        log('window.isSecureContext: ' + String(window.isSecureContext), secure ? 'ok' : 'warn');
+        log('showDirectoryPicker verfügbar: ' + String(hasPicker), hasPicker ? 'ok' : 'err');
+
+        if (!hasPicker) {
+          log(
+            'Die File System Access API ist in diesem Browser nicht verfügbar. ' +
+            'Bitte Chrome oder Edge verwenden (nicht Safari/Firefox). ' +
+            'Doppelklick auf die HTML-Datei sollte unter Chrome/Edge als Secure Context gelten.',
+            'err'
+          );
+          btnPick.disabled = true;
+          return false;
+        }
+
+        if (!secure) {
+          log(
+            'Kein Secure Context – showDirectoryPicker kann scheitern. ' +
+            'Unter file:// sollte Chrome/Edge trotzdem oft funktionieren; bitte Test 2 versuchen.',
+            'warn'
+          );
+        }
+
+        log('Umgebung ok für den Spike.', 'ok');
+        btnPick.disabled = false;
+        return true;
+      } catch (err) {
+        logError('Test 1 fehlgeschlagen', err);
+        return false;
+      }
+    }
+
+    // =====================================================================
+    // TEST 2 – Projektordner wählen
+    // =====================================================================
+    async function testPickFolder() {
+      log('--- Test 2: Projektordner wählen ---', 'meta');
+      try {
+        // Nutzer wählt testprojekt – mode readwrite für spätere Schreibtests.
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        projectHandle = handle;
+        updateFolderLabel(handle.name);
+        setProjectButtonsEnabled(true);
+        log('Ordner gewählt: „' + handle.name + '“ (erwarteter Name: testprojekt)', 'ok');
+
+        if (handle.name !== 'testprojekt') {
+          log(
+            'Hinweis: Der gewählte Ordner heißt nicht „testprojekt“. ' +
+            'Die relativen Pfade (content/…, dist/…) beziehen sich auf diesen Ordner.',
+            'warn'
+          );
+        }
+
+        // Permission-Status loggen
+        if (handle.queryPermission) {
+          const perm = await handle.queryPermission({ mode: 'readwrite' });
+          log('Permission (readwrite): ' + perm, perm === 'granted' ? 'ok' : 'warn');
+        }
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          log('Ordnerauswahl abgebrochen.', 'warn');
+        } else {
+          logError('Test 2 fehlgeschlagen', err);
+        }
+      }
+    }
+
+    // =====================================================================
+    // TEST 3 – Inhalt lesen (content/start.json)
+    // =====================================================================
+    async function testReadContent() {
+      log('--- Test 3: Inhalt lesen ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Projektordner – zuerst Test 2 ausführen.', 'err');
+        return;
+      }
+      try {
+        // Relativer Pfad: content/start.json
+        const raw = await readTextFile(['content', 'start.json']);
+        log('Datei gelesen (' + raw.length + ' Zeichen).', 'ok');
+        const data = JSON.parse(raw);
+        fieldTitle.value = data.title != null ? String(data.title) : '';
+        fieldText.value = data.text != null ? String(data.text) : '';
+        log('Felder befüllt: title="' + fieldTitle.value + '", text="' + fieldText.value + '"', 'ok');
+      } catch (err) {
+        logError('Test 3 fehlgeschlagen (content/start.json)', err);
+      }
+    }
+
+    // =====================================================================
+    // TEST 4 – Inhalt speichern
+    // =====================================================================
+    async function testSaveContent() {
+      log('--- Test 4: Inhalt speichern ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Projektordner – zuerst Test 2 ausführen.', 'err');
+        return;
+      }
+      try {
+        const payload = {
+          title: fieldTitle.value,
+          text: fieldText.value
+        };
+        // Formatiertes JSON mit 2 Leerzeichen Einrückung
+        const json = JSON.stringify(payload, null, 2) + '\n';
+        await writeTextFile(['content', 'start.json'], json);
+        log('Geschrieben: content/start.json', 'ok');
+        log(json.trim(), 'meta');
+      } catch (err) {
+        logError('Test 4 fehlgeschlagen', err);
+      }
+    }
+
+    // =====================================================================
+    // TEST 5 – Export: dist/ anlegen + dist/index.html schreiben
+    // =====================================================================
+    async function testExport() {
+      log('--- Test 5: Export testen ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Projektordner – zuerst Test 2 ausführen.', 'err');
+        return;
+      }
+      try {
+        const title = fieldTitle.value || 'Ohne Titel';
+        const text = fieldText.value || '';
+
+        // Einfache HTML-Seite – relative Pfade, keine absoluten.
+        // title/text werden escaped, damit Sonderzeichen die HTML nicht kaputt machen.
+        function esc(s) {
+          return String(s)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        }
+
+        const html =
+          '<!DOCTYPE html>\n' +
+          '<html lang="de">\n' +
+          '<head>\n' +
+          '  <meta charset="UTF-8">\n' +
+          '  <meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+          '  <title>' + esc(title) + '</title>\n' +
+          '</head>\n' +
+          '<body>\n' +
+          '  <h1>' + esc(title) + '</h1>\n' +
+          '  <p>' + esc(text) + '</p>\n' +
+          '</body>\n' +
+          '</html>\n';
+
+        // getDirectoryHandle(..., { create: true }) legt dist/ an, falls fehlend
+        await writeTextFile(['dist', 'index.html'], html);
+        log('Export ok: dist/index.html geschrieben.', 'ok');
+      } catch (err) {
+        logError('Test 5 fehlgeschlagen', err);
+      }
+    }
+
+    // =====================================================================
+    // TEST 6 – Bild: Canvas-Resize max. 800px Breite → content/media/test.jpg
+    // =====================================================================
+    function loadImageFromFile(file) {
+      return new Promise(function (resolve, reject) {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function () {
+          URL.revokeObjectURL(url);
+          resolve(img);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(url);
+          reject(new Error('Bild konnte nicht geladen werden'));
+        };
+        img.src = url;
+      });
+    }
+
+    function canvasToJpegBlob(canvas, quality) {
+      return new Promise(function (resolve, reject) {
+        canvas.toBlob(function (blob) {
+          if (blob) resolve(blob);
+          else reject(new Error('canvas.toBlob lieferte null'));
+        }, 'image/jpeg', quality);
+      });
+    }
+
+    async function testImage(file) {
+      log('--- Test 6: Bild testen ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Projektordner – zuerst Test 2 ausführen.', 'err');
+        return;
+      }
+      if (!file) {
+        log('Keine Bilddatei gewählt.', 'warn');
+        return;
+      }
+      try {
+        log('Quelldatei: ' + file.name + ' (' + file.type + ', ' + file.size + ' Bytes)', 'info');
+        const img = await loadImageFromFile(file);
+        const maxW = 800;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        log('Originalgröße: ' + w + ' × ' + h, 'info');
+
+        if (w > maxW) {
+          const scale = maxW / w;
+          h = Math.round(h * scale);
+          w = maxW;
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const blob = await canvasToJpegBlob(canvas, 0.85);
+        // Relativer Pfad: content/media/test.jpg (Ordner media wird angelegt)
+        await writeBinaryFile(['content', 'media', 'test.jpg'], blob);
+        log('Gespeichert: content/media/test.jpg (' + blob.size + ' Bytes, ' + w + ' × ' + h + ')', 'ok');
+      } catch (err) {
+        logError('Test 6 fehlgeschlagen', err);
+      }
+    }
+
+    // =====================================================================
+    // TEST 7 – Handle in IndexedDB merken + beim Laden wiederherstellen
+    // =====================================================================
+    async function testRememberHandle() {
+      log('--- Test 7: Handle in IndexedDB speichern ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Projektordner – zuerst Test 2 ausführen.', 'err');
+        return;
+      }
+      try {
+        await saveHandleToIdb(projectHandle);
+        updatePersistLabel('in IndexedDB gespeichert');
+        log('Directory-Handle unter Key „' + IDB_KEY + '“ gespeichert.', 'ok');
+        log('Seite neu laden (oder Browser neu starten), um Wiederherstellung zu prüfen.', 'info');
+      } catch (err) {
+        logError('Test 7 Speichern fehlgeschlagen', err);
+        updatePersistLabel('Speichern fehlgeschlagen');
+      }
+    }
+
+    /**
+     * Versucht, den Handle aus IndexedDB zu holen und Permission zu prüfen.
+     * Ohne erneute Ordnerauswahl – ggf. requestPermission per Button.
+     */
+    async function tryRestoreHandle() {
+      log('--- Test 7: Handle-Wiederherstellung beim Laden ---', 'meta');
+      try {
+        const handle = await loadHandleFromIdb();
+        if (!handle) {
+          updatePersistLabel('kein gespeicherter Handle');
+          log('Kein Handle in IndexedDB – bitte Ordner wählen und „Handle speichern“.', 'info');
+          btnPermission.disabled = true;
+          return;
+        }
+
+        log('Handle aus IndexedDB geladen: „' + handle.name + '“', 'ok');
+        projectHandle = handle;
+        updateFolderLabel(handle.name);
+
+        // queryPermission: oft nach Reload/Neustart erst "prompt"
+        let perm = 'unknown';
+        if (handle.queryPermission) {
+          perm = await handle.queryPermission({ mode: 'readwrite' });
+          log('queryPermission(readwrite): ' + perm, perm === 'granted' ? 'ok' : 'warn');
+        }
+
+        if (perm === 'granted') {
+          setProjectButtonsEnabled(true);
+          btnPermission.disabled = true;
+          updatePersistLabel('wiederhergestellt (granted)');
+          log('Wiederherstellung ohne erneute Ordnerauswahl erfolgreich.', 'ok');
+        } else {
+          // Permission muss vom User-Gesture-Button angefordert werden
+          setProjectButtonsEnabled(false);
+          btnPermission.disabled = false;
+          btnRemember.disabled = false;
+          updatePersistLabel('Handle da, Permission: ' + perm);
+          log(
+            'Handle ist da, aber Permission ist „' + perm + '“. ' +
+            'Bitte „Berechtigung anfordern“ klicken (User-Gesture nötig).',
+            'warn'
+          );
+        }
+      } catch (err) {
+        logError('Handle-Wiederherstellung fehlgeschlagen', err);
+        updatePersistLabel('Wiederherstellung fehlgeschlagen');
+      }
+    }
+
+    async function requestStoredPermission() {
+      log('--- Test 7: requestPermission ---', 'meta');
+      if (!projectHandle) {
+        log('Kein Handle zum Anfordern der Berechtigung.', 'err');
+        return;
+      }
+      try {
+        const result = await projectHandle.requestPermission({ mode: 'readwrite' });
+        log('requestPermission(readwrite): ' + result, result === 'granted' ? 'ok' : 'err');
+        if (result === 'granted') {
+          setProjectButtonsEnabled(true);
+          btnPermission.disabled = true;
+          updatePersistLabel('wiederhergestellt (granted nach request)');
+          log('Zugriff ohne erneute Ordnerauswahl wiederhergestellt.', 'ok');
+        } else {
+          updatePersistLabel('Permission verweigert');
+          log('Berechtigung nicht erteilt – Ordner ggf. erneut wählen (Test 2).', 'warn');
+        }
+      } catch (err) {
+        logError('requestPermission fehlgeschlagen', err);
+      }
+    }
+
+    // ---- Event-Bindings -------------------------------------------------
+    btnEnv.addEventListener('click', function () {
+      testEnvironment();
+    });
+
+    btnPick.addEventListener('click', function () {
+      testPickFolder();
+    });
+
+    btnRead.addEventListener('click', function () {
+      testReadContent();
+    });
+
+    btnSave.addEventListener('click', function () {
+      testSaveContent();
+    });
+
+    btnExport.addEventListener('click', function () {
+      testExport();
+    });
+
+    fileInput.addEventListener('change', function () {
+      const file = fileInput.files && fileInput.files[0];
+      testImage(file).finally(function () {
+        fileInput.value = '';
+      });
+    });
+
+    btnRemember.addEventListener('click', function () {
+      testRememberHandle();
+    });
+
+    btnPermission.addEventListener('click', function () {
+      requestStoredPermission();
+    });
+
+    btnClearLog.addEventListener('click', function () {
+      logEl.textContent = '';
+      log('Log geleert.', 'meta');
+    });
+
+    // ---- Start: Log + auto Umgebung + Handle-Restore --------------------
+    log('Spike geladen. Empfohlen: zuerst „Umgebung prüfen“, dann Ordner „testprojekt“ wählen.', 'info');
+    testEnvironment();
+    tryRestoreHandle();
+  </script>
+</body>
+</html>

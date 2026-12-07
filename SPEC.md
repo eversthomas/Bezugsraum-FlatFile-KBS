@@ -1,0 +1,349 @@
+# SPEC – Bezugsraum-FlatFile-KBS
+
+Stand: v0.3 (Schritt 1)
+Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
+Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
+
+---
+
+## 1. Grundprinzipien
+
+- **Kein Server, kein Node, kein Build.** Backend und Website bestehen aus HTML, CSS und Vanilla-JS.
+- **Dateizugriff nur über die File System Access API** (Chrome/Edge). Der Nutzer wählt einmal den Projektordner, danach liest und schreibt das Backend dort.
+- **Daten sind Text.** Alle Konfiguration und Inhalte liegen als JSON im Projektordner, lesbar für Mensch und KI.
+- **Die KI baut Struktur, der Mensch pflegt Inhalte.** Die KI schreibt `schemas/`, `templates/`, `config/`. In `content/` schreibt sie nur bei der Erstbefüllung.
+- **Templates bleiben der Prototyp.** Sie sind gültiges HTML, sehen im Browser aus wie der Prototyp und werden nur durch `data-`-Attribute ergänzt.
+
+---
+
+## 2. Technische Leitplanken (aus dem Machbarkeitstest)
+
+1. **Keine ES-Module.** Chrome blockiert `<script type="module">` bei `file://`. Der Core nutzt klassische `<script src="…">`-Dateien und einen globalen Namespace `window.KBS`.
+2. **Kein `fetch()` für Projektdateien.** Unter `file://` ist das blockiert. Jeder Zugriff auf Projektdateien läuft über `core/lib/fs.js`.
+3. **`fs.js` ist die einzige Stelle, die die Browser-API kennt.** Alle anderen Module rufen nur dessen Funktionen auf (`readJSON`, `writeJSON`, `readText`, `writeText`, `writeBlob`, `list`, `exists`, `ensureDir`, `copyDir`, `removeDir`). So bleibt ein späterer Wechsel auf einen Mini-Server möglich.
+4. **HTML-Verarbeitung über `DOMParser`,** nicht über Textersetzung mit regulären Ausdrücken.
+5. **Keine externen Bibliotheken, keine CDNs.**
+6. **Alle Fehler sichtbar machen,** nie still scheitern.
+7. Unterstützte Browser fürs Backend: Chrome, Edge. Andere Browser bekommen eine klare Meldung.
+
+---
+
+## 2a. Modularer Aufbau des Core
+
+Ziel: Jede Entscheidung soll sich später an genau einer Stelle korrigieren lassen.
+
+### Module und ihre Zuständigkeit
+
+```text
+core/
+├── lib/
+│   ├── fs.js              # Dateizugriff (einzige Stelle mit Browser-API)
+│   ├── schema.js          # Schemas lesen und prüfen
+│   ├── content.js         # Inhalte lesen, schreiben, gegen Schema prüfen
+│   ├── render.js          # Renderer-Kern: lädt Template, ruft Direktiven auf
+│   ├── directives/        # ein Baustein pro data-Markierung
+│   │   ├── field.js       # data-field
+│   │   ├── html.js        # data-html
+│   │   ├── image.js       # data-image
+│   │   ├── attr.js        # data-attr
+│   │   ├── if.js          # data-if
+│   │   ├── repeat.js      # data-repeat
+│   │   └── partial.js     # data-partial
+│   ├── paths.js           # Umrechnung relativer Pfade
+│   ├── export.js          # Export nach dist/
+│   └── migrate.js         # Migrationen zwischen specVersions
+└── admin/
+    ├── fieldtypes/        # ein Baustein pro Feldtyp
+    │   ├── text.js
+    │   ├── textarea.js
+    │   ├── image.js
+    │   └── repeater.js
+    └── …                  # Oberfläche
+```
+
+Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `lib` greift nur `fs.js` auf die Browser-API zu.
+
+### Register statt fester Verdrahtung
+
+- **Direktiven:** Jede Datei in `directives/` meldet sich selbst an:
+  `KBS.directives.register('field', { apply(element, value, context) { … } })`.
+  Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register ab. Eine neue Markierung ist eine neue Datei.
+- **Feldtypen:** Jede Datei in `fieldtypes/` meldet sich selbst an:
+  `KBS.fieldtypes.register('text', { render(field, value), read(element), validate(field, value) })`.
+  Das Formular kennt keinen einzelnen Feldtyp. Ein neuer Feldtyp ist eine neue Datei und eine neue Zeile in der Tabelle in Abschnitt 5.4.
+- Unbekannte Markierungen oder Feldtypen erzeugen eine sichtbare Warnung, keinen Absturz.
+
+### Migrationen
+
+- Jede Änderung am Format von `content/`, `schemas/` oder `config/` erhöht `specVersion` um 1.
+- Zu jeder Erhöhung gehört eine Funktion in `migrate.js`:
+  `KBS.migrations[2] = function (projekt) { … }` hebt ein Projekt von Version 1 auf Version 2.
+- Beim Öffnen eines Projekts vergleicht das Backend dessen `specVersion` mit der des Core. Ist das Projekt älter:
+  1. Das Backend zeigt an, was sich ändert, und fragt nach.
+  2. Es legt eine Sicherung an: `_backup/<datum>-v<alt>/` mit `config/`, `schemas/`, `content/`.
+  3. Es führt die Migrationen nacheinander aus.
+- Ist das Projekt neuer als der Core, öffnet das Backend es nur lesend und meldet das.
+- Migrationen werden nie gelöscht, damit auch sehr alte Projekte angehoben werden können.
+
+---
+
+## 3. Ordnerstruktur eines Projekts
+
+```text
+/projekt-root
+├── admin.html          # Einstieg Backend (Doppelklick)
+├── START.md            # Einstieg für die KI (Schritt 5)
+├── SPEC.md             # dieses Dokument
+├── core/               # Motor – wird von der KI nie verändert
+│   ├── admin/          # Oberfläche (CSS, JS)
+│   └── lib/            # fs.js, schema.js, render.js, export.js
+├── _prototype/         # Design-Prototyp, unverändert (Input)
+├── config/
+│   └── site.json       # globale Einstellungen
+├── schemas/            # Baupläne der Seitentypen
+├── templates/          # HTML-Templates (eine Datei pro Seitentyp)
+│   └── partials/       # wiederverwendbare Teile (header, footer)
+├── assets/             # CSS, JS, Fonts, Design-Bilder aus dem Prototyp
+├── content/
+│   ├── global.json     # Inhalte globaler Bereiche (Header, Footer)
+│   ├── pages/          # eine JSON-Datei pro Seite
+│   └── media/          # hochgeladene Bilder
+└── dist/               # Export-Ergebnis – wird bei jedem Export neu erzeugt
+```
+
+**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein vollständiger Projektordner (ohne eigenen `core/`) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
+
+---
+
+## 4. config/site.json
+
+```json
+{
+  "specVersion": 1,
+  "name": "Beispielpraxis",
+  "language": "de",
+  "baseUrl": ""
+}
+```
+
+- `specVersion`: Version dieses Vertrags. Der Core prüft sie beim Laden.
+- `baseUrl`: optional, z. B. `https://www.beispiel.de`, für spätere Sitemap und Canonical-Links.
+
+---
+
+## 5. Schemas (Baupläne)
+
+### 5.1 Seitentyp-Schema – `schemas/<typ>.json`
+
+```json
+{
+  "type": "seite",
+  "label": "Unterseite",
+  "template": "seite.html",
+  "help": "Für alle normalen Inhaltsseiten.",
+  "groups": [
+    {
+      "label": "Kopfbereich",
+      "help": "Der obere Bereich mit Überschrift und Bild.",
+      "fields": [
+        { "id": "kopf_headline", "type": "text", "label": "Überschrift",
+          "help": "Kurz und klar, höchstens 60 Zeichen.", "maxLength": 60, "required": true },
+        { "id": "kopf_bild", "type": "image", "label": "Bild",
+          "help": "Querformat, mindestens 1200 px breit." }
+      ]
+    }
+  ]
+}
+```
+
+### 5.2 Globales Schema – `schemas/_global.json`
+
+Gleicher Aufbau, aber ohne `type` und `template`. Beschreibt Felder, die auf allen Seiten gelten (z. B. Footer-Adresse).
+
+### 5.3 Regeln
+
+- **Gruppen sind nur Darstellung.** Sie gliedern das Formular im Backend, haben aber keinen Einfluss auf Datenablage oder Template. Felder dürfen jederzeit zwischen Gruppen verschoben werden.
+- **Feld-IDs sind pro Seitentyp eindeutig.** Empfohlen ist ein sprechendes Präfix nach Bereich: `hero_headline`, `kopf_bild`.
+- **IDs sind stabil.** Eine Feld-ID wird nie umbenannt. Neue Felder dürfen jederzeit hinzukommen.
+- **Entfernte Felder:** Inhalte bleiben in `content/` erhalten, das Backend zeigt sie als „verwaist“ an. Gelöscht wird nie automatisch.
+- IDs: Kleinbuchstaben, Ziffern, Unterstrich. Keine Umlaute, keine Punkte.
+- `help` ist bei jedem Feld erwünscht. Das ist der Hilfetext für die Redaktion.
+
+### 5.4 Feldtypen
+
+| Typ | Wert in content | Optionen | Ab Schritt |
+|---|---|---|---|
+| `text` | `"string"` | `maxLength`, `required`, `placeholder` | 3 |
+| `textarea` | `"string"` (Zeilenumbrüche erlaubt) | `maxLength`, `rows` | 3 |
+| `image` | `{ "src": "media/datei.jpg", "alt": "…" }` | `maxWidth` (Standard 1600) | 3 |
+| `repeater` | `[ { … }, { … } ]` | `fields`, `min`, `max`, `itemLabel` | 3b |
+| `link` | `{ "url": "…", "label": "…", "newTab": false }` | – | später |
+| `richtext` | `"<p>…</p>"` (eingeschränktes HTML) | – | später |
+| `select` | `"wert"` | `options` | später |
+| `boolean` | `true/false` | – | später |
+| `date` | `"2026-12-07"` | – | später |
+| `reference` | `"seiten-id"` | `targetType` | später |
+
+Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerhalb des Repeaters eindeutig sein (`titel`, `text`). Verschachtelte Repeater sind in v1 nicht erlaubt.
+
+---
+
+## 6. Inhalte
+
+### 6.1 Seiten – `content/pages/<id>.json`
+
+```json
+{
+  "id": "ueber-uns",
+  "type": "seite",
+  "title": "Über uns",
+  "slug": "ueber-uns",
+  "description": "Lernen Sie das Team der Beispielpraxis kennen.",
+  "parent": null,
+  "order": 2,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "kopf_headline": "Wer wir sind",
+    "kopf_bild": { "src": "media/team.jpg", "alt": "Das Team vor der Praxis" }
+  }
+}
+```
+
+- `id` = Dateiname, unveränderlich.
+- `slug` = Teil der URL. Die Startseite hat den Slug `index`.
+- `description` = Beschreibung für Suchmaschinen (Meta-Description). Jede Seite hat sie, das Backend zeigt sie immer an.
+- `parent` = nur für Seitenbaum und Navigation, **nicht** für die URL.
+- `status`: `published` oder `draft`. Entwürfe werden nicht exportiert.
+- `fields` ist flach, Schlüssel = Feld-IDs aus dem Schema.
+
+### 6.2 Globale Inhalte – `content/global.json`
+
+```json
+{
+  "fields": {
+    "footer_adresse": "Musterstraße 1\n47475 Kamp-Lintfort",
+    "footer_hinweis": "Termine nach Vereinbarung"
+  }
+}
+```
+
+### 6.3 Medien
+
+- Liegen in `content/media/`. Pfade in Inhalten sind relativ zum Website-Stamm: `media/datei.jpg`.
+- Beim Hochladen werden Bilder per Canvas auf `maxWidth` verkleinert und als JPG gespeichert (PNG mit Transparenz bleibt PNG).
+- Dateinamen werden bereinigt: Kleinbuchstaben, Bindestrich statt Leerzeichen, keine Umlaute.
+
+---
+
+## 7. Templates
+
+### 7.1 Aufbau
+
+- `templates/<seitentyp>.html` – ein vollständiges HTML-Dokument pro Seitentyp, abgeleitet aus dem Prototyp.
+- `templates/partials/<name>.html` – wiederverwendbare Teile (Header, Footer). Ein Partial ist ein HTML-Fragment ohne `<html>`/`<body>`.
+- Der Prototyp-Inhalt (Dummy-Texte, Beispielbilder) bleibt im Template stehen. Er wird beim Rendern ersetzt und dient nur dazu, dass das Template im Browser wie der Prototyp aussieht.
+
+### 7.2 Markierungen
+
+| Attribut | Wirkung |
+|---|---|
+| `data-field="hero_headline"` | ersetzt den Textinhalt des Elements (HTML-escaped). Zeilenumbrüche aus `textarea` werden zu `<br>`. |
+| `data-html="inhalt_text"` | ersetzt den Inhalt als HTML (nur für `richtext`) |
+| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` |
+| `data-attr="href:url; title:titel"` | setzt beliebige Attribute aus Werten. Leere Werte entfernen das Attribut. |
+| `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
+| `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
+| `data-partial="header"` | ersetzt das Element durch `templates/partials/header.html` |
+
+Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
+
+### 7.3 Verfügbare Werte
+
+- Feld-IDs der Seite direkt: `hero_headline`
+- `page.title`, `page.description`, `page.slug`
+- `global.<feld>` – z. B. `global.footer_adresse`
+- `site.name`, `site.language`
+- `nav` – Liste der Menüseiten für `data-repeat="nav"`. Jedes Element hat `title`, `url` und `current` (`"page"` bei der aktuellen Seite, sonst leer).
+
+Beispiel Navigation:
+```html
+<nav data-repeat="nav">
+  <a href="index.html" data-field="title" data-attr="href:url; aria-current:current">Start</a>
+  <a href="ueber-uns.html">Über uns</a>
+</nav>
+```
+
+### 7.4 Kopfbereich (automatisch)
+
+Der Renderer setzt in jedem Dokument automatisch:
+- `<title>` = `page.title` + ` – ` + `site.name` (Startseite: nur `site.name`)
+- `<meta name="description">` = `page.description` (wird angelegt, falls nicht vorhanden)
+- `<html lang>` = `site.language`
+- `<link rel="canonical">`, falls `site.baseUrl` gesetzt ist
+
+### 7.5 Pfade
+
+- Pfade in Templates sind **relativ zur Template-Datei** geschrieben (z. B. `../assets/style.css` in `templates/start.html`). So sieht das Template direkt im Browser richtig aus.
+- Der Renderer rechnet alle relativen `src`/`href`-Angaben auf den Speicherort der Ausgabeseite um.
+- Nicht umgerechnet werden: absolute URLs (`https://`), `#…`, `mailto:`, `tel:`, `data:`.
+- Bildwerte aus Inhalten (`media/…`) sind relativ zum Website-Stamm und werden ebenfalls passend umgerechnet.
+
+---
+
+## 8. Export
+
+- Erzeugt `dist/` vollständig neu.
+- **URL-Form:** Jede veröffentlichte Seite wird zu `dist/<slug>/index.html` und ist online unter `/<slug>/` erreichbar. Startseite: `dist/index.html`.
+- **URLs sind flach:** Die Position im Seitenbaum (`parent`) beeinflusst die URL nicht. Wird eine Seite verschoben, bleibt ihre Adresse gleich.
+- Interne Links zeigen auf den Ordner (`../ueber-uns/`), nicht auf `index.html`.
+- `assets/` wird nach `dist/assets/` kopiert, `content/media/` nach `dist/media/`.
+- Alle Pfade relativ. `dist/` funktioniert auf jedem Webspace ohne Server-Konfiguration.
+- Hinweis: Lokal per Doppelklick in `dist/` zeigen Links auf Ordner statt Seiten. Zum lokalen Ansehen dient die Vorschau im Backend.
+- Vorschau im Backend und Export nutzen denselben Renderer (`core/lib/render.js`).
+
+---
+
+## 9. Beispielprojekt `beispiel/` (Testgrundlage)
+
+Eine fiktive „Beispielpraxis“ mit:
+
+- **Startseite** (`schemas/start.json`, `templates/start.html`)
+  - Gruppe „Hero“: `hero_headline` (text), `hero_intro` (textarea), `hero_bild` (image)
+  - Gruppe „Leistungen“: `leistungen` (repeater mit `titel` text, `text` textarea), drei Einträge
+- **Unterseite** (`schemas/seite.json`, `templates/seite.html`), zwei Seiten: „Über uns“, „Kontakt“
+  - Gruppe „Kopfbereich“: `kopf_headline` (text), `kopf_bild` (image)
+  - Gruppe „Inhalt“: `inhalt_text` (textarea)
+- **Global** (`schemas/_global.json`)
+  - Gruppe „Footer“: `footer_adresse` (textarea), `footer_hinweis` (text)
+- Partials `header.html` (Seitenname + Navigation) und `footer.html`
+- Ein schlichtes Stylesheet `assets/style.css`
+- Zwei Bilder in `content/media/`
+- **`erwartet/`:** von Hand geschriebene Soll-Ausgabe für `index.html` und `ueber-uns/index.html`. Damit wird der Renderer in Schritt 2 geprüft.
+
+Erfolgskriterium: Der Export erzeugt in `dist/` dieselben Seiten wie in `erwartet/`, und die Seite funktioniert auf einem Webspace.
+
+---
+
+## 10. Reserviert für später
+
+- `PROJEKT.md` – Projektprotokoll (Entscheidungen, für Mensch und KI)
+- `config/status.json` – aktueller Stand des KI-Prozesses, vom Backend gelesen (Einrichtungsmodus)
+- Sitemap, Open-Graph-Felder, optionaler SEO-Titel pro Seite
+- Weiterleitungen bei geänderten Slugs
+- Mehrsprachigkeit
+
+---
+
+## 11. Entscheidungsprotokoll
+
+| Datum | Entscheidung | Begründung |
+|---|---|---|
+| 2026-12-07 | Kein Server, File System Access API | Machbarkeitstest per `file://` in Chrome bestanden |
+| 2026-12-07 | Templates mit `data-`-Markierungen statt Mustache | Templates bleiben gültiges HTML und sehen aus wie der Prototyp |
+| 2026-12-07 | Ordner-URLs (`/slug/`), flach | stabile, SEO-taugliche Adressen ohne Server-Konfiguration |
+| 2026-12-07 | Gruppen nur Darstellung, flache Feld-IDs | Felder umsortierbar ohne Datenmigration |
+| 2026-12-07 | `description` als Pflichtbestandteil jeder Seite | SEO von Anfang an |
+| 2026-12-07 | Direktiven und Feldtypen als Register-Bausteine | Erweiterung und Syntaxwechsel ohne Umbau des Kerns |
+| 2026-12-07 | Migrationen über `specVersion` mit automatischer Sicherung | Formatänderungen bleiben korrigierbar, ohne Redaktionsdaten zu gefährden |
+| 2026-12-07 | Projekt unter Git, Commit nach jedem Schritt | jeder Entwicklungsschritt umkehrbar |
