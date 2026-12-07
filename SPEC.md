@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.3 (Schritt 1)
+Stand: v0.6 (nach Schritt 2)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -111,7 +111,9 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Innerhalb von `l
 └── dist/               # Export-Ergebnis – wird bei jedem Export neu erzeugt
 ```
 
-**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein vollständiger Projektordner (ohne eigenen `core/`) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
+**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `START.md`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
+
+Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklungsartefakt mit von Hand geschriebenen Soll-Ausgaben. Er gehört nicht zur Projektstruktur, wird nie exportiert und vom Backend ignoriert.
 
 ---
 
@@ -248,15 +250,21 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 
 | Attribut | Wirkung |
 |---|---|
-| `data-field="hero_headline"` | ersetzt den Textinhalt des Elements (HTML-escaped). Zeilenumbrüche aus `textarea` werden zu `<br>`. |
+| `data-field="hero_headline"` | ersetzt den Textinhalt des Elements (HTML-escaped). Jeder Zeilenumbruch aus `textarea` wird zu `<br>`, auch doppelte (`\n\n` → `<br><br>`). Es entstehen keine zusätzlichen Absätze – echte Absätze sind Aufgabe von `richtext`. |
 | `data-html="inhalt_text"` | ersetzt den Inhalt als HTML (nur für `richtext`) |
-| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` |
+| `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width` und `height`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. |
 | `data-attr="href:url; title:titel"` | setzt beliebige Attribute aus Werten. Leere Werte entfernen das Attribut. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
-| `data-partial="header"` | ersetzt das Element durch `templates/partials/header.html` |
+| `data-partial="header"` | ersetzt das Element vollständig durch den Inhalt von `templates/partials/header.html`. Das Platzhalter-Element selbst (inklusive seiner Attribute) verschwindet. Ein Partial darf mehrere Wurzelelemente haben. |
 
 Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
+
+**Reservierte Namen:** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`. Nur diese sind Direktiven. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
+
+**Was als „leer“ gilt** (für `data-if` und für die Prüfung von Pflichtfeldern): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Bildobjekt ohne `src`. Die Zahl `0` gilt als vorhanden.
+
+**Reihenfolge beim Rendern:** zuerst `data-partial` (rekursiv, damit Partials selbst Markierungen enthalten dürfen), danach `data-repeat`, `data-if`, dann alle übrigen Markierungen, zuletzt die Pfad-Umrechnung.
 
 ### 7.3 Verfügbare Werte
 
@@ -265,6 +273,19 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 - `global.<feld>` – z. B. `global.footer_adresse`
 - `site.name`, `site.language`
 - `nav` – Liste der Menüseiten für `data-repeat="nav"`. Jedes Element hat `title`, `url` und `current` (`"page"` bei der aktuellen Seite, sonst leer).
+- `home` – URL der Startseite, relativ zur aktuellen Seite. Für Logo- oder Brand-Links: `<a href="../../index.html" data-attr="href:home">`.
+
+**URL-Konvention für alle internen Links (`nav[].url`, `home`):**
+- immer relativ zur gerade gerenderten Seite,
+- immer mit abschließendem `/`,
+- Startseite = Website-Stamm.
+
+| von \ nach | Startseite | `ueber-uns` |
+|---|---|---|
+| Startseite (`dist/index.html`) | `./` | `ueber-uns/` |
+| Unterseite (`dist/kontakt/index.html`) | `../` | `../ueber-uns/` |
+
+Ein Link auf die gerade gerenderte Seite selbst ist immer `./`.
 
 Beispiel Navigation:
 ```html
@@ -280,11 +301,18 @@ Der Renderer setzt in jedem Dokument automatisch:
 - `<title>` = `page.title` + ` – ` + `site.name` (Startseite: nur `site.name`)
 - `<meta name="description">` = `page.description` (wird angelegt, falls nicht vorhanden)
 - `<html lang>` = `site.language`
-- `<link rel="canonical">`, falls `site.baseUrl` gesetzt ist
+- `<link rel="canonical">`, falls `site.baseUrl` gesetzt ist: Startseite `{baseUrl}/`, Unterseiten `{baseUrl}/{slug}/`. Ein abschließender `/` in `baseUrl` wird vorher entfernt.
+
+### 7.4a Schnittstelle des Renderers
+
+`KBS.render.page({ templateHtml, templatePath, partials, page, pages, global, site })` liefert `{ html, warnings }`:
+- `html` – fertiges Dokument als String, beginnend mit `<!DOCTYPE html>`
+- `warnings` – Liste verständlicher Hinweise (z. B. „Feld `hero_untertitel` im Template, aber nicht im Inhalt“). Warnungen brechen das Rendern nie ab. Backend und Export zeigen sie an.
 
 ### 7.5 Pfade
 
-- Pfade in Templates sind **relativ zur Template-Datei** geschrieben (z. B. `../assets/style.css` in `templates/start.html`). So sieht das Template direkt im Browser richtig aus.
+- Pfade sind **immer relativ zu der Datei geschrieben, in der sie stehen**: in `templates/start.html` also `../assets/style.css`, in `templates/partials/header.html` entsprechend `../../assets/logo.svg`. So sieht jede Datei direkt im Browser richtig aus.
+- Der Renderer rechnet Pfade aus Partials zuerst relativ zur Partial-Datei auf, bevor er sie in die Seite einsetzt.
 - Der Renderer rechnet alle relativen `src`/`href`-Angaben auf den Speicherort der Ausgabeseite um.
 - Nicht umgerechnet werden: absolute URLs (`https://`), `#…`, `mailto:`, `tel:`, `data:`.
 - Bildwerte aus Inhalten (`media/…`) sind relativ zum Website-Stamm und werden ebenfalls passend umgerechnet.
@@ -323,6 +351,20 @@ Eine fiktive „Beispielpraxis“ mit:
 
 Erfolgskriterium: Der Export erzeugt in `dist/` dieselben Seiten wie in `erwartet/`, und die Seite funktioniert auf einem Webspace.
 
+**Vergleich Renderer ↔ `erwartet/`:** Verglichen wird die Struktur, nicht der Text der Datei. Beide Seiten werden mit `DOMParser` eingelesen und normalisiert:
+- Leerraum am Anfang und Ende von Textknoten wird entfernt, mehrfacher Leerraum zu einem Leerzeichen zusammengefasst, reine Leerraum-Knoten entfallen.
+- Die Reihenfolge der Attribute spielt keine Rolle.
+- Kommentare werden ignoriert.
+Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimmen. Die Testseite meldet bei Abweichungen den Pfad zum ersten abweichenden Element.
+
+---
+
+## 9a. Tests
+
+- Testseiten liegen im Repository-Stamm unter `tests/` und werden wie das Backend per Doppelklick geöffnet.
+- Sie nutzen ausschließlich die Core-Module, keine eigenen Kopien davon.
+- `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`.
+
 ---
 
 ## 10. Reserviert für später
@@ -347,3 +389,6 @@ Erfolgskriterium: Der Export erzeugt in `dist/` dieselben Seiten wie in `erwarte
 | 2026-12-07 | Direktiven und Feldtypen als Register-Bausteine | Erweiterung und Syntaxwechsel ohne Umbau des Kerns |
 | 2026-12-07 | Migrationen über `specVersion` mit automatischer Sicherung | Formatänderungen bleiben korrigierbar, ohne Redaktionsdaten zu gefährden |
 | 2026-12-07 | Projekt unter Git, Commit nach jedem Schritt | jeder Entwicklungsschritt umkehrbar |
+| 2026-12-07 | Präzisierungen nach Schritt 1: URL-Konvention, `home`, Partial-Semantik, Pfadbasis, Render-Reihenfolge, `textarea` nur `<br>`, `data-image` entfernt `width`/`height`, `erwartet/` als Entwicklungsartefakt | Unklarheiten aus dem Cursor-Bericht |
+| 2026-12-07 | Link auf aktuelle Seite = `./`; strukturierter DOM-Vergleich für Tests; Testseiten unter `tests/` | Vorbereitung Schritt 2 |
+| 2026-12-07 | Renderer liefert `{ html, warnings }`; reservierte Direktiv-Namen, fremde `data-`-Attribute bleiben; Definition „leer“; Canonical-Form | Präzisierungen aus dem Bericht zu Schritt 2 |

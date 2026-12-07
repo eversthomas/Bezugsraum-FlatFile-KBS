@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Renderer-Test – Bezugsraum-KBS</title>
+  <style>
+    :root {
+      --bg: #f4f6f4;
+      --paper: #fff;
+      --ink: #1c1e1d;
+      --muted: #5a5f5c;
+      --line: #d5dad6;
+      --ok: #1f6b3a;
+      --err: #9b2c2c;
+      --accent: #2c5f4e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.35rem; }
+    .lead { color: var(--muted); margin: 0 0 1.25rem; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 1rem 1.1rem;
+      margin-bottom: 1rem;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
+    button {
+      appearance: none;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      border-radius: 6px;
+      padding: 0.4rem 0.85rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    button.secondary { background: #fff; color: var(--accent); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .status { font-size: 0.9rem; color: var(--muted); }
+    .status strong { color: var(--ink); }
+    .result {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.92rem;
+      padding: 0.55rem 0.7rem;
+      border-radius: 6px;
+      margin: 0.35rem 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .result.ok { background: #e7f6ec; color: var(--ok); }
+    .result.err { background: #fdecea; color: var(--err); }
+    .result.warn { background: #fff7e0; color: #7a5b00; }
+    .result.info { background: #f0f0ee; color: var(--muted); }
+    details { margin-top: 0.75rem; }
+    summary { cursor: pointer; font-weight: 600; }
+    pre.html-out {
+      margin: 0.5rem 0 0;
+      padding: 0.75rem;
+      background: #1c1c1a;
+      color: #e8e6df;
+      border-radius: 6px;
+      overflow: auto;
+      max-height: 28rem;
+      font-size: 0.75rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Renderer-Test</h1>
+    <p class="lead">
+      Wähle den Ordner <code>beispiel/</code>. Gerendert werden Startseite und Über&nbsp;uns,
+      verglichen mit <code>erwartet/</code> (strukturierter DOM-Vergleich nach SPEC&nbsp;9).
+    </p>
+
+    <section class="panel">
+      <div class="row">
+        <button type="button" id="btnPick">Projektordner wählen</button>
+        <button type="button" class="secondary" id="btnPermission" disabled>Berechtigung anfordern</button>
+        <button type="button" id="btnRun" disabled>Test starten</button>
+      </div>
+      <p class="status">Ordner: <strong id="folderLabel">nicht gewählt</strong></p>
+      <p class="status" id="envNote"></p>
+    </section>
+
+    <section class="panel">
+      <h2 style="margin:0 0 0.5rem;font-size:1rem;">Ergebnisse</h2>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <!-- Core: Reihenfolge laut SPEC 2a -->
+  <script src="../core/lib/kbs.js"></script>
+  <script src="../core/lib/fs.js"></script>
+  <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/directives/field.js"></script>
+  <script src="../core/lib/directives/html.js"></script>
+  <script src="../core/lib/directives/image.js"></script>
+  <script src="../core/lib/directives/attr.js"></script>
+  <script src="../core/lib/directives/if.js"></script>
+  <script src="../core/lib/directives/repeat.js"></script>
+  <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/render.js"></script>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var folderLabel = document.getElementById('folderLabel');
+      var resultsEl = document.getElementById('results');
+      var envNote = document.getElementById('envNote');
+      var btnPick = document.getElementById('btnPick');
+      var btnPermission = document.getElementById('btnPermission');
+      var btnRun = document.getElementById('btnRun');
+
+      // ---- UI-Helfer ------------------------------------------------------
+
+      function clearResults() {
+        resultsEl.textContent = '';
+      }
+
+      function addResult(text, level) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (level || 'info');
+        div.textContent = text;
+        resultsEl.appendChild(div);
+        return div;
+      }
+
+      function addHtmlDetails(title, html) {
+        var details = document.createElement('details');
+        var summary = document.createElement('summary');
+        summary.textContent = title;
+        var pre = document.createElement('pre');
+        pre.className = 'html-out';
+        pre.textContent = html;
+        details.appendChild(summary);
+        details.appendChild(pre);
+        resultsEl.appendChild(details);
+      }
+
+      function setReady(ready) {
+        btnRun.disabled = !ready;
+      }
+
+      // ---- DOM-Vergleich nach SPEC 9 --------------------------------------
+
+      function normalizeText(value) {
+        return String(value).replace(/\s+/g, ' ').trim();
+      }
+
+      /** Entfernt Kommentare und reine Leerraum-Textknoten, normalisiert Text. */
+      function normalizeTree(node) {
+        if (node.nodeType === Node.DOCUMENT_NODE) {
+          normalizeTree(node.documentElement);
+          return;
+        }
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          var children = Array.prototype.slice.call(node.childNodes);
+          for (var i = 0; i < children.length; i++) {
+            var child = children[i];
+            if (child.nodeType === Node.COMMENT_NODE) {
+              node.removeChild(child);
+              continue;
+            }
+            if (child.nodeType === Node.TEXT_NODE) {
+              var t = normalizeText(child.nodeValue);
+              if (!t) {
+                node.removeChild(child);
+              } else {
+                child.nodeValue = t;
+              }
+              continue;
+            }
+            if (child.nodeType === Node.ELEMENT_NODE) {
+              normalizeTree(child);
+            }
+          }
+        }
+      }
+
+      function attrMap(el) {
+        var map = Object.create(null);
+        for (var i = 0; i < el.attributes.length; i++) {
+          var a = el.attributes[i];
+          map[a.name] = a.value;
+        }
+        return map;
+      }
+
+      /**
+       * @returns {null|{ path: string, message: string }}
+       */
+      function diffNodes(a, b, path) {
+        if (a.nodeType !== b.nodeType) {
+          return { path: path, message: 'Knotentyp unterschiedlich (' + a.nodeType + ' vs ' + b.nodeType + ')' };
+        }
+
+        if (a.nodeType === Node.TEXT_NODE) {
+          if (a.nodeValue !== b.nodeValue) {
+            return {
+              path: path,
+              message: 'Text „' + a.nodeValue + '“ ≠ „' + b.nodeValue + '“'
+            };
+          }
+          return null;
+        }
+
+        if (a.nodeType !== Node.ELEMENT_NODE) {
+          return null;
+        }
+
+        if (a.tagName !== b.tagName) {
+          return {
+            path: path,
+            message: 'Element <' + a.tagName.toLowerCase() + '> ≠ <' + b.tagName.toLowerCase() + '>'
+          };
+        }
+
+        var am = attrMap(a);
+        var bm = attrMap(b);
+        var names = {};
+        Object.keys(am).forEach(function (k) { names[k] = true; });
+        Object.keys(bm).forEach(function (k) { names[k] = true; });
+        var keys = Object.keys(names).sort();
+        for (var i = 0; i < keys.length; i++) {
+          var key = keys[i];
+          if (!Object.prototype.hasOwnProperty.call(am, key)) {
+            return { path: path + '/@' + key, message: 'Attribut fehlt im Ist: ' + key + '="' + bm[key] + '"' };
+          }
+          if (!Object.prototype.hasOwnProperty.call(bm, key)) {
+            return { path: path + '/@' + key, message: 'Attribut fehlt in erwartet: ' + key + '="' + am[key] + '"' };
+          }
+          if (am[key] !== bm[key]) {
+            return {
+              path: path + '/@' + key,
+              message: 'Attribut ' + key + ': „' + am[key] + '“ ≠ „' + bm[key] + '“'
+            };
+          }
+        }
+
+        var ac = Array.prototype.filter.call(a.childNodes, function (n) {
+          return n.nodeType === Node.ELEMENT_NODE || n.nodeType === Node.TEXT_NODE;
+        });
+        var bc = Array.prototype.filter.call(b.childNodes, function (n) {
+          return n.nodeType === Node.ELEMENT_NODE || n.nodeType === Node.TEXT_NODE;
+        });
+
+        if (ac.length !== bc.length) {
+          return {
+            path: path,
+            message: 'Anzahl Kindknoten ' + ac.length + ' ≠ ' + bc.length
+          };
+        }
+
+        for (var c = 0; c < ac.length; c++) {
+          var child = ac[c];
+          var childPath = path + '/' + (
+            child.nodeType === Node.TEXT_NODE
+              ? 'text()'
+              : child.tagName.toLowerCase() + '[' + c + ']'
+          );
+          var d = diffNodes(child, bc[c], childPath);
+          if (d) {
+            return d;
+          }
+        }
+        return null;
+      }
+
+      function compareHtml(actualHtml, expectedHtml) {
+        var actualDoc = new DOMParser().parseFromString(actualHtml, 'text/html');
+        var expectedDoc = new DOMParser().parseFromString(expectedHtml, 'text/html');
+        normalizeTree(actualDoc);
+        normalizeTree(expectedDoc);
+        return diffNodes(actualDoc.documentElement, expectedDoc.documentElement, '/html');
+      }
+
+      // ---- Projekt laden & rendern ----------------------------------------
+
+      async function loadPages() {
+        var entries = await KBS.fs.list('content/pages');
+        var pages = [];
+        for (var i = 0; i < entries.length; i++) {
+          var e = entries[i];
+          if (e.kind !== 'file' || !/\.json$/i.test(e.name)) {
+            continue;
+          }
+          pages.push(await KBS.fs.readJSON('content/pages/' + e.name));
+        }
+        return pages;
+      }
+
+      async function loadPartials() {
+        var entries = await KBS.fs.list('templates/partials');
+        var partials = {};
+        var partialPaths = {};
+        for (var i = 0; i < entries.length; i++) {
+          var e = entries[i];
+          if (e.kind !== 'file' || !/\.html$/i.test(e.name)) {
+            continue;
+          }
+          var name = e.name.replace(/\.html$/i, '');
+          partials[name] = await KBS.fs.readText('templates/partials/' + e.name);
+          partialPaths[name] = 'templates/partials/' + e.name;
+        }
+        return { partials: partials, partialPaths: partialPaths };
+      }
+
+      async function templateForPage(page) {
+        var schemaPath = 'schemas/' + page.type + '.json';
+        if (!(await KBS.fs.exists(schemaPath))) {
+          throw new Error('Schema fehlt: ' + schemaPath);
+        }
+        var schema = await KBS.fs.readJSON(schemaPath);
+        var file = schema.template || (page.type + '.html');
+        var path = 'templates/' + file;
+        var html = await KBS.fs.readText(path);
+        return { html: html, path: path };
+      }
+
+      async function runTests() {
+        clearResults();
+        addResult('Lade Projektdaten …', 'info');
+
+        try {
+          var site = await KBS.fs.readJSON('config/site.json');
+          var globalContent = await KBS.fs.readJSON('content/global.json');
+          var pages = await loadPages();
+          var part = await loadPartials();
+
+          var cases = [
+            { id: 'start', expectedPath: 'erwartet/index.html', label: 'Startseite → erwartet/index.html' },
+            { id: 'ueber-uns', expectedPath: 'erwartet/ueber-uns/index.html', label: 'Über uns → erwartet/ueber-uns/index.html' }
+          ];
+
+          for (var i = 0; i < cases.length; i++) {
+            var c = cases[i];
+            var page = null;
+            for (var p = 0; p < pages.length; p++) {
+              if (pages[p].id === c.id) {
+                page = pages[p];
+                break;
+              }
+            }
+            if (!page) {
+              addResult('✗ ' + c.label + ' — Seite „' + c.id + '“ nicht gefunden', 'err');
+              continue;
+            }
+
+            var tpl = await templateForPage(page);
+            var result = KBS.render.page({
+              templateHtml: tpl.html,
+              templatePath: tpl.path,
+              partials: part.partials,
+              partialPaths: part.partialPaths,
+              page: page,
+              pages: pages,
+              global: globalContent,
+              site: site
+            });
+
+            if (result.warnings && result.warnings.length) {
+              addResult('Warnungen (' + c.id + '):\n- ' + result.warnings.join('\n- '), 'warn');
+            }
+
+            var expectedHtml = await KBS.fs.readText(c.expectedPath);
+            var diff = compareHtml(result.html, expectedHtml);
+            if (!diff) {
+              addResult('✓ ' + c.label, 'ok');
+            } else {
+              addResult('✗ ' + c.label + '\nErster Unterschied: ' + diff.path + '\n' + diff.message, 'err');
+            }
+            addHtmlDetails('Gerendertes HTML – ' + c.id, result.html);
+          }
+        } catch (err) {
+          addResult('Fehler: ' + (err && err.message ? err.message : String(err)), 'err');
+          if (err && err.stack) {
+            addResult(err.stack, 'info');
+          }
+        }
+      }
+
+      // ---- Ordner wählen / wiederherstellen --------------------------------
+
+      async function afterHandle(permission) {
+        var handle = KBS.fs.getHandle();
+        if (!handle) {
+          folderLabel.textContent = 'nicht gewählt';
+          setReady(false);
+          btnPermission.disabled = true;
+          return;
+        }
+        folderLabel.textContent = handle.name + (permission ? ' (' + permission + ')' : '');
+        if (permission === 'granted') {
+          setReady(true);
+          btnPermission.disabled = true;
+        } else {
+          setReady(false);
+          btnPermission.disabled = false;
+          addResult('Handle geladen, aber Permission ist „' + permission + '“. Bitte „Berechtigung anfordern“.', 'warn');
+        }
+      }
+
+      btnPick.addEventListener('click', async function () {
+        clearResults();
+        try {
+          var handle = await KBS.fs.pickProject();
+          folderLabel.textContent = handle.name;
+          setReady(true);
+          btnPermission.disabled = true;
+          addResult('Ordner gewählt: ' + handle.name + ' — jetzt „Test starten“.', 'ok');
+        } catch (err) {
+          if (err && err.name === 'AbortError') {
+            addResult('Auswahl abgebrochen.', 'warn');
+          } else {
+            addResult('Ordnerwahl fehlgeschlagen: ' + (err && err.message ? err.message : err), 'err');
+          }
+        }
+      });
+
+      btnPermission.addEventListener('click', async function () {
+        try {
+          var perm = await KBS.fs.requestPermission();
+          await afterHandle(perm);
+          if (perm === 'granted') {
+            addResult('Berechtigung erteilt.', 'ok');
+          } else {
+            addResult('Berechtigung nicht erteilt: ' + perm, 'err');
+          }
+        } catch (err) {
+          addResult('requestPermission: ' + (err && err.message ? err.message : err), 'err');
+        }
+      });
+
+      btnRun.addEventListener('click', function () {
+        runTests();
+      });
+
+      // Start: Umgebung + Restore
+      if (!KBS.fs.isSupported()) {
+        envNote.textContent = 'File System Access API fehlt – bitte Chrome/Edge, Datei per Doppelklick öffnen.';
+        btnPick.disabled = true;
+      } else if (!window.isSecureContext) {
+        envNote.textContent = 'Kein Secure Context – Ordnerwahl kann scheitern.';
+      } else {
+        envNote.textContent = 'API verfügbar. Bitte Ordner „beispiel“ wählen.';
+      }
+
+      KBS.fs.restoreProject().then(function (info) {
+        if (info.handle) {
+          afterHandle(info.permission);
+          if (info.permission === 'granted') {
+            addResult('Projektordner aus IndexedDB wiederhergestellt: ' + info.handle.name, 'info');
+          }
+        }
+      }).catch(function (err) {
+        addResult('Wiederherstellung: ' + (err && err.message ? err.message : err), 'warn');
+      });
+    })();
+  </script>
+</body>
+</html>

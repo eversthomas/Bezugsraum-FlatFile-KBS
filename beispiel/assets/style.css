@@ -75,6 +75,12 @@ a:hover {
   font-weight: 650;
   letter-spacing: 0.02em;
   color: var(--ink);
+  text-decoration: none;
+}
+
+a.brand:hover {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 .site-nav {
