@@ -58,12 +58,19 @@ Zielbreite: Desktop ab ca. 1280 px.
 ## Vorschau
 
 - [ ] Rechts gerenderte Seite mit CSS und Bildern (nicht „nacktes“ HTML)
+- [ ] DevTools: **keine** Fehler „Not allowed to load local resource: blob:…“
+- [ ] iframe nutzt `srcdoc` (kein `blob:`-`src`); `sandbox="allow-scripts"`
+- [ ] Ressourcen in der Vorschau sind `data:`-URLs bzw. eingebettetes `<style>` / Inline-`<script>`
+- [ ] Tippen bleibt flüssig (Cache: Bilder/CSS werden nicht bei jedem Tastendruck neu gelesen)
 - [ ] Umschalter Desktop / Handy (ca. 390 px)
 - [ ] „Vorschau aus/ein“ blendet die Spalte um
 - [ ] Klick auf Nav-Links in der Vorschau führt nicht aus dem Backend
-- [ ] iframe hat `sandbox="allow-scripts"` (DevTools)
-- [ ] Tippen im Formular aktualisiert die Vorschau verzögert (~300 ms)
 - [ ] Renderer-Warnungen erscheinen unter der Vorschau (falls auslösbar)
+
+## Formular-Bildvorschau
+
+- [ ] Bestehendes Bild (z. B. Hero) zeigt Vorschaubild im Formular (Blob-URL im Backend-Dokument ist ok)
+- [ ] Nach Upload erscheint das neue Bild im Formularfeld und in der Seitenvorschau
 
 ## Nur-Lesen / Version
 

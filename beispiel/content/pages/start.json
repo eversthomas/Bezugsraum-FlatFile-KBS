@@ -3,7 +3,7 @@
   "type": "start",
   "title": "Start",
   "slug": "index",
-  "description": "Hausarztpraxis in Kamp-Lintfort – persönliche Betreuung für die ganze Familie.",
+  "description": "Hausarztpraxis in Moers– persönliche Betreuung für die ganze Familie.",
   "parent": null,
   "order": 1,
   "inMenu": true,
@@ -12,7 +12,7 @@
     "hero_headline": "Gut betreut, nah am Leben",
     "hero_intro": "Willkommen in der Beispielpraxis. Wir begleiten Sie und Ihre Familie mit Zeit, Klarheit und medizinischer Sorgfalt – mitten in Kamp-Lintfort.",
     "hero_bild": {
-      "src": "media/praxis.svg",
+      "src": "media/heinz-sw.png",
       "alt": "Heller Empfangsbereich der Beispielpraxis"
     },
     "leistungen": [

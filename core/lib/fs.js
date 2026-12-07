@@ -187,6 +187,20 @@
       return fileHandle.getFile();
     },
 
+    /**
+     * Metadaten einer Datei (für Vorschau-Cache).
+     * @param {string} path
+     * @returns {Promise<{ size: number, lastModified: number, type: string }>}
+     */
+    stat: async function (path) {
+      var file = await fs.readBlob(path);
+      return {
+        size: file.size,
+        lastModified: file.lastModified || 0,
+        type: file.type || ''
+      };
+    },
+
     /** @param {string} path @returns {Promise<*>} */
     readJSON: async function (path) {
       var text = await fs.readText(path);

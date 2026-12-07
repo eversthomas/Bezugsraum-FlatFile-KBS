@@ -1,92 +1,161 @@
 /**
- * KBS.admin.preview – Blob-URL-Vorschau (SPEC 8a), austauschbar.
+ * KBS.admin.preview – Vorschau über srcdoc + data:-URLs (SPEC 8a).
+ * Keine Blob-URLs: sandboxed iframe ohne allow-same-origin darf sie nicht laden.
  */
 (function (KBS) {
   'use strict';
 
   KBS.admin = KBS.admin || {};
 
-  var objectUrls = [];
-  var cache = Object.create(null); // projectPath → blob URL
+  /**
+   * Cache: projectPath → { dataUrl, size, lastModified }
+   * Bleibt über Vorschau-Updates erhalten; neu nur bei geänderter Datei.
+   */
+  var dataCache = Object.create(null);
 
-  function revokeAll() {
-    objectUrls.forEach(function (u) {
-      try {
-        URL.revokeObjectURL(u);
-      } catch (e) { /* ignore */ }
-    });
-    objectUrls = [];
-    cache = Object.create(null);
-  }
-
-  function remember(url) {
-    if (url) {
-      objectUrls.push(url);
+  function mimeFromPath(path, fallback) {
+    var lower = String(path || '').toLowerCase();
+    if (/\.png$/i.test(lower)) {
+      return 'image/png';
     }
-    return url;
+    if (/\.jpe?g$/i.test(lower)) {
+      return 'image/jpeg';
+    }
+    if (/\.gif$/i.test(lower)) {
+      return 'image/gif';
+    }
+    if (/\.webp$/i.test(lower)) {
+      return 'image/webp';
+    }
+    if (/\.svg$/i.test(lower)) {
+      return 'image/svg+xml';
+    }
+    if (/\.woff2$/i.test(lower)) {
+      return 'font/woff2';
+    }
+    if (/\.woff$/i.test(lower)) {
+      return 'font/woff';
+    }
+    if (/\.ttf$/i.test(lower)) {
+      return 'font/ttf';
+    }
+    if (/\.otf$/i.test(lower)) {
+      return 'font/otf';
+    }
+    if (/\.css$/i.test(lower)) {
+      return 'text/css';
+    }
+    if (/\.js$/i.test(lower)) {
+      return 'text/javascript';
+    }
+    return fallback || 'application/octet-stream';
   }
 
-  async function blobUrlForProjectPath(projectPath) {
+  function blobToDataUrl(blob, mime) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        var result = String(reader.result || '');
+        // FileReader setzt ggf. falschen/leeren Typ – MIME normalisieren
+        if (mime && result.indexOf('data:') === 0) {
+          var comma = result.indexOf(',');
+          if (comma > 0) {
+            var meta = result.slice(0, comma);
+            if (meta.indexOf(';base64') !== -1) {
+              resolve('data:' + mime + ';base64' + result.slice(comma));
+              return;
+            }
+          }
+        }
+        resolve(result);
+      };
+      reader.onerror = function () {
+        reject(reader.error || new Error('FileReader fehlgeschlagen'));
+      };
+      var typed = blob;
+      if (mime && blob && typeof Blob !== 'undefined' && !(blob.type)) {
+        typed = new Blob([blob], { type: mime });
+      } else if (mime && blob && blob.type && blob.type !== mime) {
+        typed = new Blob([blob], { type: mime });
+      }
+      reader.readAsDataURL(typed);
+    });
+  }
+
+  /**
+   * data:-URL für Projektdatei, mit Cache nach size + lastModified.
+   * @returns {Promise<string|null>}
+   */
+  async function dataUrlForProjectPath(projectPath) {
     if (!projectPath) {
       return null;
     }
-    if (cache[projectPath]) {
-      return cache[projectPath];
-    }
     if (!(await KBS.fs.exists(projectPath))) {
+      delete dataCache[projectPath];
       return null;
     }
-    var blob = await KBS.fs.readBlob(projectPath);
-    var url = remember(URL.createObjectURL(blob));
-    cache[projectPath] = url;
-    return url;
-  }
-
-  function rewriteCssUrls(cssText, cssProjectPath, outputPath) {
-    return String(cssText).replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, function (match, q, raw) {
-      var ref = String(raw).trim();
-      if (!ref || KBS.paths.isExemptUrl(ref) || ref.indexOf('data:') === 0) {
-        return match;
-      }
-      // url in CSS ist relativ zur CSS-Datei → erst zu Site, dann wie Output-Ressource
-      // Einfacher Weg: CSS liegt unter assets/…; relative urls gegen cssProjectPath auflösen
-      var siteFromCss;
-      if (ref.charAt(0) === '/') {
-        siteFromCss = KBS.paths.normalize(ref.slice(1));
-      } else {
-        siteFromCss = KBS.paths.resolveFrom(cssProjectPath, ref);
-      }
-      // Von Site-Pfad eine „Output“-URL erzeugen, dann outputToProject –
-      // direkt: media/ und assets/ mappen
-      var projectPath;
-      if (String(siteFromCss).indexOf('media/') === 0) {
-        projectPath = 'content/' + siteFromCss.replace(/\/+$/, '');
-      } else {
-        projectPath = String(siteFromCss).replace(/\/+$/, '');
-      }
-      // Synchroner Replace geht nicht mit async – Marker setzen, später ersetzen
-      return 'url("__KBS_CSS__' + projectPath + '")';
-    });
-  }
-
-  async function materializeCssMarkers(cssText) {
-    var re = /url\("__KBS_CSS__([^"]+)"\)/g;
-    var out = cssText;
-    var match;
-    var seen = Object.create(null);
-    var matches = [];
-    while ((match = re.exec(cssText)) !== null) {
-      matches.push(match[1]);
+    var meta = await KBS.fs.stat(projectPath);
+    var cached = dataCache[projectPath];
+    if (
+      cached &&
+      cached.size === meta.size &&
+      cached.lastModified === meta.lastModified &&
+      cached.dataUrl
+    ) {
+      return cached.dataUrl;
     }
+    var blob = await KBS.fs.readBlob(projectPath);
+    var mime = mimeFromPath(projectPath, meta.type || blob.type || '');
+    var dataUrl = await blobToDataUrl(blob, mime);
+    dataCache[projectPath] = {
+      dataUrl: dataUrl,
+      size: meta.size,
+      lastModified: meta.lastModified
+    };
+    return dataUrl;
+  }
+
+  function projectPathFromCssUrl(ref, cssProjectPath) {
+    var trimmed = String(ref || '').trim();
+    if (!trimmed || KBS.paths.isExemptUrl(trimmed) || trimmed.indexOf('data:') === 0) {
+      return null;
+    }
+    var siteFromCss;
+    if (trimmed.charAt(0) === '/') {
+      siteFromCss = KBS.paths.normalize(trimmed.slice(1));
+    } else {
+      siteFromCss = KBS.paths.resolveFrom(cssProjectPath, trimmed);
+    }
+    siteFromCss = String(siteFromCss).replace(/\/+$/, '');
+    if (!siteFromCss) {
+      return null;
+    }
+    if (siteFromCss.indexOf('media/') === 0) {
+      return 'content/' + siteFromCss;
+    }
+    return siteFromCss;
+  }
+
+  async function rewriteCssUrlsToData(cssText, cssProjectPath) {
+    var re = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
+    var matches = [];
+    var match;
+    while ((match = re.exec(cssText)) !== null) {
+      matches.push({ raw: match[0], ref: match[2], quote: match[1] });
+    }
+    var out = cssText;
+    var seen = Object.create(null);
     for (var i = 0; i < matches.length; i++) {
-      var p = matches[i];
-      if (seen[p]) {
+      var item = matches[i];
+      var projectPath = projectPathFromCssUrl(item.ref, cssProjectPath);
+      if (!projectPath || seen[item.raw]) {
         continue;
       }
-      seen[p] = true;
-      var url = await blobUrlForProjectPath(p);
-      var repl = url ? 'url("' + url + '")' : 'url("")';
-      out = out.split('url("__KBS_CSS__' + p + '")').join(repl);
+      seen[item.raw] = true;
+      var dataUrl = await dataUrlForProjectPath(projectPath);
+      var repl = dataUrl ? 'url("' + dataUrl + '")' : 'url("")';
+      // alle gleichen Rohvorkommen ersetzen
+      out = out.split(item.raw).join(repl);
     }
     return out;
   }
@@ -114,12 +183,49 @@
   }
 
   /**
-   * Ressourcen in gerendertem HTML durch Blob-URLs ersetzen.
+   * Gerendertes HTML für sandboxed srcdoc aufbereiten (nur data: / inline).
    */
   async function rewriteHtmlForPreview(html, outputPath) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
 
-    async function rewriteAttr(el, attr) {
+    // Stylesheets → <style> mit data:-urls innen
+    var links = Array.prototype.slice.call(
+      doc.querySelectorAll('link[rel="stylesheet"][href]')
+    );
+    for (var li = 0; li < links.length; li++) {
+      var link = links[li];
+      var href = link.getAttribute('href');
+      var cssPath = KBS.paths.outputToProject(outputPath, href);
+      if (!cssPath) {
+        link.parentNode.removeChild(link);
+        continue;
+      }
+      var cssText = await KBS.fs.readText(cssPath);
+      cssText = await rewriteCssUrlsToData(cssText, cssPath);
+      var style = doc.createElement('style');
+      style.setAttribute('data-kbs-from', cssPath);
+      style.textContent = cssText;
+      link.parentNode.replaceChild(style, link);
+    }
+
+    // Externe Skripte → Inline
+    var scripts = Array.prototype.slice.call(doc.querySelectorAll('script[src]'));
+    for (var si = 0; si < scripts.length; si++) {
+      var script = scripts[si];
+      var src = script.getAttribute('src');
+      var jsPath = KBS.paths.outputToProject(outputPath, src);
+      if (!jsPath) {
+        script.parentNode.removeChild(script);
+        continue;
+      }
+      var jsText = await KBS.fs.readText(jsPath);
+      var inline = doc.createElement('script');
+      inline.setAttribute('data-kbs-from', jsPath);
+      inline.textContent = jsText;
+      script.parentNode.replaceChild(inline, script);
+    }
+
+    async function rewriteMediaAttr(el, attr) {
       if (!el.hasAttribute(attr)) {
         return;
       }
@@ -128,36 +234,23 @@
       if (!projectPath) {
         return;
       }
-      if (attr === 'href' && el.tagName === 'LINK' && /\.css$/i.test(projectPath)) {
-        var cssText = await KBS.fs.readText(projectPath);
-        var marked = rewriteCssUrls(cssText, projectPath, outputPath);
-        var finalCss = await materializeCssMarkers(marked);
-        var cssBlob = new Blob([finalCss], { type: 'text/css' });
-        var cssUrl = remember(URL.createObjectURL(cssBlob));
-        el.setAttribute('href', cssUrl);
-        return;
-      }
-      var url = await blobUrlForProjectPath(projectPath);
-      if (url) {
-        el.setAttribute(attr, url);
+      var dataUrl = await dataUrlForProjectPath(projectPath);
+      if (dataUrl) {
+        el.setAttribute(attr, dataUrl);
       }
     }
 
-    var nodes = doc.querySelectorAll('[src], [href], [poster], [srcset]');
-    for (var i = 0; i < nodes.length; i++) {
-      var el = nodes[i];
-      if (el.hasAttribute('src')) {
-        await rewriteAttr(el, 'src');
+    var mediaNodes = doc.querySelectorAll('[src], [poster], [srcset]');
+    for (var mi = 0; mi < mediaNodes.length; mi++) {
+      var el = mediaNodes[mi];
+      if (el.tagName === 'SCRIPT') {
+        continue;
       }
-      if (el.hasAttribute('href')) {
-        // Links auf Seiten: nicht in Blob auflösen – Block-Skript verhindert Navigation
-        if (el.tagName === 'A') {
-          continue;
-        }
-        await rewriteAttr(el, 'href');
+      if (el.hasAttribute('src')) {
+        await rewriteMediaAttr(el, 'src');
       }
       if (el.hasAttribute('poster')) {
-        await rewriteAttr(el, 'poster');
+        await rewriteMediaAttr(el, 'poster');
       }
       if (el.hasAttribute('srcset')) {
         var parts = String(el.getAttribute('srcset')).split(',');
@@ -173,14 +266,14 @@
             continue;
           }
           var pp = KBS.paths.outputToProject(outputPath, m[1]);
-          var u = pp ? await blobUrlForProjectPath(pp) : null;
+          var u = pp ? await dataUrlForProjectPath(pp) : null;
           rebuilt.push((u || m[1]) + (m[2] || ''));
         }
         el.setAttribute('srcset', rebuilt.join(', '));
       }
     }
 
-    // Link-Blocker (SPEC: kleines Skript in der Vorschau)
+    // Link-Blocker
     var blocker = doc.createElement('script');
     blocker.textContent =
       'document.addEventListener("click",function(e){' +
@@ -208,7 +301,6 @@
         ui.previewFrame.hidden = true;
         return;
       }
-      // Kopie mit aktuellem Global
       schema = opts.schemas[pageData.type];
     } else {
       pageData = opts.data;
@@ -242,15 +334,14 @@
     });
 
     var outputPath = KBS.paths.outputPathForPage(pageData);
-    revokeAll();
     var previewHtml = await rewriteHtmlForPreview(result.html, outputPath);
-    var pageBlob = new Blob([previewHtml], { type: 'text/html' });
-    var pageUrl = remember(URL.createObjectURL(pageBlob));
 
     ui.previewEmpty.hidden = true;
     ui.previewFrame.hidden = false;
     ui.previewFrame.setAttribute('sandbox', 'allow-scripts');
-    ui.previewFrame.src = pageUrl;
+    // srcdoc statt Blob-URL (SPEC 8a / Sandbox)
+    ui.previewFrame.removeAttribute('src');
+    ui.previewFrame.srcdoc = previewHtml;
 
     var warnEl = ui.previewWarnings;
     if (result.warnings && result.warnings.length) {
@@ -265,8 +356,12 @@
 
   KBS.admin.preview = {
     update: update,
-    outputToProject: function (outputPath, url) {
-      return KBS.paths.outputToProject(outputPath, url);
+    /** Test-/Debug-Helfer */
+    _clearCache: function () {
+      dataCache = Object.create(null);
+    },
+    _cacheSize: function () {
+      return Object.keys(dataCache).length;
     }
   };
 })(window.KBS);
