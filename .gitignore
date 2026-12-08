@@ -1,3 +1,5 @@
 .DS_Store
+._*
+.AppleDouble
 dist/
 Editorial-UX-Skill/
