@@ -1,8 +1,18 @@
 /**
- * Feldtyp textarea – Validierung über KBS.validators (lib).
+ * Feldtyp textarea – Validierung über KBS.validators; reveal über Register.
  */
 (function (KBS) {
   'use strict';
+
+  /** @type {WeakMap<HTMLElement, { reveal: Function }>} */
+  var controllers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+  function validateField(field, value) {
+    return KBS.validators.validate(
+      Object.assign({}, field, { type: 'textarea' }),
+      value
+    );
+  }
 
   KBS.fieldtypes.register('textarea', {
     render: function (field, value, ctx) {
@@ -19,17 +29,16 @@
       ui.control.appendChild(input);
       ui.setCount(input.value.length, field.maxLength);
 
-      KBS.fieldtypeUi.bindDeferredErrors(input, field, function () {
-        return KBS.validators.validate(
-          Object.assign({}, field, { type: 'textarea' }),
-          input.value
-        );
-      }, ui);
+      KBS.fieldtypeUi.bindDeferredErrors(input, field, validateField, ui);
 
-      ui.root._kbsInput = input;
-      ui.root._kbsReveal = function () {
-        return ui.revealErrors();
-      };
+      if (controllers) {
+        controllers.set(ui.root, {
+          reveal: function () {
+            return ui.revealErrors();
+          }
+        });
+      }
+
       return ui.root;
     },
 
@@ -39,10 +48,12 @@
     },
 
     validate: function (field, value) {
-      return KBS.validators.validate(
-        Object.assign({}, field, { type: 'textarea' }),
-        value
-      );
+      return validateField(field, value);
+    },
+
+    reveal: function (element) {
+      var ctrl = controllers && controllers.get(element);
+      return ctrl && ctrl.reveal ? ctrl.reveal() : [];
     }
   });
 })(window.KBS);

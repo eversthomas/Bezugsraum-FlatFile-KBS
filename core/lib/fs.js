@@ -328,16 +328,28 @@
      * Kopiert einen Ordner rekursiv (Dateien überschreiben).
      * @param {string} fromPath
      * @param {string} toPath
+     * @param {{ skipHidden?: boolean, skipNames?: string[] }} [opts]
+     *   skipHidden: Namen mit führendem „.“ überspringen (assets/media)
+     *   skipNames: z. B. ['.DS_Store'] – auch wenn skipHidden false (static/)
      */
-    copyDir: async function (fromPath, toPath) {
+    copyDir: async function (fromPath, toPath, opts) {
+      opts = opts || {};
+      var skipHidden = !!opts.skipHidden;
+      var skipNames = opts.skipNames || [];
       await fs.ensureDir(toPath);
       var entries = await fs.list(fromPath);
       for (var i = 0; i < entries.length; i++) {
         var entry = entries[i];
+        if (skipNames.indexOf(entry.name) !== -1) {
+          continue;
+        }
+        if (skipHidden && entry.name.charAt(0) === '.') {
+          continue;
+        }
         var src = fromPath ? fromPath + '/' + entry.name : entry.name;
         var dst = toPath ? toPath + '/' + entry.name : entry.name;
         if (entry.kind === 'directory') {
-          await fs.copyDir(src, dst);
+          await fs.copyDir(src, dst, opts);
         } else {
           var fileHandle = await getFile(src, false);
           var file = await fileHandle.getFile();

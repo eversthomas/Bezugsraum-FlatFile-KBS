@@ -59,6 +59,7 @@
   <script src="../core/lib/paths.js"></script>
   <script src="../core/lib/schema.js"></script>
   <script src="../core/lib/validators.js"></script>
+  <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/content.js"></script>
   <script src="../core/lib/directives/field.js"></script>
   <script src="../core/lib/directives/html.js"></script>
@@ -239,32 +240,68 @@
         })));
         assert('R4-K1 exists assets', await KBS.fs.exists('assets') === true);
 
-        // K4: doppelte Slugs
+        // K4: doppelte Slugs (auch Entwurf)
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
           'content/pages/a.json': pg('a', { slug: 'x' }),
-          'content/pages/b.json': pg('b', { slug: 'x', order: 2 })
+          'content/pages/b.json': pg('b', { slug: 'x', order: 2, status: 'draft' })
         })));
         var dup = await KBS.export.run();
-        assert('R4-K4 doppelte Slugs', dup.ok === false, JSON.stringify(dup.errors));
+        assert('R4-K4 doppelte Slugs inkl. Entwurf', dup.ok === false, JSON.stringify(dup.errors));
 
-        // S8: fehlende Bilddatei
+        // SPEC: Entwurf mit Fehler blockiert nicht (außer Slug)
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/d.json': pg('d', {
+            slug: 'entwurf',
+            status: 'draft',
+            title: '',
+            fields: { t: '' },
+            order: 2
+          })
+        })));
+        var draftOk = await KBS.export.run();
+        assert('v09 Entwurf blockiert nicht', draftOk.ok === true, JSON.stringify(draftOk.errors));
+
+        // Keine Startseite
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'start' })
+        })));
+        var noIndex = await KBS.export.run();
+        assert(
+          'v09 keine index-Startseite',
+          noIndex.ok === false &&
+            (noIndex.errors || []).some(function (e) { return /index/.test(e.message); }),
+          JSON.stringify(noIndex.errors)
+        );
+
+        // static/ wird kopiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'Hallo' } }),
+          'static/robots.txt': 'User-agent: *\nDisallow:\n',
+          'static/.htaccess': 'Options -Indexes\n',
+          'static/.DS_Store': 'x'
+        })));
+        var withStatic = await KBS.export.run();
+        assert('v09 static Export', withStatic.ok === true, JSON.stringify(withStatic.errors));
+        assert('v09 robots.txt', await KBS.fs.exists('dist/robots.txt'));
+        assert('v09 .htaccess', await KBS.fs.exists('dist/.htaccess'));
+        assert('v09 kein .DS_Store', !(await KBS.fs.exists('dist/.DS_Store')));
+
+        // S8: fehlende Bilddatei (über HTML-Refs nach Render)
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html': '<!DOCTYPE html><html><body><img data-image="b" src="x"><p data-field="t"></p></body></html>',
           'content/pages/a.json': pg('a', {
+            slug: 'index',
             fields: { t: 'ok', b: { src: 'media/fehlt.jpg', alt: 'x' } }
           })
         })));
         var miss = await KBS.export.run();
         var missMsg = (miss.errors || []).map(function (e) { return e.message; }).join(' | ');
-        assert('R4-S8 fehlendes Bild', miss.ok === false && /fehlt\.jpg/.test(missMsg), missMsg);
+        assert('R4-S8 fehlendes Bild', miss.ok === false && /fehlt/.test(missMsg), missMsg);
 
         // S1: Template fehlt → altes dist bleibt
-        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
-          'content/pages/a.json': pg('a'),
-          'dist/index.html': '<html><body>ALT</body></html>'
-        })));
-        // Template entfernen: neu anbinden ohne templates/s.html
         var filesNoTpl = baseProject({
-          'content/pages/a.json': pg('a'),
+          'content/pages/a.json': pg('a', { slug: 'index' }),
           'dist/index.html': '<html><body>ALT</body></html>'
         });
         delete filesNoTpl['templates/s.html'];
@@ -276,7 +313,7 @@
 
         // K5: bei Abbruch bleibt content unverändert
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
-          'content/pages/a.json': pg('a', { fields: { t: 'ORIGINAL' } })
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ORIGINAL' } })
         })));
         var before = await KBS.fs.readText('content/pages/a.json');
         var realRun = KBS.export.run;
@@ -301,6 +338,19 @@
         var ok = await KBS.export.run();
         assert('Mini-Export ok', ok.ok === true, JSON.stringify(ok.errors || ok.pages));
         assert('Mini dist/index', await KBS.fs.exists('dist/index.html'));
+
+        // Slug-Format blockiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/b.json': pg('b', { slug: 'a/..', order: 2, fields: { t: 'ok' } })
+        })));
+        var badSlug = await KBS.export.run();
+        assert(
+          'v09 Slug-Format',
+          badSlug.ok === false &&
+            (badSlug.errors || []).some(function (e) { return /Bindestrich|Adresse|Slug|slug/i.test(e.message); }),
+          JSON.stringify(badSlug.errors)
+        );
       }
 
       async function runBeispielCompare() {

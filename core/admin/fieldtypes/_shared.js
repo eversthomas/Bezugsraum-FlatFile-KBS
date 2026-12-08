@@ -105,20 +105,11 @@
     var revealed = false;
 
     function run() {
-      var value = input.value;
-      var msgs = validateFn(field, value) || [];
-      if (field.maxLength != null && String(value).length > field.maxLength) {
-        msgs = msgs.concat([
-          'Höchstens ' + field.maxLength + ' Zeichen (aktuell ' + String(value).length + ').'
-        ]);
-      }
-      if (field.required && KBS.isEmpty(value)) {
-        msgs = msgs.concat(['Dieses Feld ist ein Pflichtfeld.']);
-      }
-      // Duplikate vermeiden
+      // Nur die übergebene validateFn (validators.js) – keine zweiten Regeln hier
+      var msgs = validateFn(field, input.value) || [];
       var seen = Object.create(null);
       msgs = msgs.filter(function (m) {
-        if (seen[m]) {
+        if (!m || seen[m]) {
           return false;
         }
         seen[m] = true;

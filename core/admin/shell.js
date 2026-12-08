@@ -138,10 +138,49 @@
     ui.saveBtn.disabled = false;
   }
 
+  /**
+   * Dialog mit benannten Knöpfen (SPEC 8a).
+   * @param {string} message
+   * @param {Array<{ id: string, label: string, primary?: boolean }>} actions
+   * @returns {Promise<string>} id des gewählten Knopfs
+   */
+  function confirmChoices(message, actions) {
+    return new Promise(function (resolve) {
+      var overlay = document.createElement('div');
+      overlay.className = 'kbs-dialog-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      var box = document.createElement('div');
+      box.className = 'kbs-dialog';
+      var p = document.createElement('p');
+      p.textContent = message;
+      box.appendChild(p);
+      var row = document.createElement('div');
+      row.className = 'kbs-dialog-actions';
+      (actions || []).forEach(function (a) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = a.label;
+        if (a.primary) {
+          btn.className = 'primary';
+        }
+        btn.addEventListener('click', function () {
+          document.body.removeChild(overlay);
+          resolve(a.id);
+        });
+        row.appendChild(btn);
+      });
+      box.appendChild(row);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+    });
+  }
+
   KBS.admin.shell = {
     mount: mount,
     showGate: showGate,
     setStatus: setStatus,
-    setDirty: setDirty
+    setDirty: setDirty,
+    confirmChoices: confirmChoices
   };
 })(window.KBS);

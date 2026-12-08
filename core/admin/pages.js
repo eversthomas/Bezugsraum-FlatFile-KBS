@@ -116,12 +116,22 @@
       opts.selected === 'global'
     );
 
+    var pageIds = Object.create(null);
+    (opts.pages || []).forEach(function (pg) {
+      if (pg && pg.id != null) {
+        pageIds[String(pg.id)] = true;
+      }
+    });
+
     buildTree(opts.pages).forEach(function (row) {
       var p = row.page;
       var sid = p._sourceId || p.id;
-      var meta = p.status === 'draft' ? 'Entwurf' : 'Veröffentlicht';
+      var meta = p.status === 'published' ? 'Veröffentlicht' : 'Entwurf';
       if (p._idMismatch) {
         meta += ' · ID≠Datei';
+      }
+      if (p.parent != null && p.parent !== '' && !pageIds[String(p.parent)]) {
+        meta += ' · Elternseite fehlt';
       }
       addItem(sid, p.title || sid, meta, row.depth, opts.selected === sid);
     });

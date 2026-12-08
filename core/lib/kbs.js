@@ -120,7 +120,13 @@
 
     /**
      * Feldtypen-Register (SPEC 2a / 8a).
-     * register(name, { render(field, value, ctx), read(element), validate(field, value) })
+     * register(name, {
+     *   render(field, value, ctx),
+     *   read(element),
+     *   validate(field, value),
+     *   reveal?(element) → Meldungen  // Fehler am Feld sichtbar machen (Blur/Speichern)
+     * })
+     * Kommunikation Formular ↔ Feldtyp nur über diese Funktionen und ctx – keine Extra-Properties am DOM.
      */
     fieldtypes: {
       register: function (name, impl) {
@@ -141,6 +147,9 @@
           read: impl.read,
           validate: impl.validate
         };
+        if (typeof impl.reveal === 'function') {
+          fieldtypeMap[name].reveal = impl.reveal;
+        }
       },
 
       unregister: function (name) {

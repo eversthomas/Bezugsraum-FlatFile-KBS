@@ -1,4 +1,4 @@
-# Backend-Checkliste (Schritt 3–4)
+# Backend-Checkliste (Schritt 3–4, SPEC v0.9)
 
 Chrome oder Edge, `admin.html` per Doppelklick öffnen. Als Projektordner **`spielwiese/`** wählen (nicht den Repository-Stamm, nicht `beispiel/`).
 
@@ -13,13 +13,17 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Anderer Browser ohne File System Access API → klare Meldung, kein Absturz
 - [ ] Gate „Projektordner wählen“ erscheint; nach Wahl von `spielwiese/` lädt die Oberfläche
 - [ ] Gespeicherter Ordner: nach Reload ggf. „Zugriff erlauben“, dann wieder drin
-- [ ] Kopfzeile zeigt den Projektnamen aus `spielwiese/config/site.json`
+- [ ] Kopfzeile zeigt **Ordnernamen** (und optional den Seitennamen aus `site.json`)
+- [ ] „Ordner wechseln“ in der Kopfzeile öffnet die Ordnerwahl erneut
+- [ ] Beim Öffnen: Seiten mit Fehlern tragen von Anfang an die Marke „Hinweise“
 
 ## Seitenliste und Formular
 
 - [ ] Links: „Globale Inhalte“, darunter die Seiten (Reihenfolge nach `order`)
-- [ ] Status „Veröffentlicht“ / „Entwurf“ sichtbar (Meta unter dem Titel)
+- [ ] Status „Veröffentlicht“ / „Entwurf“ sichtbar (jeder Status ≠ `published` = Entwurf)
+- [ ] Seite mit unbekanntem `parent`: erscheint oben, Meta „Elternseite fehlt“
 - [ ] Startseite öffnen: Seiteneigenschaften (Titel, Slug, Beschreibung, Status, Menü) oben
+- [ ] Slug der Startseite (`index`) ist **nicht änderbar**
 - [ ] Schema-Gruppen mit Hilfetexten unter Label/Überschrift
 - [ ] Feld „Leistungen“ (Repeater): ruhiger Platzhalter, kein Absturz
 - [ ] Zeichenzähler bei begrenzten Textfeldern läuft live mit
@@ -27,6 +31,7 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Feld verlassen (Blur): Fehlermeldung erscheint
 - [ ] Fehler beheben: Meldung verschwindet live
 - [ ] Slug ändern → Hinweis zur öffentlichen Adresse
+- [ ] Ungültiger Slug (Umlaute, `a/..`, `assets`) → Fehler am Feld / beim Speichern-Hinweis
 
 ## Speichern
 
@@ -37,11 +42,16 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Seite mit Hinweisen in der Liste mit Badge „Hinweise“ markiert
 - [ ] Änderung landet in `spielwiese/content/pages/…`
 - [ ] Verwaistes Feld: in JSON einen Extra-Key setzen, Seite öffnen → Abschnitt „Verwaiste Inhalte“; nach Speichern Key noch da
+- [ ] Leeres optionales Bild speichern → in der JSON **kein** `{ "src": "", "alt": "" }` (Schlüssel fehlt)
+- [ ] Gesetztes Bild → „Bild entfernen“ → speichern → Bildschlüssel weg
+- [ ] Während Speichern weiter tippen → danach wieder „Ungespeichert“
+- [ ] Datei außerhalb ändern (z. B. JSON-Zeitstempel), dann Speichern → Dialog **Überschreiben / Neu laden / Abbrechen**
 
 ## Seitenwechsel / Dirty
 
-- [ ] Mit offenen Änderungen andere Seite wählen → Nachfrage Speichern / Verwerfen
+- [ ] Mit offenen Änderungen andere Seite wählen → Dialog **Speichern / Verwerfen / Abbrechen**
 - [ ] Tab schließen mit Dirty → Browser-Warnung
+- [ ] Während Bild-Upload Seite wechseln → Hinweis, Wechsel blockiert bis Upload fertig
 
 ## Globale Inhalte
 
@@ -56,6 +66,10 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Formular zeigt Vorschaubild; Alt-Feld darunter
 - [ ] Alt leer bei gesetztem Bild → A11y-Hinweis (kein Blocker)
 - [ ] Nach Upload aktualisiert sich die Seitenvorschau **sofort**
+- [ ] **SVG** hochladen → unverändert als `.svg` in `media/` (kein Raster)
+- [ ] **GIF** hochladen → unverändert als `.gif` (Animation bleibt)
+- [ ] PNG **ohne** Transparenz → wird als JPG gespeichert
+- [ ] PNG/WebP **mit** Transparenz → PNG, Transparenz bleibt
 
 ## Vorschau
 
@@ -63,7 +77,10 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] DevTools: **keine** Fehler „Not allowed to load local resource: blob:…“
 - [ ] iframe nutzt `srcdoc` (kein `blob:`-`src`); `sandbox="allow-scripts"`
 - [ ] Ressourcen in der Vorschau sind `data:`-URLs bzw. eingebettetes `<style>` / Inline-`<script>`
-- [ ] Tippen bleibt flüssig (Cache)
+- [ ] Externe `https://`-Stylesheets/Skripte bleiben als Verweis erhalten
+- [ ] Fehlende CSS/JS-Datei → Seite trotzdem sichtbar, Warnung nennt die Datei
+- [ ] Tippen bleibt flüssig (Cache; große Bilder verkleinert auf max. 1200 px Breite)
+- [ ] Schneller Seitenwechsel: zuletzt gewählte Seite gewinnt in der Vorschau
 - [ ] Umschalter Desktop / Handy (ca. 390 px)
 - [ ] „Vorschau aus/ein“ blendet die Spalte um
 - [ ] Klick auf Nav-Links in der Vorschau führt nicht aus dem Backend
@@ -80,8 +97,13 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Bei ungespeicherten Änderungen: Nachfrage vor dem Export
 - [ ] Meldezeile zeigt Fortschritt, danach Zusammenfassung (Seiten / dist/)
 - [ ] Unter `spielwiese/dist/` entstehen die veröffentlichten Seiten sowie `assets/` und `media/`
+- [ ] `spielwiese/static/robots.txt` erscheint als `dist/robots.txt`
 - [ ] Entwürfe fehlen in `dist/`
-- [ ] Pflichtfeld absichtlich leeren, speichern, exportieren → Export abgebrochen mit verständlicher Fehlerliste
+- [ ] Entwurf mit leerem Pflichtfeld → Export **läuft** (Entwurf blockiert nicht)
+- [ ] Doppelter Slug (auch Entwurf vs. veröffentlicht) → Export abgebrochen, Meldung an beiden
+- [ ] Pflichtfeld auf **veröffentlichter** Seite leer → Export abgebrochen mit verständlicher Fehlerliste (vollständig, ohne technische Feld-IDs)
+- [ ] Fehlende Startseite `index` → Export abgebrochen
+- [ ] Bei Fehler bleibt altes `dist/` unangetastet (vorherigen Export anlegen, dann Fehler provozieren)
 
 ## Nur-Lesen / Version
 

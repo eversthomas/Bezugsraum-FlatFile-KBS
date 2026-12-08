@@ -1,8 +1,11 @@
 /**
- * Feldtyp image – Validierung über KBS.validators; Zusatzschlüssel bleiben (S3).
+ * Feldtyp image – validators.js; leeres Bild → null; reveal über Register.
  */
 (function (KBS) {
   'use strict';
+
+  /** @type {WeakMap<HTMLElement, object>} */
+  var controllers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
   function baseFrom(value) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -12,6 +15,13 @@
     out.src = value.src != null ? String(value.src) : '';
     out.alt = value.alt != null ? String(value.alt) : '';
     return out;
+  }
+
+  function validateField(field, value) {
+    return KBS.validators.validate(
+      Object.assign({}, field, { type: 'image' }),
+      value
+    );
   }
 
   KBS.fieldtypes.register('image', {
@@ -32,6 +42,7 @@
 
       var pathEl = KBS.fieldtypeUi.el('div', 'kbs-image-path');
       pathEl.textContent = current.src || 'Kein Bild gewählt';
+      pathEl.dataset.kbsSrc = current.src || '';
       box.appendChild(pathEl);
 
       var file = document.createElement('input');
@@ -67,6 +78,7 @@
       var altInput = document.createElement('input');
       altInput.type = 'text';
       altInput.id = altId;
+      altInput.className = 'kbs-image-alt';
       altInput.value = current.alt;
       if (ctx && ctx.readOnly) {
         altInput.disabled = true;
@@ -80,6 +92,7 @@
 
       function refreshPreview(src) {
         pathEl.textContent = src || 'Kein Bild gewählt';
+        pathEl.dataset.kbsSrc = src || '';
         clearBtn.hidden = !src || !!(ctx && ctx.readOnly);
         if (!src) {
           preview.hidden = true;
@@ -102,18 +115,24 @@
         }
       }
 
+      function currentValue() {
+        var src = pathEl.dataset.kbsSrc || '';
+        if (!src) {
+          return null;
+        }
+        var out = Object.assign({}, current);
+        out.src = src;
+        out.alt = altInput.value;
+        return out;
+      }
+
       function updateA11y() {
-        a11y.hidden = !(current.src && !String(altInput.value).trim());
+        var src = pathEl.dataset.kbsSrc || '';
+        a11y.hidden = !(src && !String(altInput.value).trim());
       }
 
       function validateNow() {
-        var msgs = KBS.validators.validate(
-          Object.assign({}, field, { type: 'image' }),
-          {
-            src: current.src,
-            alt: altInput.value
-          }
-        );
+        var msgs = validateField(field, currentValue());
         if (revealed) {
           ui.setErrors(msgs);
         }
@@ -139,7 +158,6 @@
 
       clearBtn.addEventListener('click', function () {
         current.src = '';
-        current.alt = altInput.value;
         refreshPreview('');
         revealed = true;
         validateNow();
@@ -157,8 +175,7 @@
         if (ctx.onUploadStart) {
           ctx.onUploadStart();
         }
-        var uploadPromise = ctx.uploadImage(chosen, field);
-        uploadPromise.then(function (result) {
+        ctx.uploadImage(chosen, field).then(function (result) {
           if (!result || !result.src) {
             return;
           }
@@ -182,36 +199,40 @@
       refreshPreview(current.src);
       updateA11y();
 
-      ui.root._kbsGetValue = function () {
-        var out = Object.assign({}, current);
-        out.src = current.src;
-        out.alt = altInput.value;
-        return out;
-      };
-      ui.root._kbsReveal = function () {
-        revealed = true;
-        return validateNow();
-      };
-      ui.root._kbsSetSrc = function (src) {
-        current.src = src || '';
-        refreshPreview(current.src);
-      };
+      if (controllers) {
+        controllers.set(ui.root, {
+          reveal: function () {
+            revealed = true;
+            return validateNow();
+          },
+          extras: value && typeof value === 'object' ? Object.assign({}, value) : null
+        });
+      }
 
       return ui.root;
     },
 
     read: function (element) {
-      if (element._kbsGetValue) {
-        return element._kbsGetValue();
+      var pathEl = element.querySelector('.kbs-image-path');
+      var altInput = element.querySelector('.kbs-image-alt');
+      var src = pathEl && pathEl.dataset ? pathEl.dataset.kbsSrc || '' : '';
+      if (!src) {
+        return null;
       }
-      return { src: '', alt: '' };
+      var ctrl = controllers && controllers.get(element);
+      var out = ctrl && ctrl.extras ? Object.assign({}, ctrl.extras) : {};
+      out.src = src;
+      out.alt = altInput ? altInput.value : '';
+      return out;
     },
 
     validate: function (field, value) {
-      return KBS.validators.validate(
-        Object.assign({}, field, { type: 'image' }),
-        value
-      );
+      return validateField(field, value);
+    },
+
+    reveal: function (element) {
+      var ctrl = controllers && controllers.get(element);
+      return ctrl && ctrl.reveal ? ctrl.reveal() : [];
     }
   });
 })(window.KBS);

@@ -115,16 +115,23 @@
     return dataUrl;
   }
 
-  var PREVIEW_MAX_EDGE = 800;
+  /** SPEC 8a: max. 1200 px Breite (nicht längste Kante). */
+  var PREVIEW_MAX_WIDTH = 1200;
   var PREVIEW_CACHE_MAX = 60;
   var previewImgCache = Object.create(null);
   var previewImgOrder = [];
 
-  function rememberPreviewImage(path, entry) {
-    if (!previewImgCache[path]) {
-      previewImgOrder.push(path);
+  function touchPreviewImage(path) {
+    var idx = previewImgOrder.indexOf(path);
+    if (idx !== -1) {
+      previewImgOrder.splice(idx, 1);
     }
+    previewImgOrder.push(path);
+  }
+
+  function rememberPreviewImage(path, entry) {
     previewImgCache[path] = entry;
+    touchPreviewImage(path);
     while (previewImgOrder.length > PREVIEW_CACHE_MAX) {
       delete previewImgCache[previewImgOrder.shift()];
     }
@@ -138,21 +145,21 @@
         URL.revokeObjectURL(url);
         var w = img.naturalWidth || img.width;
         var h = img.naturalHeight || img.height;
-        var longest = Math.max(w, h);
-        if (!w || !h || longest <= PREVIEW_MAX_EDGE) {
-          resolve(null); // nichts zu verkleinern
+        if (!w || !h || w <= PREVIEW_MAX_WIDTH) {
+          resolve(null);
           return;
         }
-        var scale = PREVIEW_MAX_EDGE / longest;
+        var scale = PREVIEW_MAX_WIDTH / w;
         var canvas = document.createElement('canvas');
         canvas.width = Math.max(1, Math.round(w * scale));
         canvas.height = Math.max(1, Math.round(h * scale));
         try {
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          // Transparenzfähige Formate als PNG, sonst JPEG (kleiner)
-          resolve(mime === 'image/jpeg'
-            ? canvas.toDataURL('image/jpeg', 0.8)
-            : canvas.toDataURL('image/png'));
+          resolve(
+            mime === 'image/jpeg'
+              ? canvas.toDataURL('image/jpeg', 0.8)
+              : canvas.toDataURL('image/png')
+          );
         } catch (err) {
           resolve(null);
         }
@@ -181,6 +188,7 @@
     var meta = await KBS.fs.stat(projectPath);
     var cached = previewImgCache[projectPath];
     if (cached && cached.size === meta.size && cached.lastModified === meta.lastModified) {
+      touchPreviewImage(projectPath);
       return cached.dataUrl;
     }
     var blob = await KBS.fs.readBlob(projectPath);

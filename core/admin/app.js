@@ -20,6 +20,8 @@
     previewTimer: null,
     ui: null,
     diskSnapshots: Object.create(null),
+    diskMtimes: Object.create(null),
+    reservedExtra: [],
     uploading: 0,
     bootRoot: null
   };
@@ -141,6 +143,8 @@
       : null;
     var formOptsBase = {
       readOnly: state.readOnly,
+      pages: state.pages,
+      reservedExtra: state.reservedExtra,
       uploadImage: uploadImage,
       resolveMediaUrl: resolveMediaUrl,
       onUploadStart: function () {
@@ -200,15 +204,19 @@
       return;
     }
     if (state.dirty) {
-      var choice = window.confirm(
-        'Es gibt ungespeicherte Änderungen.\n\nOK = Speichern und wechseln\nAbbrechen = auf der Seite bleiben\n\n(Zum Verwerfen: zuerst Abbrechen, dann Speichern rückgängig machen – oder Seite neu laden.)'
+      var choice = await KBS.admin.shell.confirmChoices(
+        'Es gibt ungespeicherte Änderungen.',
+        [
+          { id: 'save', label: 'Speichern', primary: true },
+          { id: 'discard', label: 'Verwerfen' },
+          { id: 'cancel', label: 'Abbrechen' }
+        ]
       );
-      if (!choice) {
-        var discard = window.confirm('Änderungen verwerfen und wechseln?');
-        if (!discard) {
-          refreshPagesList();
-          return;
-        }
+      if (choice === 'cancel') {
+        refreshPagesList();
+        return;
+      }
+      if (choice === 'discard') {
         setDirty(false);
       } else {
         var saved = await saveCurrent();
@@ -237,36 +245,55 @@
     var snapBefore = snapshotOf(data);
 
     try {
-      // S4: externe Änderungen erkennen
+      // SPEC 8a: Änderungszeitpunkt vergleichen
       if (state.selected === 'global') {
-        var diskGlobal = await KBS.content.loadGlobal();
-        var prev = state.diskSnapshots.global;
-        if (prev && snapshotOf(diskGlobal) !== prev && snapshotOf(diskGlobal) !== snapBefore) {
-          var overwriteG = window.confirm(
-            'Die Datei content/global.json wurde außerhalb geändert.\n\nOK = trotzdem speichern und überschreiben\nAbbrechen = Speichern abbrechen'
+        var gStat = await KBS.fs.stat('content/global.json');
+        var prevG = state.diskMtimes && state.diskMtimes.global;
+        if (prevG != null && gStat.lastModified !== prevG) {
+          var choiceG = await KBS.admin.shell.confirmChoices(
+            'Die Datei content/global.json wurde außerhalb geändert.',
+            [
+              { id: 'overwrite', label: 'Überschreiben', primary: true },
+              { id: 'reload', label: 'Neu laden' },
+              { id: 'cancel', label: 'Abbrechen' }
+            ]
           );
-          if (!overwriteG) {
+          if (choiceG === 'cancel') {
+            return false;
+          }
+          if (choiceG === 'reload') {
+            state.global = await KBS.content.loadGlobal();
+            state.diskMtimes.global = gStat.lastModified;
+            state.diskSnapshots.global = snapshotOf(state.global);
+            await openForm('global');
             return false;
           }
         }
       } else {
         var key = pageKey(data) || state.selected;
-        var diskPage = await KBS.content.loadPage(data._sourceId || key);
-        var prevP = state.diskSnapshots[key];
-        var diskClean = Object.assign({}, diskPage);
-        delete diskClean._sourceId;
-        delete diskClean._idMismatch;
-        if (prevP && snapshotOf(diskClean) !== prevP) {
-          var dataClean = Object.assign({}, data);
-          delete dataClean._sourceId;
-          delete dataClean._idMismatch;
-          if (snapshotOf(diskClean) !== snapshotOf(dataClean)) {
-            var overwriteP = window.confirm(
-              'Die Seitendatei wurde außerhalb geändert.\n\nOK = trotzdem speichern und überschreiben\nAbbrechen = Speichern abbrechen'
-            );
-            if (!overwriteP) {
-              return false;
-            }
+        var pagePath = 'content/pages/' + (data._sourceId || key) + '.json';
+        var pStat = await KBS.fs.stat(pagePath);
+        var prevM = state.diskMtimes && state.diskMtimes[key];
+        if (prevM != null && pStat.lastModified !== prevM) {
+          var choiceP = await KBS.admin.shell.confirmChoices(
+            'Die Seitendatei wurde außerhalb geändert.',
+            [
+              { id: 'overwrite', label: 'Überschreiben', primary: true },
+              { id: 'reload', label: 'Neu laden' },
+              { id: 'cancel', label: 'Abbrechen' }
+            ]
+          );
+          if (choiceP === 'cancel') {
+            return false;
+          }
+          if (choiceP === 'reload') {
+            var reloaded = await KBS.content.loadPage(data._sourceId || key);
+            state.pages = state.pages.map(function (p) {
+              return pageKey(p) === key ? reloaded : p;
+            });
+            state.diskMtimes[key] = reloaded._loadedMtime;
+            await openForm(key);
+            return false;
           }
         }
       }
@@ -276,6 +303,9 @@
         result = await KBS.content.saveGlobal(data, state.globalSchema);
         state.global = data;
         state.diskSnapshots.global = snapshotOf(data);
+        try {
+          state.diskMtimes.global = (await KBS.fs.stat('content/global.json')).lastModified;
+        } catch (e) { /* ignore */ }
       } else {
         var schema = state.schemas[data.type];
         result = await KBS.content.savePage(data, schema);
@@ -286,6 +316,11 @@
         state.diskSnapshots[pk] = snapshotOf(
           Object.assign({}, data, { _sourceId: undefined, _idMismatch: undefined })
         );
+        try {
+          state.diskMtimes[pk] = (
+            await KBS.fs.stat('content/pages/' + (data._sourceId || pk) + '.json')
+          ).lastModified;
+        } catch (e2) { /* ignore */ }
       }
 
       state.formApi.showSummary(result.errors);
@@ -324,7 +359,16 @@
     state.pages = await KBS.content.listPages();
     state.schemas = Object.create(null);
     state.diskSnapshots = Object.create(null);
+    state.diskMtimes = Object.create(null);
+    state.reservedExtra = KBS.slugs
+      ? await KBS.slugs.listStaticReserved()
+      : [];
     state.diskSnapshots.global = snapshotOf(state.global);
+    try {
+      state.diskMtimes.global = (await KBS.fs.stat('content/global.json')).lastModified;
+    } catch (e) {
+      state.diskMtimes.global = null;
+    }
     for (var i = 0; i < state.pages.length; i++) {
       var t = state.pages[i].type;
       if (!state.schemas[t]) {
@@ -334,7 +378,9 @@
       var clean = Object.assign({}, state.pages[i]);
       delete clean._sourceId;
       delete clean._idMismatch;
+      delete clean._loadedMtime;
       state.diskSnapshots[pk] = snapshotOf(clean);
+      state.diskMtimes[pk] = state.pages[i]._loadedMtime;
     }
     await recomputeHintIds();
   }
@@ -419,7 +465,11 @@
     document.body.classList.remove('kbs-boot');
     state.bootRoot = root;
     state.ui = KBS.admin.shell.mount(root);
-    state.ui.projectEl.textContent = state.site.name || 'Projekt';
+    var handle = KBS.fs.getHandle && KBS.fs.getHandle();
+    var folderName = handle && handle.name ? handle.name : '';
+    state.ui.projectEl.textContent = folderName
+      ? folderName + (state.site.name ? ' · ' + state.site.name : '')
+      : state.site.name || 'Projekt';
     state.ui.app.classList.add('is-ready');
 
     state.ui.saveBtn.addEventListener('click', function () {
@@ -431,13 +481,24 @@
     });
 
     if (state.ui.switchFolderBtn) {
-      state.ui.switchFolderBtn.addEventListener('click', function () {
+      state.ui.switchFolderBtn.addEventListener('click', async function () {
         if (state.dirty) {
-          var leave = window.confirm(
-            'Es gibt ungespeicherte Änderungen. Ordner trotzdem wechseln? Ungespeicherte Eingaben gehen verloren.'
+          var leave = await KBS.admin.shell.confirmChoices(
+            'Es gibt ungespeicherte Änderungen. Ordner wechseln?',
+            [
+              { id: 'save', label: 'Speichern', primary: true },
+              { id: 'discard', label: 'Verwerfen' },
+              { id: 'cancel', label: 'Abbrechen' }
+            ]
           );
-          if (!leave) {
+          if (leave === 'cancel') {
             return;
+          }
+          if (leave === 'save') {
+            var ok = await saveCurrent();
+            if (!ok) {
+              return;
+            }
           }
         }
         setDirty(false);

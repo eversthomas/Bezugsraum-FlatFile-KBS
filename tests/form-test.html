@@ -31,6 +31,7 @@
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/schema.js"></script>
   <script src="../core/lib/validators.js"></script>
+  <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/content.js"></script>
   <script src="../core/admin/fieldtypes/_shared.js"></script>
   <script src="../core/admin/fieldtypes/text.js"></script>
@@ -88,9 +89,22 @@
       var rFocus = read(pg('a', { fields: { b: { src: 'media/a.svg', alt: 'a', focus: 'center' } } }));
       assert('R4-S3 image focus', rFocus.fields.b && rFocus.fields.b.focus === 'center', JSON.stringify(rFocus.fields.b));
 
-      // R4-K2
+      // R4-K2 / SPEC 6.1b leeres Bild
       var vEmpty = KBS.content.validatePage(pg('a', { fields: { b: { src: '', alt: '' } } }), schema);
       assert('R4-K2 optionales Bild', vEmpty.errors.length === 0, vEmpty.errors.map(function (e) { return e.message; }).join(';'));
+
+      // SPEC v0.9 Slug
+      assert('v09 slug Format', KBS.slugs.checkFormat('Über uns').length >= 1);
+      assert('v09 slugify', KBS.slugs.slugifyTitle('Über uns!') === 'ueber-uns');
+      assert('v09 reserviert assets', KBS.slugs.validate('assets', {}).some(function (m) { return /reserviert/.test(m); }));
+      assert(
+        'v09 index Regeln',
+        KBS.slugs.checkIndexRules([pg('a', { slug: 'start', status: 'published' })]).length >= 1
+      );
+
+      // Unbekannter Status = kein Fehler mehr
+      var drafty = KBS.content.validatePage(pg('a', { status: 'Draft', fields: { t: 'x' } }), schema);
+      assert('v09 Status Draft kein Fehler', !drafty.errors.some(function (e) { return e.path === 'status'; }), JSON.stringify(drafty.errors));
 
       // R4-S17: mit und ohne fieldtypes gleiche Fehler
       var pageBad = pg('a', { fields: { t: '' }, title: '' });
@@ -146,8 +160,29 @@
       if (clearBtn) {
         clearBtn.click();
         var afterClear = api.read();
-        assert('R4-K2 Bild entfernt', !afterClear.fields.b.src, JSON.stringify(afterClear.fields.b));
+        assert(
+          'R4-K2 Bild entfernt als fehlend',
+          afterClear.fields.b == null,
+          JSON.stringify(afterClear.fields.b)
+        );
       }
+
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' } })
+      });
+      var textEl = mount.querySelector('[data-field-id="t"]');
+      var hasKbs = false;
+      if (textEl) {
+        Object.getOwnPropertyNames(textEl).forEach(function (k) {
+          if (String(k).indexOf('_kbs') === 0) {
+            hasKbs = true;
+          }
+        });
+      }
+      assert('v09 keine _kbs-OwnProps', !!textEl && !hasKbs);
 
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'

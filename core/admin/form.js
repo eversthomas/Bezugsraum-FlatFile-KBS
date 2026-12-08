@@ -1,6 +1,6 @@
 /**
- * KBS.admin.form – Formular aus Schema, Dirty-State, Speichern.
- * Unpassende Werte und unbekannte Schlüssel bleiben erhalten (K3, S3).
+ * KBS.admin.form – Formular aus Schema (SPEC 2a / 8a).
+ * Kommunikation mit Feldtypen nur über render/read/validate/reveal und ctx.
  */
 (function (KBS) {
   'use strict';
@@ -10,6 +10,12 @@
   var PLACEHOLDER_TEXT =
     'Dieses Feld kann ab einer späteren Version hier bearbeitet werden.';
 
+  var MISMATCH_TEXT =
+    'Dieser Inhalt passt nicht zum Feldtyp und bleibt unverändert.';
+
+  /** @type {WeakMap<HTMLElement, *>} */
+  var passthroughMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
   function metaField(id, label, help, control) {
     var wrap = KBS.fieldtypeUi.wrapField(
       { id: id, label: label, help: help },
@@ -17,11 +23,7 @@
     );
     wrap.control.appendChild(control);
     control.id = wrap.controlId;
-    wrap.root._kbsReveal = function () {
-      return [];
-    };
-    wrap.root._kbsMetaId = id;
-    return wrap.root;
+    return wrap;
   }
 
   function valueMatchesType(field, value) {
@@ -32,25 +34,30 @@
       return typeof value === 'string';
     }
     if (field.type === 'image') {
-      return typeof value === 'object' && !Array.isArray(value);
+      if (typeof value !== 'object' || Array.isArray(value)) {
+        return false;
+      }
+      // leeres Bildobjekt ok; sonst src-Schlüssel erwarten
+      if (KBS.isEmpty(value)) {
+        return true;
+      }
+      return Object.prototype.hasOwnProperty.call(value, 'src');
     }
     return true;
   }
 
-  /**
-   * @param {HTMLElement} root
-   * @param {object} opts
-   */
   function render(root, opts) {
     opts = opts || {};
     root.innerHTML = '';
     var readOnly = !!opts.readOnly;
-    var mode = opts.mode; // 'page' | 'global'
+    var mode = opts.mode;
     var schema = opts.schema;
     var data = opts.data;
+    var allPages = opts.pages || [];
+    var reservedExtra = opts.reservedExtra || [];
     var fieldNodes = [];
     var meta = {};
-    var metaNodes = [];
+    var metaReveal = [];
 
     function onChange(detail) {
       if (opts.onChange) {
@@ -89,38 +96,32 @@
         'Erscheint in Navigation und Browser-Tab.',
         titleInput
       );
-      titleWrap._kbsReveal = function () {
-        if (!String(titleInput.value || '').trim()) {
-          return ['Der Titel fehlt noch.'];
+      metaReveal.push({
+        id: 'title',
+        wrap: titleWrap,
+        reveal: function () {
+          var msgs = [];
+          if (!String(titleInput.value || '').trim()) {
+            msgs.push('Der Titel fehlt noch.');
+          }
+          titleWrap.setErrors(msgs);
+          return msgs;
         }
-        return [];
-      };
-      titleWrap._kbsSetErrors = function (msgs) {
-        var err = titleWrap.querySelector('.kbs-field-errors');
-        if (!err) {
-          err = document.createElement('ul');
-          err.className = 'kbs-field-errors';
-          titleWrap.appendChild(err);
-        }
-        err.innerHTML = '';
-        (msgs || []).forEach(function (m) {
-          var li = document.createElement('li');
-          li.textContent = m;
-          err.appendChild(li);
-        });
-      };
-      secMeta.appendChild(titleWrap);
+      });
+      secMeta.appendChild(titleWrap.root);
       meta.title = titleInput;
-      metaNodes.push(titleWrap);
 
       var slugInput = document.createElement('input');
       slugInput.type = 'text';
       slugInput.value = data.slug || '';
-      slugInput.disabled = readOnly;
+      var isIndex = String(data.slug || '') === 'index';
+      slugInput.disabled = readOnly || isIndex;
       var slugWrap = metaField(
         'slug',
         'Adresse (Slug) *',
-        'Teil der URL. Die Startseite verwendet „index“.',
+        isIndex
+          ? 'Die Startseite hat fest die Adresse „index“.'
+          : 'Teil der URL. Die Startseite verwendet „index“.',
         slugInput
       );
       var slugNote = document.createElement('p');
@@ -128,21 +129,32 @@
       slugNote.hidden = true;
       slugNote.textContent =
         'Wenn Sie die Adresse ändern, ändert sich die öffentliche URL dieser Seite.';
-      slugWrap.appendChild(slugNote);
+      slugWrap.root.appendChild(slugNote);
       var initialSlug = data.slug || '';
       slugInput.addEventListener('input', function () {
         slugNote.hidden = slugInput.value === initialSlug;
         onChange();
       });
-      slugWrap._kbsReveal = function () {
-        if (!String(slugInput.value || '').trim()) {
-          return ['Die Adresse (Slug) fehlt noch.'];
+      metaReveal.push({
+        id: 'slug',
+        wrap: slugWrap,
+        reveal: function () {
+          var msgs = [];
+          if (KBS.slugs) {
+            msgs = KBS.slugs.validate(slugInput.value, {
+              pages: allPages,
+              pageId: data._sourceId || data.id,
+              reservedExtra: reservedExtra
+            });
+          } else if (!String(slugInput.value || '').trim()) {
+            msgs = ['Die Adresse (Slug) fehlt noch.'];
+          }
+          slugWrap.setErrors(msgs);
+          return msgs;
         }
-        return [];
-      };
-      secMeta.appendChild(slugWrap);
+      });
+      secMeta.appendChild(slugWrap.root);
       meta.slug = slugInput;
-      metaNodes.push(slugWrap);
 
       var descInput = document.createElement('textarea');
       descInput.rows = 3;
@@ -155,12 +167,11 @@
           'Kurztext für Suchmaschinen',
           'Wird als Meta-Description ausgegeben. Kurz und verständlich halten.',
           descInput
-        )
+        ).root
       );
       meta.description = descInput;
 
       var statusSelect = document.createElement('select');
-      var statusValue = data.status || 'published';
       ;[
         { v: 'published', t: 'Veröffentlicht' },
         { v: 'draft', t: 'Entwurf' }
@@ -168,22 +179,23 @@
         var opt = document.createElement('option');
         opt.value = o.v;
         opt.textContent = o.t;
-        if (statusValue === o.v) {
-          opt.selected = true;
-        }
         statusSelect.appendChild(opt);
       });
-      if (statusValue !== 'published' && statusValue !== 'draft') {
+      if (data.status === 'published') {
+        statusSelect.value = 'published';
+      } else if (data.status === 'draft' || data.status == null || data.status === '') {
+        statusSelect.value = 'draft';
+      } else {
         var custom = document.createElement('option');
-        custom.value = statusValue;
-        custom.textContent = statusValue + ' (unverändert)';
-        custom.selected = true;
+        custom.value = data.status;
+        custom.textContent = data.status + ' (Entwurf, unverändert)';
         statusSelect.appendChild(custom);
+        statusSelect.value = data.status;
       }
       statusSelect.disabled = readOnly;
       statusSelect.addEventListener('change', onChange);
       secMeta.appendChild(
-        metaField('status', 'Status', 'Entwürfe erscheinen nicht im Export.', statusSelect)
+        metaField('status', 'Status', 'Entwürfe erscheinen nicht im Export.', statusSelect).root
       );
       meta.status = statusSelect;
 
@@ -196,13 +208,14 @@
       checkLabel.className = 'kbs-check';
       checkLabel.appendChild(inMenu);
       checkLabel.appendChild(document.createTextNode(' Im Menü anzeigen'));
-      var inMenuWrap = metaField(
-        'inMenu',
-        'Navigation',
-        'Wenn gesetzt, erscheint die Seite in der Hauptnavigation.',
-        checkLabel
+      secMeta.appendChild(
+        metaField(
+          'inMenu',
+          'Navigation',
+          'Wenn gesetzt, erscheint die Seite in der Hauptnavigation.',
+          checkLabel
+        ).root
       );
-      secMeta.appendChild(inMenuWrap);
       meta.inMenu = inMenu;
 
       root.appendChild(secMeta);
@@ -213,9 +226,14 @@
       fields =
         data && data.fields && typeof data.fields === 'object'
           ? data.fields
-          : data && typeof data === 'object'
-            ? data
-            : {};
+          : {};
+      if (!(data && data.fields && typeof data.fields === 'object')) {
+        var warn = document.createElement('div');
+        warn.className = 'kbs-error-summary';
+        warn.innerHTML =
+          '<h3>Hinweis</h3><ul><li>global.json braucht ein Objekt „fields“. Der Inhalt wird nicht stillschweigend umgebaut.</li></ul>';
+        root.appendChild(warn);
+      }
     } else {
       fields = (data && data.fields) || {};
     }
@@ -241,7 +259,7 @@
           : undefined;
 
         var usePassthrough =
-          !impl || (value !== undefined && !valueMatchesType(field, value));
+          !impl || (value !== undefined && value !== null && !valueMatchesType(field, value));
 
         if (usePassthrough) {
           var ph = document.createElement('div');
@@ -264,10 +282,7 @@
               msg += ' Unbekannter Feldtyp „' + field.type + '“.';
             }
           } else {
-            msg +=
-              ' Der gespeicherte Wert passt nicht zum Feldtyp „' +
-              field.type +
-              '“ und bleibt unverändert.';
+            msg = MISMATCH_TEXT;
           }
           box.textContent = msg;
           ph.appendChild(box);
@@ -279,10 +294,9 @@
             pre.textContent = String(value);
           }
           ph.appendChild(pre);
-          ph._kbsPassthrough = value;
-          ph._kbsReveal = function () {
-            return [];
-          };
+          if (passthroughMap) {
+            passthroughMap.set(ph, value);
+          }
           sec.appendChild(ph);
           fieldNodes.push({ field: field, el: ph, passthrough: true });
           return;
@@ -296,7 +310,6 @@
       root.appendChild(sec);
     });
 
-    // Verwaiste Felder
     var known = Object.keys(map);
     var orphans = Object.keys(fields).filter(function (id) {
       return known.indexOf(id) === -1;
@@ -335,22 +348,25 @@
 
     function read() {
       if (mode === 'global') {
-        var gOut;
-        if (data && data.fields && typeof data.fields === 'object') {
-          gOut = Object.assign({}, data);
-          gOut.fields = Object.assign({}, data.fields);
-        } else {
-          gOut = { fields: Object.assign({}, fields) };
+        if (!(data && data.fields && typeof data.fields === 'object')) {
+          return Object.assign({}, data);
         }
+        var gOut = Object.assign({}, data);
+        gOut.fields = Object.assign({}, data.fields);
         fieldNodes.forEach(function (item) {
           if (item.passthrough) {
-            if (item.el._kbsPassthrough !== undefined) {
-              gOut.fields[item.field.id] = item.el._kbsPassthrough;
+            if (passthroughMap && passthroughMap.has(item.el)) {
+              gOut.fields[item.field.id] = passthroughMap.get(item.el);
             }
             return;
           }
           var ft = KBS.fieldtypes.get(item.field.type);
-          gOut.fields[item.field.id] = ft.read(item.el);
+          var val = ft.read(item.el);
+          if (item.field.type === 'image' && (val == null || KBS.isEmpty(val))) {
+            delete gOut.fields[item.field.id];
+          } else {
+            gOut.fields[item.field.id] = val;
+          }
         });
         orphans.forEach(function (id) {
           gOut.fields[id] = fields[id];
@@ -358,7 +374,6 @@
         return gOut;
       }
 
-      // S3: von Originalkopie ausgehen, bekannte Meta überschreiben
       var page = Object.assign({}, data);
       page.title = meta.title.value;
       page.slug = meta.slug.value;
@@ -370,13 +385,24 @@
       page.fields = Object.assign({}, data.fields || {});
       fieldNodes.forEach(function (item) {
         if (item.passthrough) {
-          if (item.el._kbsPassthrough !== undefined) {
-            page.fields[item.field.id] = item.el._kbsPassthrough;
+          if (passthroughMap && passthroughMap.has(item.el)) {
+            page.fields[item.field.id] = passthroughMap.get(item.el);
           }
           return;
         }
         var ft = KBS.fieldtypes.get(item.field.type);
-        page.fields[item.field.id] = ft.read(item.el);
+        var val = ft.read(item.el);
+        if (item.field.type === 'image' && (val == null || KBS.isEmpty(val))) {
+          delete page.fields[item.field.id];
+        } else if (
+          !Object.prototype.hasOwnProperty.call(data.fields || {}, item.field.id) &&
+          (val === '' || val == null)
+        ) {
+          // fehlende optionale Felder nicht mit Leerstring füllen
+          delete page.fields[item.field.id];
+        } else {
+          page.fields[item.field.id] = val;
+        }
       });
       orphans.forEach(function (id) {
         page.fields[id] = fields[id];
@@ -386,22 +412,21 @@
 
     function revealAll() {
       var all = [];
-      metaNodes.forEach(function (el) {
-        if (el._kbsReveal) {
-          var msgs = el._kbsReveal() || [];
-          msgs.forEach(function (m) {
-            all.push({ path: el._kbsMetaId || '', message: m });
-          });
-          if (el._kbsSetErrors) {
-            el._kbsSetErrors(msgs);
-          }
-        }
+      metaReveal.forEach(function (m) {
+        var msgs = m.reveal() || [];
+        msgs.forEach(function (msg) {
+          all.push({ path: m.id, message: msg });
+        });
       });
       fieldNodes.forEach(function (item) {
-        if (item.el._kbsReveal) {
-          var fmsgs = item.el._kbsReveal() || [];
-          fmsgs.forEach(function (m) {
-            all.push({ path: 'fields.' + item.field.id, message: m });
+        if (item.passthrough) {
+          return;
+        }
+        var ft = KBS.fieldtypes.get(item.field.type);
+        if (ft && typeof ft.reveal === 'function') {
+          var fmsgs = ft.reveal(item.el) || [];
+          fmsgs.forEach(function (msg) {
+            all.push({ path: 'fields.' + item.field.id, message: msg });
           });
         }
       });

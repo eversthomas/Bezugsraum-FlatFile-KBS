@@ -1,5 +1,6 @@
 /**
- * KBS.admin.media – Bild-Upload (Canvas, Dateiname, content/media/).
+ * KBS.admin.media – Bild-Upload (SPEC 6.3).
+ * SVG/GIF unverändert; Transparenz → PNG, sonst JPG.
  */
 (function (KBS) {
   'use strict';
@@ -36,7 +37,16 @@
     return candidate;
   }
 
-  /** true, wenn mindestens ein Pixel nicht deckend ist. */
+  function isSvg(file) {
+    return (
+      /image\/svg\+xml/i.test(file.type) || /\.svg$/i.test(file.name || '')
+    );
+  }
+
+  function isGif(file) {
+    return /image\/gif/i.test(file.type) || /\.gif$/i.test(file.name || '');
+  }
+
   function canvasHasAlpha(ctx, w, h) {
     try {
       var data = ctx.getImageData(0, 0, w, h).data;
@@ -46,16 +56,16 @@
         }
       }
     } catch (err) {
-      return true; // im Zweifel verlustfrei/transparenzsicher
+      return true;
     }
     return false;
   }
 
   /**
-   * Bild laden, ggf. verkleinern, Blob erzeugen.
-   * PNG mit Transparenz bleibt PNG; sonst JPG.
+   * Rasterbild laden, ggf. verkleinern.
+   * Mit Transparenz → PNG, ohne → JPG.
    */
-  function processImage(file, maxWidth) {
+  function processRaster(file, maxWidth) {
     maxWidth = maxWidth || 1600;
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -64,10 +74,6 @@
         try {
           var w = img.naturalWidth || img.width;
           var h = img.naturalHeight || img.height;
-          if ((!w || !h) && /svg/i.test(file.type + (file.name || ''))) {
-            w = 800; // SVG ohne intrinsische Maße
-            h = 800;
-          }
           if (!w || !h) {
             URL.revokeObjectURL(url);
             reject(new Error('Bildmaße konnten nicht gelesen werden.'));
@@ -82,12 +88,7 @@
           var ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, cw, ch);
 
-          var isPng = /image\/png/i.test(file.type) || /\.png$/i.test(file.name || '');
-          var mayHaveAlpha = isPng ||
-            /image\/(webp|gif|svg\+xml)/i.test(file.type) ||
-            /\.(webp|gif|svg)$/i.test(file.name || '');
-          // Transparenz erhalten: PNG sowie WebP/GIF/SVG mit Alphakanal → PNG
-          if (isPng || (mayHaveAlpha && canvasHasAlpha(ctx, cw, ch))) {
+          if (canvasHasAlpha(ctx, cw, ch)) {
             canvas.toBlob(function (blob) {
               URL.revokeObjectURL(url);
               if (!blob) {
@@ -120,11 +121,6 @@
     });
   }
 
-  /**
-   * @param {File} file
-   * @param {object} field Schema-Feld (maxWidth)
-   * @returns {Promise<{ src: string }>} stamm-relativ media/…
-   */
   async function upload(file, field) {
     if (!file) {
       throw new Error('Keine Datei gewählt.');
@@ -133,15 +129,22 @@
       throw new Error('Bitte eine Bilddatei wählen.');
     }
     await KBS.fs.ensureDir('content/media');
-    var maxWidth = (field && field.maxWidth) || 1600;
-    var processed = await processImage(file, maxWidth);
     var base = sanitizeBaseName(file.name);
+    var processed;
+
+    if (isSvg(file) || isGif(file)) {
+      // SPEC 6.3: unverändert
+      var ext = isSvg(file) ? 'svg' : 'gif';
+      processed = { blob: file, ext: ext };
+    } else {
+      var maxWidth = (field && field.maxWidth) || 1600;
+      processed = await processRaster(file, maxWidth);
+    }
+
     var projectPath = await uniqueMediaPath(base, processed.ext);
     await KBS.fs.writeBlob(projectPath, processed.blob);
 
-    // content-Pfad in Inhaltswerten: media/… (ohne content/)
     var src = projectPath.replace(/^content\//, '');
-    // Cache für Formularvorschau
     if (urlCache[src]) {
       URL.revokeObjectURL(urlCache[src]);
     }
@@ -149,11 +152,6 @@
     return { src: src };
   }
 
-  /**
-   * Blob-URL für media/… oder content/media/… (Formularvorschaubild).
-   * @param {string} src
-   * @returns {Promise<string|null>}
-   */
   async function resolveUrl(src) {
     if (!src) {
       return null;
@@ -162,7 +160,6 @@
       return urlCache[src];
     }
     var projectPath = src.indexOf('content/') === 0 ? src : 'content/' + src;
-    // media/x → content/media/x
     if (src.indexOf('media/') === 0) {
       projectPath = 'content/' + src;
     }

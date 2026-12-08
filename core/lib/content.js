@@ -17,6 +17,10 @@
     errors.push({ path: path, message: message });
   }
 
+  function isPublished(page) {
+    return page && page.status === 'published';
+  }
+
   /**
    * Schema-Felder gegen Inhaltswerte prüfen.
    * @returns {{ errors: Array<{path,message}>, orphans: string[] }}
@@ -55,7 +59,8 @@
     return { errors: errors, orphans: orphans };
   }
 
-  function validatePageMeta(page) {
+  function validatePageMeta(page, opts) {
+    opts = opts || {};
     var errors = [];
     if (!page || typeof page !== 'object') {
       return [{ path: '', message: 'Seite fehlt' }];
@@ -69,12 +74,21 @@
     if (page.title == null || String(page.title).trim() === '') {
       pushError(errors, 'title', 'Der Titel fehlt noch.');
     }
-    if (!page.slug || String(page.slug).trim() === '') {
+
+    var slugOpts = {
+      pages: opts.pages || [],
+      pageId: page._sourceId || page.id,
+      reservedExtra: opts.reservedExtra || []
+    };
+    if (KBS.slugs) {
+      KBS.slugs.validate(page.slug, slugOpts).forEach(function (msg) {
+        pushError(errors, 'slug', msg);
+      });
+    } else if (!page.slug || String(page.slug).trim() === '') {
       pushError(errors, 'slug', 'Die Adresse (Slug) fehlt noch.');
     }
-    if (page.status !== 'published' && page.status !== 'draft') {
-      pushError(errors, 'status', 'Status muss „published“ oder „draft“ sein.');
-    }
+
+    // Unbekannter/fehlender Status = Entwurf, kein Fehler (SPEC 6.1)
     return errors;
   }
 
@@ -89,14 +103,34 @@
     return out;
   }
 
+  /** Leere optionale Bilder nicht als {src:'',alt:''} speichern. */
+  function normalizeFieldsForSave(fields, schema) {
+    fields = fields && typeof fields === 'object' ? fields : {};
+    var map = schema ? KBS.schema.fieldMap(schema) : Object.create(null);
+    var out = {};
+    Object.keys(fields).forEach(function (id) {
+      var value = fields[id];
+      var field = map[id];
+      if (field && field.type === 'image') {
+        if (value == null || KBS.isEmpty(value)) {
+          return; // Schlüssel weglassen = kein Bild
+        }
+      }
+      out[id] = value;
+    });
+    return out;
+  }
+
   var contentApi = {
+    isPublished: isPublished,
+
     /**
      * @param {object} page
      * @param {object} schema
-     * @returns {{ errors: Array<{path,message}>, orphans: string[] }}
+     * @param {{ pages?: object[], reservedExtra?: string[] }} [opts]
      */
-    validatePage: function (page, schema) {
-      var meta = validatePageMeta(page);
+    validatePage: function (page, schema, opts) {
+      var meta = validatePageMeta(page, opts);
       var fieldResult = validateFields(page && page.fields, schema);
       return {
         errors: meta.concat(fieldResult.errors),
@@ -105,17 +139,31 @@
     },
 
     /**
-     * @param {object} globalObj  { fields: {…} } oder flach
+     * @param {object} globalObj  muss { fields: {…} } sein (SPEC 6.1b)
      * @param {object} schema
      */
     validateGlobal: function (globalObj, schema) {
-      var fields = globalObj && globalObj.fields && typeof globalObj.fields === 'object'
-        ? globalObj.fields
-        : (globalObj || {});
-      return validateFields(fields, schema);
+      var errors = [];
+      if (
+        !globalObj ||
+        typeof globalObj !== 'object' ||
+        !globalObj.fields ||
+        typeof globalObj.fields !== 'object' ||
+        Array.isArray(globalObj.fields)
+      ) {
+        errors.push({
+          path: 'fields',
+          message: 'global.json braucht ein Objekt „fields“.'
+        });
+        return { errors: errors, orphans: [] };
+      }
+      var fieldResult = validateFields(globalObj.fields, schema);
+      return {
+        errors: errors.concat(fieldResult.errors),
+        orphans: fieldResult.orphans
+      };
     },
 
-    /** config/site.json */
     loadSite: async function () {
       return KBS.fs.readJSON('config/site.json');
     },
@@ -124,15 +172,22 @@
       return KBS.fs.readJSON('content/global.json');
     },
 
-    /**
-     * Speichert global.json. Prüft vorher, speichert immer.
-     * @returns {Promise<{ errors, orphans }>}
-     */
     saveGlobal: async function (globalObj, schema) {
       var result = contentApi.validateGlobal(globalObj, schema);
-      var payload = globalObj && globalObj.fields
-        ? globalObj
-        : { fields: globalObj || {} };
+      var payload = {
+        fields: normalizeFieldsForSave(
+          globalObj && globalObj.fields,
+          schema
+        )
+      };
+      // unbekannte Top-Level-Schlüssel erhalten
+      if (globalObj && typeof globalObj === 'object') {
+        Object.keys(globalObj).forEach(function (k) {
+          if (k !== 'fields') {
+            payload[k] = globalObj[k];
+          }
+        });
+      }
       await KBS.fs.writeJSON('content/global.json', payload);
       return result;
     },
@@ -146,32 +201,27 @@
       if (page.id && page.id !== id) {
         page._idMismatch = true;
       }
+      try {
+        var st = await KBS.fs.stat('content/pages/' + id + '.json');
+        page._loadedMtime = st.lastModified;
+      } catch (err) {
+        page._loadedMtime = null;
+      }
       return page;
     },
 
-    /**
-     * Speichert eine Seite. Prüft vorher, speichert immer (auch mit Fehlern).
-     * Schreibt in die Quelldatei (_sourceId), nicht in eine zweite Datei bei id≠Dateiname.
-     * @returns {Promise<{ errors, orphans }>}
-     */
     savePage: async function (page, schema) {
       if (!page || (!page.id && !page._sourceId)) {
         throw new Error('KBS.content.savePage: page.id fehlt');
       }
       var result = contentApi.validatePage(page, schema);
       var fileId = page._sourceId || page.id;
-      await KBS.fs.writeJSON(
-        'content/pages/' + fileId + '.json',
-        stripInternal(page)
-      );
+      var payload = stripInternal(page);
+      payload.fields = normalizeFieldsForSave(page.fields, schema);
+      await KBS.fs.writeJSON('content/pages/' + fileId + '.json', payload);
       return result;
     },
 
-    /**
-     * Alle Seiten aus content/pages/*.json
-     * Seiten mit id ≠ Dateiname tragen _idMismatch / _sourceId.
-     * @returns {Promise<object[]>}
-     */
     listPages: async function () {
       var entries = await KBS.fs.list('content/pages');
       var pages = [];
@@ -189,8 +239,19 @@
           mismatches.push({
             file: e.name,
             id: page.id,
-            message: 'Seiten-ID „' + page.id + '“ weicht vom Dateinamen „' + fileId + '“ ab.'
+            message:
+              'Seiten-ID „' +
+              page.id +
+              '“ weicht vom Dateinamen „' +
+              fileId +
+              '“ ab.'
           });
+        }
+        try {
+          var st = await KBS.fs.stat('content/pages/' + e.name);
+          page._loadedMtime = st.lastModified;
+        } catch (err) {
+          page._loadedMtime = null;
         }
         pages.push(page);
       }
@@ -201,7 +262,6 @@
       return pages;
     },
 
-    /** Abweichungen id ↔ Dateiname aus dem letzten listPages-Aufruf-Hilfsstatus */
     idMismatchesFrom: function (pages) {
       return (pages && pages._idMismatches) || [];
     }

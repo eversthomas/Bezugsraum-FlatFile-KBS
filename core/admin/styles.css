@@ -454,3 +454,49 @@ a:focus-visible {
     grid-template-columns: var(--sidebar) minmax(280px, 1fr) minmax(280px, 1fr);
   }
 }
+
+/* Dialog mit drei Knöpfen (SPEC 8a) */
+.kbs-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 28, 27, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 1.5rem;
+}
+.kbs-dialog {
+  background: var(--paper);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  max-width: 28rem;
+  width: 100%;
+  padding: 1.25rem 1.35rem 1rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+}
+.kbs-dialog p {
+  margin: 0 0 1rem;
+  white-space: pre-wrap;
+}
+.kbs-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+.kbs-dialog-actions button {
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 6px;
+  padding: 0.4rem 0.85rem;
+  font: inherit;
+  cursor: pointer;
+}
+.kbs-dialog-actions button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
