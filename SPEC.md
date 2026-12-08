@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.11 (vor Schritt 3b – Repeater)
+Stand: v0.11.1 (nach Schritt 3b – Repeater)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -205,7 +205,7 @@ Gleicher Aufbau, aber ohne `type` und `template`. Beschreibt Felder, die auf all
 | `text` | `"string"` | `maxLength`, `required`, `placeholder` | 3 |
 | `textarea` | `"string"` (Zeilenumbrüche erlaubt) | `maxLength`, `rows` | 3 |
 | `image` | `{ "src": "media/datei.jpg", "alt": "…" }` | `maxWidth` (Standard 1600) | 3 |
-| `repeater` | `[ { … }, { … } ]` | `fields`, `min`, `max`, `itemLabel` | 3b |
+| `repeater` | `[ { … }, { … } ]` | `fields`, `min`, `max`, `itemLabel` (ID des Unterfelds für die Kurzbeschriftung), `itemName` (Bezeichnung eines Eintrags, z. B. „Leistung“) | 3b |
 | `link` | `{ "url": "…", "label": "…", "newTab": false }` | – | später |
 | `richtext` | `"<p>…</p>"` (eingeschränktes HTML) | – | später |
 | `select` | `"wert"` | `options` | später |
@@ -502,7 +502,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - Links in der Vorschau sind deaktiviert. Die Logik bleibt vollständig in `preview.js`, damit sie später ausgetauscht werden kann.
 
 ### Präzisierungen nach dem Plan zu Schritt 3
-- **Noch nicht unterstützte Feldtypen** (z. B. `repeater` in Schritt 3): Das Formular zeigt einen ruhigen Platzhalter („Dieses Feld kann ab einer späteren Version hier bearbeitet werden“). Der Wert wird beim Speichern **unverändert** übernommen. Gleiches gilt für unbekannte Feldtypen, dann zusätzlich mit Warnung.
+- **Noch nicht unterstützte Feldtypen** (z. B. `link` oder `richtext`, solange sie nicht gebaut sind): Das Formular zeigt einen ruhigen Platzhalter („Dieses Feld kann ab einer späteren Version hier bearbeitet werden“). Der Wert wird beim Speichern **unverändert** übernommen. Gleiches gilt für unbekannte Feldtypen, dann zusätzlich mit Warnung.
 - **Wann Fehler erscheinen:** Zeichenzähler laufen live mit. Fehlermeldungen am Feld erscheinen erst beim Verlassen des Feldes oder beim Speichern, nicht bei jedem Tastendruck. Ist ein Fehler einmal sichtbar, verschwindet er live, sobald er behoben ist.
 - **Seiten mit Hinweisen** sind in der Seitenliste markiert, damit „gespeichert mit Hinweisen“ nicht wie „fertig“ wirkt.
 - **Bildschirmbreite:** Schritt 3 ist für Desktop ab ca. 1280 px gebaut. Die Vorschau lässt sich ein- und ausblenden, damit das Formular auf kleineren Bildschirmen Platz bekommt.
@@ -512,10 +512,11 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Tests ohne Ordnerwahl:** `tests/fake-handle.js` liefert Speicher-Handles; das echte `fs.js` läuft darüber. Damit lassen sich Content, Schema und Export ohne echten Ordner testen.
 
 ### Repeater im Formular (Schritt 3b)
-- **Darstellung:** Jeder Eintrag ist eine eigene, einklappbare Karte. Eingeklappt zeigt sie eine Kurzbeschriftung: den Wert des in `itemLabel` genannten Unterfelds, sonst „Eintrag 1“, „Eintrag 2“ … Neue Einträge sind aufgeklappt, beim Öffnen einer Seite sind alle eingeklappt, sobald es mehr als drei sind.
+- **Darstellung:** Jeder Eintrag ist eine eigene, einklappbare Karte. Eingeklappt zeigt sie eine Kurzbeschriftung: den Wert des in `itemLabel` genannten Unterfelds, sonst „`itemName` 1“, „`itemName` 2“ … Neue Einträge sind aufgeklappt, beim Öffnen einer Seite sind alle eingeklappt, sobald es mehr als drei sind.
 - **Hinzufügen:** Knopf „+ Eintrag hinzufügen“ unter der Liste. Der neue Eintrag erscheint am Ende, aufgeklappt, mit Fokus im ersten Feld.
 - **Reihenfolge:** Knöpfe „nach oben“ / „nach unten“ an jeder Karte (tastaturbedienbar). Ziehen mit der Maus ist optional und nie der einzige Weg.
-- **Entfernen:** Knopf an jeder Karte, ohne Rückfrage, aber mit „Rückgängig“ in der Meldezeile für einige Sekunden.
+- **Entfernen:** Knopf an jeder Karte, ohne Rückfrage, aber mit „Rückgängig“ in der Meldezeile für einige Sekunden. Begründung: Das Entfernen eines Eintrags ist bis zum Speichern vollständig umkehrbar (Rückgängig, „Verwerfen“) und damit keine riskante Aktion. **Bestätigung bleibt Pflicht für Aktionen, die sofort und endgültig Dateien verändern** – etwa eine Seite löschen.
+- **Bezeichnungen:** `itemName` benennt einen Eintrag („Leistung“). Daraus werden „+ Leistung hinzufügen“ und die Ersatzbeschriftung „Leistung 2“. Fehlt `itemName`, gilt „Eintrag“. `itemLabel` ist immer die **ID eines Unterfelds**; ist es keine gültige ID, warnt die Schemaprüfung.
 - **`min` / `max`:** Ist `max` erreicht, ist „Hinzufügen“ deaktiviert mit Erklärung. Ist `min` erreicht, ist „Entfernen“ deaktiviert. Ein Unterschreiten von `min` in bestehenden Daten ist ein Fehler, kein Absturz.
 - **Unterfelder:** alle Feldtypen außer `repeater` (keine Verschachtelung). Sie nutzen dieselben Bausteine aus `fieldtypes/` und dieselben Prüfregeln aus `validators.js`.
 - **Meldungen** nennen den Eintrag: „Leistungen – Eintrag 2 – Titel: Pflichtfeld ist leer.“ Ein Eintrag mit Fehler ist auch eingeklappt erkennbar markiert.
@@ -523,7 +524,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Vorschau:** Jede Änderung, auch Hinzufügen, Entfernen und Umsortieren, aktualisiert die Vorschau wie Tippen.
 
 ### Nicht in Schritt 3
-Seiten anlegen, löschen, sortieren · Repeater (Schritt 3b) · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
+Seiten anlegen, löschen, sortieren · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
 
 ---
 

@@ -339,6 +339,7 @@
             min: 1,
             max: 4,
             itemLabel: 'titel',
+            itemName: 'Leistung',
             fields: [
               { id: 'titel', type: 'text', label: 'Titel', required: true },
               { id: 'text', type: 'textarea', label: 'Beschreibung' }
@@ -374,6 +375,17 @@
 
       var addBtn = mount.querySelector('.kbs-repeater-add');
       assert('rep Hinzufügen-Knopf', !!addBtn);
+      assert(
+        'rep itemName Knopftext',
+        !!addBtn && addBtn.textContent === '+ Leistung hinzufügen',
+        addBtn && addBtn.textContent
+      );
+      assert(
+        'rep itemLabel Kurzbeschriftung',
+        Array.prototype.some.call(mount.querySelectorAll('.kbs-repeater-summary'), function (el) {
+          return el.textContent === 'A';
+        })
+      );
       if (addBtn) {
         addBtn.click();
       }
@@ -504,6 +516,35 @@
       });
       var onlyRm = mount.querySelector('.kbs-repeater-remove');
       assert('rep min Entfernen disabled', !!onlyRm && onlyRm.disabled === true);
+
+      // Ersatzbeschriftung mit itemName, wenn itemLabel-Wert leer
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', { fields: { leistungen: [{ titel: '', text: 'x' }] } })
+      });
+      var emptySummary = mount.querySelector('.kbs-repeater-summary');
+      assert(
+        'rep itemName Ersatzbeschriftung',
+        !!emptySummary && emptySummary.textContent === 'Leistung 1',
+        emptySummary && emptySummary.textContent
+      );
+
+      // Ohne itemName → „Eintrag“
+      mount.innerHTML = '';
+      var schemaNoName = JSON.parse(JSON.stringify(repSchema));
+      delete schemaNoName.groups[0].fields[0].itemName;
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schemaNoName,
+        data: pg('a', { fields: { leistungen: [{ titel: '', text: 'x' }] } })
+      });
+      assert(
+        'rep Fallback Eintrag',
+        mount.querySelector('.kbs-repeater-add').textContent === '+ Eintrag hinzufügen' &&
+          mount.querySelector('.kbs-repeater-summary').textContent === 'Eintrag 1'
+      );
 
       // Fehlermarkierung an eingeklappter Karte
       mount.innerHTML = '';

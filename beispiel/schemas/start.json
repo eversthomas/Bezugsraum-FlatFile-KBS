@@ -43,7 +43,8 @@
           "help": "Typischerweise drei Einträge. Kurzer Titel, knappe Erklärung.",
           "min": 1,
           "max": 6,
-          "itemLabel": "Leistung",
+          "itemLabel": "titel",
+          "itemName": "Leistung",
           "fields": [
             {
               "id": "titel",

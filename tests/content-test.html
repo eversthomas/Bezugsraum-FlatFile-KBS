@@ -177,6 +177,39 @@
 
         var structBad = KBS.schema.checkStructure({ groups: [{ fields: [{ id: 'Bad', type: 'text' }] }] });
         assert('schema.checkStructure ID', structBad.some(function (m) { return /Feld-ID/.test(m); }));
+        var structItemLabel = KBS.schema.checkStructure({
+          type: 's',
+          template: 's.html',
+          groups: [{ fields: [{
+            id: 'r',
+            type: 'repeater',
+            itemLabel: 'Leistung',
+            fields: [{ id: 'titel', type: 'text' }]
+          }] }]
+        });
+        assert(
+          'schema itemLabel Warnung',
+          structItemLabel.some(function (m) {
+            return /^Warnung:/.test(m) && /itemLabel/.test(m) && /Unterfeld-ID/.test(m);
+          }),
+          structItemLabel.join('; ')
+        );
+        var structItemLabelOk = KBS.schema.checkStructure({
+          type: 's',
+          template: 's.html',
+          groups: [{ fields: [{
+            id: 'r',
+            type: 'repeater',
+            itemLabel: 'titel',
+            itemName: 'Leistung',
+            fields: [{ id: 'titel', type: 'text' }]
+          }] }]
+        });
+        assert(
+          'schema itemLabel ok',
+          !structItemLabelOk.some(function (m) { return /itemLabel/.test(m); }),
+          structItemLabelOk.join('; ')
+        );
 
         // content validate
         var page = await KBS.content.loadPage('a');

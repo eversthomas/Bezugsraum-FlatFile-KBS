@@ -26,8 +26,8 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Slug der Startseite (`index`) ist **nicht änderbar**
 - [ ] Schema-Gruppen mit Hilfetexten unter Label/Überschrift
 - [ ] Feld „Leistungen“ (Repeater): bearbeitbare Karten, kein Platzhalter
-- [ ] Repeater: Kurzbeschriftung in der Karte (Titel bzw. „Eintrag N“)
-- [ ] Repeater: „+ Eintrag hinzufügen“ hängt neuen Eintrag aufgeklappt ans Ende
+- [ ] Repeater: Kurzbeschriftung aus `itemLabel` (sonst „Leistung N“ / `itemName`)
+- [ ] Repeater: „+ Leistung hinzufügen“ hängt neuen Eintrag aufgeklappt ans Ende
 - [ ] Repeater: nach oben / nach unten ändert die Reihenfolge (Tastatur ok)
 - [ ] Repeater: Entfernen ohne Rückfrage; „Rückgängig“ erscheint in der Meldezeile
 - [ ] Repeater: bei `max` ist Hinzufügen deaktiviert mit Erklärung; bei `min` Entfernen deaktiviert

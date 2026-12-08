@@ -96,6 +96,24 @@
         if (!field.type || typeof field.type !== 'string') {
           messages.push('Feld „' + (field.id || fi) + '“: type fehlt');
         }
+        if (field.type === 'repeater') {
+          var subFields = Array.isArray(field.fields) ? field.fields : [];
+          if (field.itemLabel != null && field.itemLabel !== '') {
+            var labelId = String(field.itemLabel);
+            var labelOk = subFields.some(function (sub) {
+              return sub && sub.id === labelId;
+            });
+            if (!labelOk) {
+              messages.push(
+                'Warnung: Repeater „' +
+                  (field.id || fi) +
+                  '“: itemLabel „' +
+                  labelId +
+                  '“ ist keine gültige Unterfeld-ID.'
+              );
+            }
+          }
+        }
       });
     });
     return messages;
@@ -120,7 +138,9 @@
       }
       var path = 'schemas/' + type + '.json';
       var data = await readSchemaFile(path);
-      var issues = checkStructure(data, { global: false });
+      var issues = checkStructure(data, { global: false }).filter(function (m) {
+        return String(m).indexOf('Warnung:') !== 0;
+      });
       if (issues.length) {
         throw new Error('Schema „' + type + '“ ungültig: ' + issues[0]);
       }
@@ -130,7 +150,9 @@
     /** Globales Schema schemas/_global.json */
     loadGlobal: async function () {
       var data = await readSchemaFile('schemas/_global.json');
-      var issues = checkStructure(data, { global: true });
+      var issues = checkStructure(data, { global: true }).filter(function (m) {
+        return String(m).indexOf('Warnung:') !== 0;
+      });
       if (issues.length) {
         throw new Error('Globales Schema ungültig: ' + issues[0]);
       }

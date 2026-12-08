@@ -32,8 +32,16 @@
     return item;
   }
 
+  function itemNameOf(field) {
+    var name = field && field.itemName;
+    if (typeof name === 'string' && name.trim()) {
+      return name.trim();
+    }
+    return 'Eintrag';
+  }
+
   function itemHeading(field, item, index) {
-    var fallback = 'Eintrag ' + (index + 1);
+    var fallback = itemNameOf(field) + ' ' + (index + 1);
     var key = field.itemLabel;
     if (!key || !isPlainObject(item)) {
       return fallback;
@@ -72,10 +80,11 @@
       undoBar.hidden = true;
       ui.control.appendChild(undoBar);
 
+      var itemName = itemNameOf(field);
       var addBtn = document.createElement('button');
       addBtn.type = 'button';
       addBtn.className = 'kbs-btn kbs-repeater-add';
-      addBtn.textContent = '+ Eintrag hinzufügen';
+      addBtn.textContent = '+ ' + itemName + ' hinzufügen';
       if (readOnly) {
         addBtn.disabled = true;
       }
