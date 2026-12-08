@@ -270,6 +270,13 @@
     }
 
     var path = parts.path;
+    // ./#top schon auf Stamm-Ebene zu #top (SPEC 7.5)
+    if (path === '.' || path === './') {
+      if (parts.query || parts.hash) {
+        return parts.query + parts.hash;
+      }
+      return './';
+    }
     var site;
     if (path.charAt(0) === '/') {
       var wantSlash = /\/$/.test(path);
@@ -279,6 +286,10 @@
       }
     } else {
       site = resolveFrom(baseFile, path);
+      // z. B. href=".." aus templates/ → Website-Stamm
+      if (site === '') {
+        site = '/';
+      }
     }
     return site + parts.query + parts.hash;
   }
@@ -296,24 +307,60 @@
     }
 
     var parts = splitQueryHash(trimmed);
+    // ./#top → #top (SPEC 7.5)
+    if (parts.path === '.' || parts.path === './') {
+      if (parts.query || parts.hash) {
+        return parts.query + parts.hash;
+      }
+      return './';
+    }
     if (!parts.path) {
       return trimmed;
     }
     return relativeBetween(outputFile, parts.path) + parts.query + parts.hash;
   }
 
+  /**
+   * srcset umschreiben. data:-Einträge nicht zerlegen (SPEC 7.5 / N2).
+   */
   function rewriteSrcset(value, convertFn) {
-    return String(value).split(',').map(function (chunk) {
-      var trimmed = chunk.trim();
-      if (!trimmed) {
-        return chunk;
+    var s = String(value);
+    if (/^\s*data:/i.test(s)) {
+      return s;
+    }
+    var parts = [];
+    var buf = '';
+    var i;
+    for (i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === ',' && !/^\s*data:/i.test(buf.trim())) {
+        parts.push(buf);
+        buf = '';
+      } else {
+        buf += ch;
       }
-      var match = trimmed.match(/^(\S+)(\s+.*)?$/);
-      if (!match) {
-        return chunk;
-      }
-      return convertFn(match[1]) + (match[2] || '');
-    }).join(', ');
+    }
+    if (buf) {
+      parts.push(buf);
+    }
+    // Falls data: mit Komma im Payload: oben bricht ggf. falsch –
+    // Absicherung: beginnt der Gesamtwert nach trim mit data:, unverändert.
+    return parts
+      .map(function (chunk) {
+        var trimmed = chunk.trim();
+        if (!trimmed) {
+          return chunk;
+        }
+        if (/^data:/i.test(trimmed)) {
+          return chunk;
+        }
+        var match = trimmed.match(/^(\S+)(\s+.*)?$/);
+        if (!match) {
+          return chunk;
+        }
+        return convertFn(match[1]) + (match[2] || '');
+      })
+      .join(',');
   }
 
   function forEachPathNode(root, fn) {
@@ -382,11 +429,18 @@
       return null;
     }
 
+    var rawPath = parts.path;
+    try {
+      rawPath = decodeURIComponent(rawPath);
+    } catch (err) {
+      /* ungültige Kodierung: Rohpfad behalten */
+    }
+
     var site;
-    if (parts.path.charAt(0) === '/') {
-      site = normalize(parts.path.slice(1));
+    if (rawPath.charAt(0) === '/') {
+      site = normalize(rawPath.slice(1));
     } else {
-      site = resolveFrom(outputPath || 'index.html', parts.path);
+      site = resolveFrom(outputPath || 'index.html', rawPath);
     }
     // resolveFrom kann trailing slash liefern – Dateipfade ohne
     site = String(site).replace(/\/+$/, '');

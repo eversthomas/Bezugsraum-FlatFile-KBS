@@ -32,33 +32,6 @@
     await KBS.fs.ensureDir('dist');
   }
 
-  async function loadPartials() {
-    var partials = {};
-    var partialPaths = {};
-    var missing = [];
-    var entries = [];
-    try {
-      entries = await KBS.fs.list('templates/partials');
-    } catch (err) {
-      return { partials: partials, partialPaths: partialPaths, missing: missing };
-    }
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (e.kind !== 'file' || e.name.slice(-5) !== '.html') {
-        continue;
-      }
-      var name = e.name.slice(0, -5);
-      var path = 'templates/partials/' + e.name;
-      try {
-        partials[name] = await KBS.fs.readText(path);
-        partialPaths[name] = path;
-      } catch (err2) {
-        missing.push(path);
-      }
-    }
-    return { partials: partials, partialPaths: partialPaths, missing: missing };
-  }
-
   function formatError(where, err) {
     return {
       where: where,
@@ -67,41 +40,133 @@
     };
   }
 
+  function isAssetOrMedia(projectPath) {
+    var p = String(projectPath || '');
+    return p.indexOf('assets/') === 0 || p === 'assets' ||
+      p.indexOf('content/media/') === 0 || p === 'content/media';
+  }
+
+  function mediaDisplayPath(projectPath) {
+    var p = String(projectPath || '');
+    if (p.indexOf('content/') === 0) {
+      return p.slice('content/'.length);
+    }
+    return p;
+  }
+
+  /**
+   * Verweise aus gerendertem HTML (alle URL-Attribute inkl. <a href>).
+   * @returns {Array<{ projectPath: string, raw: string }>}
+   */
   function collectRefsFromHtml(html, outputRel) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     var refs = [];
-    var nodes = doc.querySelectorAll('[src], [href], [poster], [srcset]');
+    var nodes = doc.querySelectorAll('[src], [href], [poster], [srcset], [action]');
     for (var i = 0; i < nodes.length; i++) {
       var el = nodes[i];
-      ['src', 'href', 'poster'].forEach(function (attr) {
+      ['src', 'href', 'poster', 'action'].forEach(function (attr) {
         if (!el.hasAttribute(attr)) {
-          return;
-        }
-        if (el.tagName === 'A' && attr === 'href') {
           return;
         }
         var raw = el.getAttribute(attr);
         var proj = KBS.paths.outputToProject(outputRel, raw);
         if (proj) {
-          refs.push(proj);
+          refs.push({ projectPath: proj, raw: raw });
         }
       });
       if (el.hasAttribute('srcset')) {
-        String(el.getAttribute('srcset'))
-          .split(',')
-          .forEach(function (chunk) {
-            var m = chunk.trim().match(/^(\S+)/);
+        var srcset = String(el.getAttribute('srcset'));
+        if (!/^\s*data:/i.test(srcset)) {
+          srcset.split(',').forEach(function (chunk) {
+            var trimmed = chunk.trim();
+            if (!trimmed || /^data:/i.test(trimmed)) {
+              return;
+            }
+            var m = trimmed.match(/^(\S+)/);
             if (!m) {
               return;
             }
-            var proj = KBS.paths.outputToProject(outputRel, m[1]);
-            if (proj) {
-              refs.push(proj);
+            var proj2 = KBS.paths.outputToProject(outputRel, m[1]);
+            if (proj2) {
+              refs.push({ projectPath: proj2, raw: m[1] });
             }
           });
+        }
       }
     }
     return refs;
+  }
+
+  /**
+   * url()-Ziele in CSS-Text → Projektpfade (Query/Anker ignorieren).
+   */
+  function collectRefsFromCss(cssText, cssProjectPath) {
+    var refs = [];
+    var re = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
+    var match;
+    while ((match = re.exec(String(cssText || ''))) !== null) {
+      var raw = match[2].trim();
+      if (!raw || KBS.paths.isExemptUrl(raw)) {
+        continue;
+      }
+      // CSS liegt unter assets/… – Ausgabe-Äquivalent ohne content/-Präfix
+      var outCss = cssProjectPath;
+      if (outCss.indexOf('assets/') === 0) {
+        outCss = outCss;
+      }
+      var proj = KBS.paths.outputToProject(outCss, raw);
+      if (proj) {
+        refs.push({ projectPath: proj, raw: raw });
+      }
+    }
+    return refs;
+  }
+
+  async function listAssetCssFiles() {
+    var out = [];
+    if (!(await KBS.fs.exists('assets'))) {
+      return out;
+    }
+    async function walk(dir) {
+      var entries = await KBS.fs.list(dir);
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        if (e.name.charAt(0) === '.') {
+          continue;
+        }
+        var path = dir + '/' + e.name;
+        if (e.kind === 'directory') {
+          await walk(path);
+        } else if (/\.css$/i.test(e.name)) {
+          out.push(path);
+        }
+      }
+    }
+    await walk('assets');
+    return out;
+  }
+
+  function fieldLabelForMedia(page, schema, projectPath) {
+    if (!page || !schema || !KBS.schema.fieldMap) {
+      return null;
+    }
+    var want = mediaDisplayPath(projectPath);
+    var map = KBS.schema.fieldMap(schema);
+    var ids = Object.keys(map);
+    for (var i = 0; i < ids.length; i++) {
+      var field = map[ids[i]];
+      if (!field || field.type !== 'image') {
+        continue;
+      }
+      var val = page.fields && page.fields[ids[i]];
+      if (val && typeof val === 'object' && val.src) {
+        var src = String(val.src).replace(/^\/+/, '');
+        if (src === want || 'content/' + src === projectPath || src === projectPath) {
+          return field.label || field.id;
+        }
+      }
+    }
+    return null;
   }
 
   async function run(opts) {
@@ -111,6 +176,7 @@
     var warnings = [];
     var errors = [];
     var seenErr = Object.create(null);
+    var seenWarn = Object.create(null);
 
     function pushErr(e) {
       var key = (e.where || '') + '\0' + (e.message || '');
@@ -119,6 +185,15 @@
       }
       seenErr[key] = true;
       errors.push(e);
+    }
+
+    function pushWarn(msg) {
+      var m = String(msg || '');
+      if (!m || seenWarn[m]) {
+        return;
+      }
+      seenWarn[m] = true;
+      warnings.push(m);
     }
 
     progress(onProgress, 'Inhalte werden geprüft …', 0.05);
@@ -132,26 +207,51 @@
       ? await KBS.slugs.listStaticReserved()
       : [];
 
+    // S22: abweichende id – nur Warnung, keine Blockade
     KBS.content.idMismatchesFrom(pages).forEach(function (m) {
+      pushWarn('Datei „' + (m.file || m.id) + '“: ' + m.message);
+    });
+
+    if (globalData && globalData._damaged) {
       pushErr({
-        where: 'Seite „' + m.id + '“',
-        path: 'id',
-        message: m.message
+        where: 'Globale Inhalte',
+        path: 'content/global.json',
+        message: globalData._damageReason || 'global.json ist beschädigt und kann nicht exportiert werden.'
       });
-    });
+    } else {
+      var gResult = KBS.content.validateGlobal(globalData, globalSchema);
+      gResult.errors.forEach(function (e) {
+        pushErr(formatError('Globale Inhalte', e));
+      });
+    }
 
-    var gResult = KBS.content.validateGlobal(globalData, globalSchema);
-    gResult.errors.forEach(function (e) {
-      pushErr(formatError('Globale Inhalte', e));
-    });
-
-    // Nur veröffentlichte Seiten inhaltlich prüfen (SPEC 8)
+    // Nur veröffentlichte Seiten inhaltlich prüfen; Schema erst dann laden (S21)
     for (var i = 0; i < pages.length; i++) {
       var page = pages[i];
-      if (!schemas[page.type]) {
-        schemas[page.type] = await KBS.schema.load(page.type);
+      if (page._damaged) {
+        pushErr({
+          where: 'Seite „' + (page.title || page.id || page._sourceId) + '“',
+          path: page._sourceId ? 'content/pages/' + page._sourceId + '.json' : '',
+          message: page._damageReason || 'Seitendatei ist beschädigt und kann nicht exportiert werden.'
+        });
+        continue;
       }
       if (!KBS.content.isPublished(page)) {
+        continue;
+      }
+      if (!schemas[page.type]) {
+        try {
+          schemas[page.type] = await KBS.schema.load(page.type);
+        } catch (errLoad) {
+          pushErr({
+            where: 'Seite „' + (page.title || page.id) + '“',
+            path: 'schemas/' + page.type + '.json',
+            message: 'Schema fehlt oder ist nicht lesbar: „' + page.type + '“.'
+          });
+          continue;
+        }
+      }
+      if (!schemas[page.type]) {
         continue;
       }
       var result = KBS.content.validatePage(page, schemas[page.type], {
@@ -166,6 +266,9 @@
     // Slug-Eindeutigkeit über ALLE Seiten (auch Entwürfe)
     var slugOwners = Object.create(null);
     pages.forEach(function (p) {
+      if (p._damaged) {
+        return;
+      }
       var slug = String(p.slug || '').trim();
       if (!slug) {
         return;
@@ -197,60 +300,54 @@
       });
     });
 
-    // Format/Reserviert für alle Seiten-Slugs (Kurzcheck)
     if (KBS.slugs) {
+      // Format/Reserviert/static-Kollision nur für veröffentlichte Seiten (N11 / SPEC 8)
       pages.forEach(function (p) {
-        var fmt = KBS.slugs.checkFormat(p.slug);
-        // Leere Slugs und Format nur bei veröffentlichten schon über validatePage;
-        // bei Entwürfen nur Reserviert + Format wenn gesetzt
-        if (!KBS.content.isPublished(p) && p.slug) {
-          var reserved = KBS.slugs.validate(p.slug, {
-            pages: [],
-            reservedExtra: reservedExtra
-          }).filter(function (m) {
-            return /reserviert/.test(m);
-          });
-          reserved.forEach(function (m) {
+        if (p._damaged || !KBS.content.isPublished(p)) {
+          return;
+        }
+        // validatePage prüft das bereits inkl. reservedExtra – hier nur Randfälle absichern
+        var edge = KBS.slugs.checkFormat(p.slug);
+        edge.forEach(function (m) {
+          if (/Leerraum/.test(m)) {
             pushErr({
               where: 'Seite „' + (p.title || p.id) + '“',
               path: 'slug',
               message: m
             });
-          });
-        }
-        fmt.forEach(function (m) {
-          if (/fehlt/.test(m) && !KBS.content.isPublished(p)) {
-            return;
-          }
-          if (!KBS.content.isPublished(p) && /fehlt/.test(m)) {
-            return;
           }
         });
       });
       KBS.slugs.checkIndexRules(pages).forEach(function (m) {
         pushErr({ where: 'Export', path: 'slug', message: m });
       });
+      if (typeof KBS.slugs.checkStaticForbidden === 'function') {
+        var forbidden = await KBS.slugs.checkStaticForbidden();
+        forbidden.forEach(function (m) {
+          pushErr({ where: 'static/', path: 'static', message: m });
+        });
+      }
     }
 
-    if (errors.length) {
-      return { ok: false, errors: errors };
-    }
+    // Kein früher Abbruch: weitere Stufen sammeln weitere Fehler (S11)
 
     progress(onProgress, 'Seiten werden gerendert …', 0.2);
 
-    var packed = await loadPartials();
-    packed.missing.forEach(function (path) {
+    var packed = await KBS.render.loadPartials();
+    (packed.unreadable || []).forEach(function (path) {
       pushErr({
         where: 'Templates',
         path: path,
-        message: 'Partial fehlt: „' + path + '“.'
+        message: 'Partial nicht lesbar: „' + path + '“.'
       });
     });
 
-    var published = pages.filter(KBS.content.isPublished);
+    var published = pages.filter(function (p) {
+      return !p._damaged && KBS.content.isPublished(p);
+    });
     var skippedDrafts = pages
       .filter(function (p) {
-        return !KBS.content.isPublished(p);
+        return !p._damaged && !KBS.content.isPublished(p);
       })
       .map(function (p) {
         return p.id;
@@ -258,6 +355,7 @@
 
     var renderedPages = [];
     var allRefs = [];
+    var seedHtmls = [];
 
     for (var p = 0; p < published.length; p++) {
       var pg = published[p];
@@ -267,7 +365,27 @@
         0.2 + 0.45 * (p / Math.max(published.length, 1))
       );
 
+      if (!schemas[pg.type]) {
+        try {
+          schemas[pg.type] = await KBS.schema.load(pg.type);
+        } catch (err2) {
+          pushErr({
+            where: 'Seite „' + (pg.title || pg.id) + '“',
+            path: 'schemas/' + pg.type + '.json',
+            message: 'Schema fehlt oder ist nicht lesbar: „' + pg.type + '“.'
+          });
+          continue;
+        }
+      }
       var schema = schemas[pg.type];
+      if (!schema || !schema.template) {
+        pushErr({
+          where: 'Seite „' + (pg.title || pg.id) + '“',
+          path: 'template',
+          message: 'Im Schema fehlt der Template-Name.'
+        });
+        continue;
+      }
       var templatePath = 'templates/' + schema.template;
       if (!(await KBS.fs.exists(templatePath))) {
         pushErr({
@@ -278,7 +396,19 @@
         continue;
       }
 
-      var templateHtml = await KBS.fs.readText(templatePath);
+      var templateHtml;
+      try {
+        templateHtml = await KBS.fs.readText(templatePath);
+      } catch (errTpl) {
+        pushErr({
+          where: 'Seite „' + (pg.title || pg.id) + '“',
+          path: templatePath,
+          message: 'Template nicht lesbar: „' + templatePath + '“.'
+        });
+        continue;
+      }
+      seedHtmls.push(templateHtml);
+
       var rendered = KBS.render.page({
         templateHtml: templateHtml,
         templatePath: templatePath,
@@ -291,44 +421,119 @@
       });
 
       (rendered.warnings || []).forEach(function (w) {
-        warnings.push('Seite „' + (pg.title || pg.id) + '“: ' + w);
+        pushWarn('Seite „' + (pg.title || pg.id) + '“: ' + w);
       });
 
       var outRel = KBS.paths.outputPathForPage(pg);
       collectRefsFromHtml(rendered.html, outRel).forEach(function (ref) {
-        allRefs.push(ref);
+        allRefs.push({
+          projectPath: ref.projectPath,
+          raw: ref.raw,
+          page: pg,
+          schema: schema
+        });
       });
 
       renderedPages.push({
         id: pg.id,
         outRel: outRel,
-        html: rendered.html
+        html: rendered.html,
+        page: pg,
+        schema: schema
       });
     }
 
-    if (errors.length) {
-      return { ok: false, errors: errors };
-    }
+    // K7: referenzierte Partials (auch fehlende)
+    Object.keys(packed.partials || {}).forEach(function (name) {
+      seedHtmls.push(packed.partials[name]);
+    });
+    var missingPartials = KBS.render.missingPartialRefs(seedHtmls, packed);
+    missingPartials.forEach(function (name) {
+      pushErr({
+        where: 'Templates',
+        path: 'templates/partials/' + name + '.html',
+        message: 'Partial fehlt: „' + name + '“ (templates/partials/' + name + '.html).'
+      });
+    });
 
     progress(onProgress, 'Dateien werden geprüft …', 0.65);
-    var seenRef = Object.create(null);
-    for (var ri = 0; ri < allRefs.length; ri++) {
-      var ref = allRefs[ri];
-      if (seenRef[ref]) {
-        continue;
-      }
-      seenRef[ref] = true;
-      if (!(await KBS.fs.exists(ref))) {
-        pushErr({
-          where: 'Medien',
-          path: ref,
-          message: 'Referenzierte Datei fehlt: „' + ref + '“.'
+
+    // CSS url() aus assets/
+    try {
+      var cssFiles = await listAssetCssFiles();
+      for (var ci = 0; ci < cssFiles.length; ci++) {
+        var cssPath = cssFiles[ci];
+        var cssText = await KBS.fs.readText(cssPath);
+        collectRefsFromCss(cssText, cssPath).forEach(function (ref) {
+          allRefs.push({
+            projectPath: ref.projectPath,
+            raw: ref.raw,
+            page: null,
+            schema: null,
+            fromCss: cssPath
+          });
         });
       }
+    } catch (errCss) {
+      pushWarn('CSS-Verweise konnten nicht vollständig geprüft werden.');
+    }
+
+    var seenRef = Object.create(null);
+    for (var ri = 0; ri < allRefs.length; ri++) {
+      var item = allRefs[ri];
+      var refPath = item.projectPath;
+      if (seenRef[refPath]) {
+        continue;
+      }
+      seenRef[refPath] = true;
+
+      if (isAssetOrMedia(refPath)) {
+        if (!(await KBS.fs.exists(refPath))) {
+          var where = item.page
+            ? 'Seite „' + (item.page.title || item.page.id) + '“'
+            : item.fromCss
+              ? 'Datei „' + item.fromCss + '“'
+              : 'Medien';
+          var label = fieldLabelForMedia(item.page, item.schema, refPath);
+          var shown = mediaDisplayPath(refPath);
+          var msg = label
+            ? label + ': Datei ' + shown + ' fehlt.'
+            : 'Datei ' + shown + ' fehlt.';
+          pushErr({
+            where: where,
+            path: refPath,
+            message: msg
+          });
+        }
+        continue;
+      }
+
+      // static/: erfüllt wenn Datei unter static/ liegt, sonst Warnung
+      var staticCandidate = 'static/' + refPath;
+      if (await KBS.fs.exists(staticCandidate)) {
+        continue;
+      }
+      // Seiten-URL?
+      var slugGuess = String(refPath).replace(/\/index\.html$/i, '').replace(/\/$/, '');
+      var pageHit = pages.some(function (pg2) {
+        return (
+          !pg2._damaged &&
+          KBS.content.isPublished(pg2) &&
+          String(pg2.slug || '').trim() === slugGuess
+        );
+      });
+      if (pageHit) {
+        continue;
+      }
+      if (slugGuess && !/\.[a-z0-9]+$/i.test(slugGuess)) {
+        pushWarn('Verweis auf Seite „' + slugGuess + '“: keine veröffentlichte Seite mit dieser Adresse.');
+        continue;
+      }
+      pushWarn('Lokaler Verweis ohne Ziel: „' + refPath + '“.');
     }
 
     if (errors.length) {
-      return { ok: false, errors: errors };
+      return { ok: false, errors: errors, warnings: warnings };
     }
 
     progress(onProgress, 'dist/ wird geleert …', 0.75);
@@ -346,7 +551,6 @@
       filesWritten.push('dist/media/');
     }
     if (await KBS.fs.exists('static')) {
-      // static/ → Stamm von dist/, inkl. .htaccess, ohne .DS_Store
       var staticEntries = await KBS.fs.list('static');
       for (var si = 0; si < staticEntries.length; si++) {
         var se = staticEntries[si];
@@ -368,17 +572,17 @@
 
     var exportedPages = [];
     for (var r = 0; r < renderedPages.length; r++) {
-      var item = renderedPages[r];
-      var outPath = 'dist/' + item.outRel;
+      var itemOut = renderedPages[r];
+      var outPath = 'dist/' + itemOut.outRel;
       assertUnderDist(outPath);
       var dir = KBS.paths.dirname(outPath);
       if (dir) {
         assertUnderDist(dir);
         await KBS.fs.ensureDir(dir);
       }
-      await KBS.fs.writeText(outPath, item.html);
+      await KBS.fs.writeText(outPath, itemOut.html);
       filesWritten.push(outPath);
-      exportedPages.push(item.id);
+      exportedPages.push(itemOut.id);
     }
 
     progress(onProgress, 'Export fertig.', 1);

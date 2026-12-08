@@ -435,9 +435,10 @@
 
       if (!result.ok) {
         var lines = (result.errors || []).map(function (e) {
-          return (e.where ? e.where + ': ' : '') + (e.message || String(e));
+          var head = e.where ? e.where + ' – ' : '';
+          return '• ' + head + (e.message || String(e));
         });
-        // S11: alle Fehler lesbar, ohne technische Pfade, ohne Kürzen
+        // S11: vollständige Liste mit Seitentitel und Feld-Label
         KBS.admin.shell.setStatus(
           state.ui,
           'Export abgebrochen – ' + lines.length + ' Fehler:\n' + lines.join('\n'),
@@ -454,7 +455,6 @@
         summary += ' Entwürfe übersprungen: ' + result.skippedDrafts.join(', ') + '.';
       }
       if (result.warnings && result.warnings.length) {
-        // S11 / 7.4a: Warnungen inhaltlich nennen, nicht nur zählen
         summary +=
           '\nWarnungen:\n' +
           result.warnings.map(function (w) {

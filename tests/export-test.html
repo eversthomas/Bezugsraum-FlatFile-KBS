@@ -344,6 +344,188 @@
             (badSlug.errors || []).some(function (e) { return /Bindestrich|Adresse|Slug|slug/i.test(e.message); }),
           JSON.stringify(badSlug.errors)
         );
+
+        // K6: Favicon in static/ blockiert nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><head><link rel="icon" href="/favicon.ico"></head>' +
+            '<body><p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'static/favicon.ico': 'ICO'
+        })));
+        var fav = await KBS.export.run();
+        assert('K6 favicon static ok', fav.ok === true, JSON.stringify(fav.errors));
+
+        // K6: fehlendes PDF unter media/ über <a href> blockiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><a href="../content/media/weg.pdf">x</a>' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } })
+        })));
+        var pdfMiss = await KBS.export.run();
+        assert(
+          'K6 media-Link fehlt',
+          pdfMiss.ok === false &&
+            (pdfMiss.errors || []).some(function (e) { return /weg\.pdf|media/.test(e.message); }),
+          JSON.stringify(pdfMiss.errors)
+        );
+
+        // K6: Prozent-Kodierung
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><img src="../assets/mein%20logo.svg">' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'assets/mein logo.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        })));
+        var pct = await KBS.export.run();
+        assert('K6 Prozent-Kodierung', pct.ok === true, JSON.stringify(pct.errors));
+
+        // N2: data:-srcset bricht Export nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body>' +
+            '<img src="../assets/x.svg" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACw=">' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'assets/x.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        })));
+        var dataSrcset = await KBS.export.run();
+        assert('N2 data-srcset', dataSrcset.ok === true, JSON.stringify(dataSrcset.errors));
+
+        // K7: fehlendes Partial blockiert, dist bleibt
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><div data-partial="gibtsnicht"></div>' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'dist/index.html': '<html><body>ALT-PARTIAL</body></html>'
+        })));
+        var missPartial = await KBS.export.run();
+        var oldPartial = await KBS.fs.readText('dist/index.html');
+        assert('K7 Partial fehlt', missPartial.ok === false, JSON.stringify(missPartial.errors));
+        assert('K7 dist bleibt', /ALT-PARTIAL/.test(oldPartial), oldPartial.slice(0, 80));
+
+        // S21: Entwurf ohne Schema ok
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/neu.json': pg('neu', {
+            type: 'neu',
+            slug: 'neu',
+            status: 'draft',
+            order: 2,
+            fields: {}
+          })
+        })));
+        var draftNoSchema = await KBS.export.run();
+        assert('S21 Entwurf ohne Schema', draftNoSchema.ok === true, JSON.stringify(draftNoSchema.errors));
+
+        // S22: abweichende id als Entwurf blockiert nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/kopie.json': pg('orig', {
+            slug: 'kopie',
+            status: 'draft',
+            order: 2,
+            fields: { t: 'x' }
+          })
+        })));
+        var idDraft = await KBS.export.run();
+        assert('S22 id-Abweichung Entwurf', idDraft.ok === true, JSON.stringify(idDraft.errors));
+        assert(
+          'S22 id-Warnung',
+          (idDraft.warnings || []).some(function (w) { return /weicht|id/i.test(w); }),
+          JSON.stringify(idDraft.warnings)
+        );
+
+        // S26: static/kontakt.pdf + Seite kontakt ok; static/assets blockiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/b.json': pg('b', { slug: 'kontakt', order: 2, fields: { t: 'ok' } }),
+          'static/kontakt.pdf': '%PDF'
+        })));
+        var pdfOk = await KBS.export.run();
+        assert('S26 kontakt.pdf + Seite', pdfOk.ok === true, JSON.stringify(pdfOk.errors));
+
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'static/assets/x.css': 'body{}'
+        })));
+        var staticAssets = await KBS.export.run();
+        assert(
+          'S26 static/assets blockiert',
+          staticAssets.ok === false &&
+            (staticAssets.errors || []).some(function (e) { return /static/i.test(e.message) && /assets/i.test(e.message); }),
+          JSON.stringify(staticAssets.errors)
+        );
+
+        // S27: Repeater unpassend blockiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'schemas/s.json': {
+            type: 's',
+            template: 's.html',
+            groups: [{ fields: [
+              { id: 't', type: 'text', label: 'T' },
+              { id: 'r', type: 'repeater', label: 'R', required: true, fields: [
+                { id: 'x', type: 'text', label: 'X' }
+              ] }
+            ] }]
+          },
+          'content/pages/a.json': pg('a', {
+            slug: 'index',
+            fields: { t: 'ok', r: 'kaputt' }
+          })
+        })));
+        var rep = await KBS.export.run();
+        assert(
+          'S27 Repeater unpassend',
+          rep.ok === false &&
+            (rep.errors || []).some(function (e) { return /Liste|R/.test(e.message); }),
+          JSON.stringify(rep.errors)
+        );
+
+        // S11: Pflichtfeld + fehlendes Bild → beide Meldungen; mit Label
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'schemas/s.json': {
+            type: 's',
+            template: 's.html',
+            groups: [{ fields: [
+              { id: 't', type: 'text', label: 'Titelzeile', required: true },
+              { id: 'b', type: 'image', label: 'Hero' }
+            ] }]
+          },
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><img data-image="b" src="x"><p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', {
+            slug: 'index',
+            title: 'Startseite',
+            fields: { t: '', b: { src: 'media/fehlt.jpg', alt: 'x' } }
+          })
+        })));
+        var both = await KBS.export.run();
+        var bothMsg = (both.errors || []).map(function (e) {
+          return (e.where || '') + ' ' + (e.message || '');
+        }).join(' || ');
+        assert('S11 mehrere Fehler', both.ok === false && (both.errors || []).length >= 2, bothMsg);
+        assert(
+          'S11 Label/Titel',
+          /Startseite/.test(bothMsg) && (/Titelzeile|Hero|fehlt/.test(bothMsg)),
+          bothMsg
+        );
+
+        // N11: Entwurf mit reserviertem Slug blockiert nicht (nur Eindeutigkeit)
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/d.json': pg('d', {
+            slug: 'assets',
+            status: 'draft',
+            order: 2,
+            fields: { t: 'x' }
+          })
+        })));
+        var draftReserved = await KBS.export.run();
+        assert('N11 Entwurf reserviert ok', draftReserved.ok === true, JSON.stringify(draftReserved.errors));
       }
 
       async function runBeispielCompare() {

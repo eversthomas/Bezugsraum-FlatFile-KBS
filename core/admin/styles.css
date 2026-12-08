@@ -151,6 +151,7 @@ a:focus-visible {
   background: var(--paper);
   color: var(--muted);
   min-height: 1.9rem;
+  white-space: pre-line;
 }
 
 .kbs-status.is-ok { color: var(--ok); background: #e8f5ec; }

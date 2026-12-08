@@ -351,9 +351,100 @@
     };
   }
 
+  /**
+   * data-partial-Namen aus HTML sammeln (ohne zu rendern).
+   * @returns {string[]}
+   */
+  function collectPartialNames(html) {
+    var names = [];
+    var seen = Object.create(null);
+    String(html || '').replace(
+      /data-partial\s*=\s*(["'])([^"']+)\1/gi,
+      function (_, _q, name) {
+        if (name && !seen[name]) {
+          seen[name] = true;
+          names.push(name);
+        }
+        return _;
+      }
+    );
+    return names;
+  }
+
+  /**
+   * Alle Partials aus templates/partials/ laden (gemeinsam für Export, Vorschau, Tests).
+   * @returns {Promise<{ partials: Object, partialPaths: Object, unreadable: string[] }>}
+   */
+  async function loadPartials() {
+    var partials = {};
+    var partialPaths = {};
+    var unreadable = [];
+    var entries = [];
+    try {
+      entries = await KBS.fs.list('templates/partials');
+    } catch (err) {
+      return { partials: partials, partialPaths: partialPaths, unreadable: unreadable };
+    }
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e.kind !== 'file' || e.name.slice(-5) !== '.html') {
+        continue;
+      }
+      var name = e.name.slice(0, -5);
+      var path = 'templates/partials/' + e.name;
+      try {
+        partials[name] = await KBS.fs.readText(path);
+        partialPaths[name] = path;
+      } catch (err2) {
+        unreadable.push(path);
+      }
+    }
+    return { partials: partials, partialPaths: partialPaths, unreadable: unreadable };
+  }
+
+  /**
+   * Referenzen in Templates/Partials auflösen; fehlende Namen melden.
+   * @param {string[]} seedHtmls
+   * @param {{ partials: Object, partialPaths: Object }} packed
+   * @returns {string[]} fehlende Partial-Namen
+   */
+  function missingPartialRefs(seedHtmls, packed) {
+    var partials = (packed && packed.partials) || {};
+    var queue = [];
+    var seen = Object.create(null);
+    var missing = [];
+    (seedHtmls || []).forEach(function (html) {
+      collectPartialNames(html).forEach(function (n) {
+        if (!seen[n]) {
+          seen[n] = true;
+          queue.push(n);
+        }
+      });
+    });
+    while (queue.length) {
+      var name = queue.shift();
+      if (!Object.prototype.hasOwnProperty.call(partials, name)) {
+        if (missing.indexOf(name) === -1) {
+          missing.push(name);
+        }
+        continue;
+      }
+      collectPartialNames(partials[name]).forEach(function (n) {
+        if (!seen[n]) {
+          seen[n] = true;
+          queue.push(n);
+        }
+      });
+    }
+    return missing;
+  }
+
   KBS.render = {
     page: page,
     lookup: lookup,
-    buildNav: buildNav
+    buildNav: buildNav,
+    loadPartials: loadPartials,
+    collectPartialNames: collectPartialNames,
+    missingPartialRefs: missingPartialRefs
   };
 })(window.KBS);

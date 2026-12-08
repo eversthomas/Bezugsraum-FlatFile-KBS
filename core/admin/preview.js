@@ -203,24 +203,8 @@
   }
 
   function projectPathFromCssUrl(ref, cssProjectPath) {
-    var trimmed = String(ref || '').trim();
-    if (!trimmed || KBS.paths.isExemptUrl(trimmed) || trimmed.indexOf('data:') === 0) {
-      return null;
-    }
-    var siteFromCss;
-    if (trimmed.charAt(0) === '/') {
-      siteFromCss = KBS.paths.normalize(trimmed.slice(1));
-    } else {
-      siteFromCss = KBS.paths.resolveFrom(cssProjectPath, trimmed);
-    }
-    siteFromCss = String(siteFromCss).replace(/\/+$/, '');
-    if (!siteFromCss) {
-      return null;
-    }
-    if (siteFromCss.indexOf('media/') === 0) {
-      return 'content/' + siteFromCss;
-    }
-    return siteFromCss;
+    // Eine Zuordnung mit Export: Query/Anker und media/ über outputToProject (N6 / SPEC 8a)
+    return KBS.paths.outputToProject(cssProjectPath, ref);
   }
 
   async function rewriteCssUrlsToData(cssText, cssProjectPath) {
@@ -248,25 +232,7 @@
   }
 
   async function loadPartials() {
-    var partials = {};
-    var partialPaths = {};
-    var entries = [];
-    try {
-      entries = await KBS.fs.list('templates/partials');
-    } catch (err) {
-      return { partials: partials, partialPaths: partialPaths };
-    }
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (e.kind !== 'file' || e.name.slice(-5) !== '.html') {
-        continue;
-      }
-      var name = e.name.slice(0, -5);
-      var path = 'templates/partials/' + e.name;
-      partials[name] = await KBS.fs.readText(path);
-      partialPaths[name] = path;
-    }
-    return { partials: partials, partialPaths: partialPaths };
+    return KBS.render.loadPartials();
   }
 
   /**

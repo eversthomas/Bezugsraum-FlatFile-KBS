@@ -200,11 +200,19 @@
         var v3 = KBS.content.validatePage(badImg, seiteSchema);
         assert('R4-K2 optionales Bild leer ok', v3.errors.length === 0, v3.errors.map(function (e) { return e.message; }).join(';'));
 
-        // Repeater: kein Stub → keine Tiefenfehler, Wert bleibt
+        // Repeater: gültige Liste ok; unpassender Wert Fehler (S27)
         var withRep = JSON.parse(JSON.stringify(page));
         withRep.fields.leistungen = [{ titel: 'A' }];
         var v4 = KBS.content.validatePage(withRep, seiteSchema);
-        assert('repeater unbehandelt', v4.errors.length === 0);
+        assert('repeater Liste ok', v4.errors.length === 0);
+        var badRep = JSON.parse(JSON.stringify(page));
+        badRep.fields.leistungen = 'kaputt';
+        var v4b = KBS.content.validatePage(badRep, seiteSchema);
+        assert(
+          'S27 repeater unpassend',
+          v4b.errors.some(function (e) { return /Liste/.test(e.message); }),
+          v4b.errors.map(function (e) { return e.message; }).join(';')
+        );
 
         // Speichern trotz Fehler
         emptyReq.fields.kopf_headline = '';

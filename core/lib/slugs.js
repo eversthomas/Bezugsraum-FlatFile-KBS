@@ -17,6 +17,12 @@
       .replace(/[öÖ]/g, 'oe')
       .replace(/[üÜ]/g, 'ue')
       .replace(/ß/g, 'ss')
+      .replace(/[æÆ]/g, 'ae')
+      .replace(/[œŒ]/g, 'oe')
+      .replace(/[øØ]/g, 'o')
+      .replace(/[łŁ]/g, 'l')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 60)
@@ -29,7 +35,11 @@
    */
   function checkFormat(slug) {
     var msgs = [];
-    var s = String(slug == null ? '' : slug).trim();
+    var raw = String(slug == null ? '' : slug);
+    if (raw !== raw.trim()) {
+      msgs.push('Die Adresse darf keinen Leerraum am Rand haben.');
+    }
+    var s = raw.trim();
     if (!s) {
       msgs.push('Die Adresse (Slug) fehlt noch.');
       return msgs;
@@ -58,19 +68,15 @@
       return msgs;
     }
 
-    var reserved = FIXED_RESERVED.slice();
-    // index ist als Startseiten-Slug erlaubt, aber reserviert gegen Kollision mit Ordnern außer als index selbst
-    reserved = reserved.filter(function (r) {
-      return r !== 'index';
-    });
-    reserved.push('assets', 'media');
+    var reserved = ['assets', 'media'];
     (opts.reservedExtra || []).forEach(function (n) {
-      if (n && reserved.indexOf(n) === -1) {
-        reserved.push(n);
+      var low = String(n || '').toLowerCase();
+      if (low && reserved.indexOf(low) === -1) {
+        reserved.push(low);
       }
     });
 
-    if (reserved.indexOf(s) !== -1) {
+    if (reserved.indexOf(s.toLowerCase()) !== -1) {
       msgs.push('Die Adresse „' + s + '“ ist reserviert.');
     }
 
@@ -124,7 +130,9 @@
   }
 
   /**
-   * Namen in static/ (Dateien und Ordner, ohne .DS_Store) als reservierte Slugs.
+   * Namen in static/, die mit Slugs kollidieren (SPEC 6.1a / S26):
+   * nur exakter Name (Ordner oder Datei), ohne Stem aus Endungen.
+   * Groß-/Kleinschreibung wird ignoriert.
    */
   async function listStaticReserved() {
     var names = [];
@@ -137,13 +145,9 @@
         if (e.name === '.DS_Store') {
           return;
         }
-        // Dateiname ohne Endung und ganzer Name
-        names.push(e.name);
-        if (e.kind === 'file') {
-          var stem = e.name.replace(/\.[^.]+$/, '');
-          if (stem && stem !== e.name && names.indexOf(stem) === -1) {
-            names.push(stem);
-          }
+        var low = String(e.name).toLowerCase();
+        if (names.indexOf(low) === -1) {
+          names.push(low);
         }
       });
     } catch (err) {
@@ -152,12 +156,43 @@
     return names;
   }
 
+  /**
+   * static/ darf in der obersten Ebene weder assets/, media/ noch index.html enthalten.
+   * @returns {Promise<string[]>} Meldungen inkl. Dateiname
+   */
+  async function checkStaticForbidden() {
+    var msgs = [];
+    if (!(await KBS.fs.exists('static'))) {
+      return msgs;
+    }
+    try {
+      var entries = await KBS.fs.list('static');
+      entries.forEach(function (e) {
+        var low = String(e.name).toLowerCase();
+        if (e.kind === 'directory' && (low === 'assets' || low === 'media')) {
+          msgs.push(
+            'static/ darf „' + e.name + '/“ nicht enthalten (kollidiert mit dem Export).'
+          );
+        }
+        if (e.kind === 'file' && low === 'index.html') {
+          msgs.push(
+            'static/ darf „' + e.name + '“ nicht enthalten (kollidiert mit der Startseite).'
+          );
+        }
+      });
+    } catch (err) {
+      /* ignore */
+    }
+    return msgs;
+  }
+
   KBS.slugs = {
     slugifyTitle: slugifyTitle,
     checkFormat: checkFormat,
     validate: validate,
     checkIndexRules: checkIndexRules,
     listStaticReserved: listStaticReserved,
+    checkStaticForbidden: checkStaticForbidden,
     FIXED_RESERVED: FIXED_RESERVED.slice()
   };
 })(typeof window !== 'undefined' ? window.KBS : null);

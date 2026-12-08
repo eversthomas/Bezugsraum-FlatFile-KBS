@@ -322,19 +322,7 @@
       }
 
       async function loadPartials() {
-        var entries = await KBS.fs.list('templates/partials');
-        var partials = {};
-        var partialPaths = {};
-        for (var i = 0; i < entries.length; i++) {
-          var e = entries[i];
-          if (e.kind !== 'file' || !/\.html$/i.test(e.name)) {
-            continue;
-          }
-          var name = e.name.replace(/\.html$/i, '');
-          partials[name] = await KBS.fs.readText('templates/partials/' + e.name);
-          partialPaths[name] = 'templates/partials/' + e.name;
-        }
-        return { partials: partials, partialPaths: partialPaths };
+        return KBS.render.loadPartials();
       }
 
       async function templateForPage(page) {

@@ -36,6 +36,7 @@
   <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/directives/field.js"></script>
   <script src="../core/lib/directives/html.js"></script>
   <script src="../core/lib/directives/image.js"></script>
@@ -417,6 +418,36 @@
           'outputToProject https',
           KBS.paths.outputToProject('index.html', 'https://example.com/x') === null
         );
+        assert(
+          'N6 outputToProject query/hash',
+          KBS.paths.outputToProject('assets/style.css', 'f.woff?#iefix') === 'assets/f.woff',
+          String(KBS.paths.outputToProject('assets/style.css', 'f.woff?#iefix'))
+        );
+        assert(
+          'N6 percent',
+          KBS.paths.outputToProject('index.html', 'assets/mein%20logo.svg') === 'assets/mein logo.svg'
+        );
+      })();
+
+      // N2: data:-srcset bleibt
+      (function () {
+        var data = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+        var res = r('<img src="../assets/x.svg" srcset="' + data + '">', {}, { slug: 'index' });
+        var img = res.doc.querySelector('img');
+        assert('N2 data-srcset erhalten', img && img.getAttribute('srcset') === data, img && img.getAttribute('srcset'));
+      })();
+
+      // N3: ./#top → #top; .. nicht leer
+      (function () {
+        var a1 = r('<a href="./#top">x</a>', {}, { slug: 'ueber-uns' }).doc.querySelector('a');
+        assert('N3 ./#top', a1.getAttribute('href') === '#top', a1.getAttribute('href'));
+        var a2 = r('<a href="..">x</a>', {}, { slug: 'ueber-uns' }).doc.querySelector('a');
+        assert('N3 href=..', a2.getAttribute('href') === '../', a2.getAttribute('href'));
+      })();
+
+      // S25: Leerzeichen am Slug-Rand
+      (function () {
+        assert('S25 Rand-Leerraum', KBS.slugs.checkFormat(' a ').length > 0);
       })();
 
       summaryEl.textContent = failed === 0
