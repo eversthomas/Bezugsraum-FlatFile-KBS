@@ -1,0 +1,15 @@
+{
+  "id": "impressum",
+  "type": "seite",
+  "title": "Impressum",
+  "slug": "impressum",
+  "description": "",
+  "parent": null,
+  "order": 13,
+  "inMenu": true,
+  "status": "draft",
+  "fields": {
+    "kopf_headline": "Impressum",
+    "inhalt_text": "cw vq ergve gsg se ghs veg"
+  }
+}
