@@ -187,6 +187,21 @@
       var tree = KBS.admin.pages.buildTree([pg('a', { parent: 'gibtsnicht' })]);
       assert('R4-S6 unbekannter parent', tree.length === 1, 'len=' + tree.length);
 
+      // S6: Zyklus a↔b mit Kind c – alle drei sichtbar
+      var cycle = KBS.admin.pages.buildTree([
+        pg('a', { parent: 'b', order: 1 }),
+        pg('b', { parent: 'a', order: 2 }),
+        pg('c', { parent: 'a', order: 3 })
+      ]);
+      assert(
+        'S6 Zyklus alle sichtbar',
+        cycle.length === 3 &&
+          cycle.every(function (row) {
+            return row.page && row.page.id;
+          }),
+        'len=' + cycle.length
+      );
+
       // R4-S5 id≠Datei
       KBS.fs.attachRoot(KBS.testFs.createRoot({
         'content/pages/kontakt.json': pg('contact', { title: 'Kontakt', slug: 'kontakt' })

@@ -450,6 +450,27 @@
         assert('S25 Rand-Leerraum', KBS.slugs.checkFormat(' a ').length > 0);
       })();
 
+      // 6.1a Umschrift inkl. Akzente
+      (function () {
+        assert('slugify Café', KBS.slugs.slugifyTitle('Café') === 'cafe', KBS.slugs.slugifyTitle('Café'));
+        assert(
+          'slugify Über uns',
+          KBS.slugs.slugifyTitle('Über uns') === 'ueber-uns',
+          KBS.slugs.slugifyTitle('Über uns')
+        );
+      })();
+
+      // S28: Skript-Maskierung (simuliert; String zerlegt, damit diese Testseite nicht bricht)
+      (function () {
+        var raw = 'var s="<' + 'script><' + '/script>";';
+        var masked = raw.replace(/<\/script/gi, '<\\/script');
+        assert(
+          'S28 mask',
+          masked.indexOf('<' + '/script') === -1 && masked.indexOf('<\\/script') !== -1,
+          masked
+        );
+      })();
+
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';

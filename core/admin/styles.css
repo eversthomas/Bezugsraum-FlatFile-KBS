@@ -325,6 +325,21 @@ a:focus-visible {
   font-weight: 500;
 }
 
+.kbs-slug-suggest {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: 0.85rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+  border-radius: 4px;
+}
+.kbs-slug-suggest:hover {
+  border-color: var(--ink);
+}
+
 .kbs-slug-note {
   margin: 0.35rem 0 0;
   font-size: 0.85rem;

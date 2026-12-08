@@ -122,12 +122,17 @@
       var slugInput = document.createElement('input');
       slugInput.type = 'text';
       slugInput.value = data.slug || '';
-      var isIndex = String(data.slug || '') === 'index';
-      slugInput.disabled = readOnly || isIndex;
+      // N13: index nur sperren, wenn eindeutig genau eine index-Seite
+      var indexCount = allPages.filter(function (p) {
+        return String(p.slug || '').trim() === 'index';
+      }).length;
+      var isIndexLocked =
+        String(data.slug || '').trim() === 'index' && indexCount === 1;
+      slugInput.disabled = readOnly || isIndexLocked;
       var slugWrap = metaField(
         'slug',
         'Adresse (Slug) *',
-        isIndex
+        isIndexLocked
           ? 'Die Startseite hat fest die Adresse „index“.'
           : 'Teil der URL. Die Startseite verwendet „index“.',
         slugInput
@@ -139,6 +144,21 @@
         'Wenn Sie die Adresse ändern, ändert sich die öffentliche URL dieser Seite.';
       slugWrap.root.appendChild(slugNote);
       var initialSlug = data.slug || '';
+      if (!isIndexLocked && !readOnly && KBS.slugs && typeof KBS.slugs.slugifyTitle === 'function') {
+        var suggestBtn = document.createElement('button');
+        suggestBtn.type = 'button';
+        suggestBtn.className = 'kbs-slug-suggest';
+        suggestBtn.textContent = 'Aus Titel übernehmen';
+        suggestBtn.addEventListener('click', function () {
+          var next = KBS.slugs.slugifyTitle(titleInput.value || '');
+          if (next) {
+            slugInput.value = next;
+            slugNote.hidden = slugInput.value === initialSlug;
+            onChange();
+          }
+        });
+        slugWrap.control.appendChild(suggestBtn);
+      }
       slugInput.addEventListener('input', function () {
         slugNote.hidden = slugInput.value === initialSlug;
         onChange();
@@ -383,11 +403,8 @@
           }
           var ft = KBS.fieldtypes.get(item.field.type);
           var val = ft.read(item.el);
-          if (item.field.type === 'image' && (val == null || KBS.isEmpty(val))) {
-            delete gOut.fields[item.field.id];
-          } else {
-            gOut.fields[item.field.id] = val;
-          }
+          // Leere optionale Bilder normalisiert content.save* – Formular kennt keine Typnamen (S17)
+          gOut.fields[item.field.id] = val;
         });
         orphans.forEach(function (id) {
           gOut.fields[id] = fields[id];
@@ -420,9 +437,7 @@
         }
         var ft = KBS.fieldtypes.get(item.field.type);
         var val = ft.read(item.el);
-        if (item.field.type === 'image' && (val == null || KBS.isEmpty(val))) {
-          delete page.fields[item.field.id];
-        } else if (
+        if (
           !Object.prototype.hasOwnProperty.call(data.fields || {}, item.field.id) &&
           (val === '' || val == null)
         ) {

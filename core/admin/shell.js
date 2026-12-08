@@ -135,16 +135,27 @@
 
   function setDirty(ui, dirty) {
     ui.dirtyEl.hidden = !dirty;
+    // N9: während Export Speichern nicht wieder aktivieren
+    if (ui.app && ui.app.classList.contains('is-exporting')) {
+      return;
+    }
     ui.saveBtn.disabled = false;
   }
 
+  var dialogOpen = false;
+
   /**
    * Dialog mit benannten Knöpfen (SPEC 8a).
+   * Es ist immer höchstens ein Dialog offen (N14).
    * @param {string} message
    * @param {Array<{ id: string, label: string, primary?: boolean }>} actions
    * @returns {Promise<string>} id des gewählten Knopfs
    */
   function confirmChoices(message, actions) {
+    if (dialogOpen) {
+      return Promise.resolve('cancel');
+    }
+    dialogOpen = true;
     return new Promise(function (resolve) {
       var overlay = document.createElement('div');
       overlay.className = 'kbs-dialog-overlay';
@@ -165,7 +176,10 @@
           btn.className = 'primary';
         }
         btn.addEventListener('click', function () {
-          document.body.removeChild(overlay);
+          if (overlay.parentNode) {
+            document.body.removeChild(overlay);
+          }
+          dialogOpen = false;
           resolve(a.id);
         });
         row.appendChild(btn);

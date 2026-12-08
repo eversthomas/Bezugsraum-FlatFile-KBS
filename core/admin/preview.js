@@ -8,10 +8,13 @@
   KBS.admin = KBS.admin || {};
 
   /**
-   * Cache: projectPath → { dataUrl, size, lastModified }
-   * Bleibt über Vorschau-Updates erhalten; neu nur bei geänderter Datei.
+   * Cache: projectPath → { dataUrl, size, lastModified, bytes }
+   * LRU, Richtwert 50 MB (SPEC 8a / S15).
    */
   var dataCache = Object.create(null);
+  var dataCacheOrder = [];
+  var dataCacheBytes = 0;
+  var DATA_CACHE_MAX_BYTES = 50 * 1024 * 1024;
 
   function mimeFromPath(path, fallback) {
     var lower = String(path || '').toLowerCase();
@@ -86,12 +89,44 @@
    * data:-URL für Projektdatei, mit Cache nach size + lastModified.
    * @returns {Promise<string|null>}
    */
+  function touchDataCache(path) {
+    var idx = dataCacheOrder.indexOf(path);
+    if (idx !== -1) {
+      dataCacheOrder.splice(idx, 1);
+    }
+    dataCacheOrder.push(path);
+  }
+
+  function rememberDataCache(path, entry) {
+    var prev = dataCache[path];
+    if (prev && prev.bytes) {
+      dataCacheBytes -= prev.bytes;
+    }
+    dataCache[path] = entry;
+    touchDataCache(path);
+    dataCacheBytes += entry.bytes || 0;
+    while (dataCacheBytes > DATA_CACHE_MAX_BYTES && dataCacheOrder.length > 1) {
+      var old = dataCacheOrder.shift();
+      if (old === path) {
+        dataCacheOrder.push(old);
+        break;
+      }
+      if (dataCache[old]) {
+        dataCacheBytes -= dataCache[old].bytes || 0;
+        delete dataCache[old];
+      }
+    }
+  }
+
   async function dataUrlForProjectPath(projectPath) {
     if (!projectPath) {
       return null;
     }
     if (!(await KBS.fs.exists(projectPath))) {
-      delete dataCache[projectPath];
+      if (dataCache[projectPath]) {
+        dataCacheBytes -= dataCache[projectPath].bytes || 0;
+        delete dataCache[projectPath];
+      }
       return null;
     }
     var meta = await KBS.fs.stat(projectPath);
@@ -102,16 +137,18 @@
       cached.lastModified === meta.lastModified &&
       cached.dataUrl
     ) {
+      touchDataCache(projectPath);
       return cached.dataUrl;
     }
     var blob = await KBS.fs.readBlob(projectPath);
     var mime = mimeFromPath(projectPath, meta.type || blob.type || '');
     var dataUrl = await blobToDataUrl(blob, mime);
-    dataCache[projectPath] = {
+    rememberDataCache(projectPath, {
       dataUrl: dataUrl,
       size: meta.size,
-      lastModified: meta.lastModified
-    };
+      lastModified: meta.lastModified,
+      bytes: dataUrl ? dataUrl.length : 0
+    });
     return dataUrl;
   }
 
@@ -207,7 +244,7 @@
     return KBS.paths.outputToProject(cssProjectPath, ref);
   }
 
-  async function rewriteCssUrlsToData(cssText, cssProjectPath) {
+  async function rewriteCssUrlsToData(cssText, cssProjectPath, warnings) {
     var re = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
     var matches = [];
     var match;
@@ -223,9 +260,14 @@
         continue;
       }
       seen[item.raw] = true;
-      var dataUrl = await dataUrlForProjectPath(projectPath);
+      // S15: Bilder aus CSS ebenfalls verkleinern
+      var dataUrl = /^image\//.test(mimeFromPath(projectPath, ''))
+        ? await previewImageUrl(projectPath)
+        : await dataUrlForProjectPath(projectPath);
+      if (!dataUrl && warnings) {
+        warnings.push('Datei in CSS nicht ladbar: ' + projectPath);
+      }
       var repl = dataUrl ? 'url("' + dataUrl + '")' : 'url("")';
-      // alle gleichen Rohvorkommen ersetzen
       out = out.split(item.raw).join(repl);
     }
     return out;
@@ -257,7 +299,7 @@
       var cssText;
       try {
         cssText = await KBS.fs.readText(cssPath);
-        cssText = await rewriteCssUrlsToData(cssText, cssPath);
+        cssText = await rewriteCssUrlsToData(cssText, cssPath, warnings);
       } catch (err) {
         warnings.push('Stylesheet nicht ladbar: ' + cssPath);
         link.parentNode.removeChild(link);
@@ -293,6 +335,8 @@
         script.parentNode.removeChild(script);
         continue;
       }
+      // S28: </script im Quelltext maskieren, sonst zerbricht srcdoc
+      jsText = String(jsText).replace(/<\/script/gi, '<\\/script');
       var inline = doc.createElement('script');
       inline.setAttribute('data-kbs-from', jsPath);
       if (script.hasAttribute('type')) {
@@ -325,6 +369,9 @@
       var dataUrl = await previewImageUrl(projectPath);
       if (dataUrl) {
         el.setAttribute(attr, dataUrl);
+      } else {
+        // S13: fehlende Bilder nennen
+        warnings.push('Bild nicht ladbar: ' + projectPath);
       }
     }
 
@@ -457,6 +504,8 @@
     /** Test-/Debug-Helfer */
     _clearCache: function () {
       dataCache = Object.create(null);
+      dataCacheOrder = [];
+      dataCacheBytes = 0;
       previewImgCache = Object.create(null);
       previewImgOrder = [];
     },

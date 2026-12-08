@@ -1,6 +1,6 @@
 /**
  * KBS.admin.media – Bild-Upload (SPEC 6.3).
- * SVG/GIF unverändert; Transparenz → PNG, sonst JPG.
+ * SVG bereinigt; GIF/WebP/AVIF unverändert; Transparenz → PNG, sonst JPG.
  */
 (function (KBS) {
   'use strict';
@@ -22,6 +22,12 @@
       .replace(/[öÖ]/g, 'oe')
       .replace(/[üÜ]/g, 'ue')
       .replace(/ß/g, 'ss')
+      .replace(/[æÆ]/g, 'ae')
+      .replace(/[œŒ]/g, 'oe')
+      .replace(/[øØ]/g, 'o')
+      .replace(/[łŁ]/g, 'l')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     return base || 'bild';
@@ -47,6 +53,14 @@
     return /image\/gif/i.test(file.type) || /\.gif$/i.test(file.name || '');
   }
 
+  function isPassThroughRaster(file) {
+    // SPEC 6.3: WebP/AVIF unverändert (Animation / Effizienz)
+    return (
+      /image\/(webp|avif)/i.test(file.type) ||
+      /\.(webp|avif)$/i.test(file.name || '')
+    );
+  }
+
   function canvasHasAlpha(ctx, w, h) {
     try {
       var data = ctx.getImageData(0, 0, w, h).data;
@@ -59,6 +73,43 @@
       return true;
     }
     return false;
+  }
+
+  /**
+   * SVG bereinigen: script, on*-Attribute, javascript:-URLs entfernen.
+   */
+  async function sanitizeSvgBlob(file) {
+    var text = await new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(String(reader.result || ''));
+      };
+      reader.onerror = function () {
+        reject(reader.error || new Error('SVG konnte nicht gelesen werden.'));
+      };
+      reader.readAsText(file);
+    });
+    var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    var scripts = doc.querySelectorAll('script');
+    for (var i = 0; i < scripts.length; i++) {
+      scripts[i].parentNode.removeChild(scripts[i]);
+    }
+    var all = doc.querySelectorAll('*');
+    for (var j = 0; j < all.length; j++) {
+      var el = all[j];
+      var attrs = Array.prototype.slice.call(el.attributes || []);
+      attrs.forEach(function (attr) {
+        var name = attr.name;
+        var val = attr.value || '';
+        if (/^on/i.test(name)) {
+          el.removeAttribute(name);
+        } else if (/javascript:/i.test(val)) {
+          el.removeAttribute(name);
+        }
+      });
+    }
+    var out = new XMLSerializer().serializeToString(doc);
+    return new Blob([out], { type: 'image/svg+xml' });
   }
 
   /**
@@ -100,14 +151,18 @@
             return;
           }
 
-          canvas.toBlob(function (blob) {
-            URL.revokeObjectURL(url);
-            if (!blob) {
-              reject(new Error('JPG konnte nicht erzeugt werden.'));
-              return;
-            }
-            resolve({ blob: blob, ext: 'jpg' });
-          }, 'image/jpeg', 0.88);
+          canvas.toBlob(
+            function (blob) {
+              URL.revokeObjectURL(url);
+              if (!blob) {
+                reject(new Error('JPG konnte nicht erzeugt werden.'));
+                return;
+              }
+              resolve({ blob: blob, ext: 'jpg' });
+            },
+            'image/jpeg',
+            0.88
+          );
         } catch (err) {
           URL.revokeObjectURL(url);
           reject(err);
@@ -125,16 +180,27 @@
     if (!file) {
       throw new Error('Keine Datei gewählt.');
     }
-    if (!/^image\//i.test(file.type) && !/\.(png|jpe?g|gif|webp|svg)$/i.test(file.name || '')) {
+    if (
+      !/^image\//i.test(file.type) &&
+      !/\.(png|jpe?g|gif|webp|avif|svg)$/i.test(file.name || '')
+    ) {
       throw new Error('Bitte eine Bilddatei wählen.');
     }
     await KBS.fs.ensureDir('content/media');
     var base = sanitizeBaseName(file.name);
     var processed;
 
-    if (isSvg(file) || isGif(file)) {
-      // SPEC 6.3: unverändert
-      var ext = isSvg(file) ? 'svg' : 'gif';
+    if (isSvg(file)) {
+      processed = { blob: await sanitizeSvgBlob(file), ext: 'svg' };
+    } else if (isGif(file) || isPassThroughRaster(file)) {
+      var ext = 'gif';
+      if (/\.webp$/i.test(file.name) || /image\/webp/i.test(file.type)) {
+        ext = 'webp';
+      } else if (/\.avif$/i.test(file.name) || /image\/avif/i.test(file.type)) {
+        ext = 'avif';
+      } else if (isGif(file)) {
+        ext = 'gif';
+      }
       processed = { blob: file, ext: ext };
     } else {
       var maxWidth = (field && field.maxWidth) || 1600;
@@ -177,10 +243,22 @@
     }
   }
 
+  function clearCache() {
+    Object.keys(urlCache).forEach(function (k) {
+      try {
+        URL.revokeObjectURL(urlCache[k]);
+      } catch (err) {
+        /* ignore */
+      }
+      delete urlCache[k];
+    });
+  }
+
   KBS.admin.media = {
     upload: upload,
     resolveUrl: resolveUrl,
     sanitizeBaseName: sanitizeBaseName,
-    _urlCache: urlCache
+    _urlCache: urlCache,
+    _clearCache: clearCache
   };
 })(window.KBS);

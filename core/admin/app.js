@@ -15,15 +15,19 @@
     selected: null,
     dirty: false,
     readOnly: false,
+    pruefstand: false,
     formApi: null,
     hintIds: Object.create(null),
     previewTimer: null,
+    previewGen: 0,
     ui: null,
     diskSnapshots: Object.create(null),
     diskMtimes: Object.create(null),
     reservedExtra: [],
     uploading: 0,
-    bootRoot: null
+    exporting: false,
+    bootRoot: null,
+    listenersBound: false
   };
 
   function pageKey(page) {
@@ -54,8 +58,11 @@
       if (!schema) {
         continue;
       }
-      var r = KBS.content.validatePage(p, schema);
-      if ((r.errors && r.errors.length) || p._idMismatch) {
+      var r = KBS.content.validatePage(p, schema, {
+        pages: state.pages,
+        reservedExtra: state.reservedExtra
+      });
+      if ((r.errors && r.errors.length) || p._idMismatch || p._damaged) {
         state.hintIds[pageKey(p)] = true;
       }
     }
@@ -109,6 +116,7 @@
     if (!state.formApi || !KBS.admin.preview) {
       return;
     }
+    var myGen = ++state.previewGen;
     try {
       var data = state.formApi.read();
       await KBS.admin.preview.update({
@@ -121,6 +129,10 @@
         ui: state.ui
       });
     } catch (err) {
+      // S14: Meldungen veralteter Läufe verwerfen
+      if (myGen !== state.previewGen) {
+        return;
+      }
       KBS.admin.shell.setStatus(
         state.ui,
         'Vorschau fehlgeschlagen: ' + (err && err.message ? err.message : err),
@@ -323,10 +335,14 @@
         } catch (e) { /* ignore */ }
       } else {
         var schema = state.schemas[data.type];
-        result = await KBS.content.savePage(data, schema);
+        result = await KBS.content.savePage(data, schema, {
+          pages: state.pages,
+          reservedExtra: state.reservedExtra
+        });
         var pk = pageKey(data) || state.selected;
+        // S23: nur nach _sourceId/pageKey ersetzen, nicht zusätzlich nach id
         state.pages = state.pages.map(function (p) {
-          return pageKey(p) === pk || p.id === data.id ? data : p;
+          return pageKey(p) === pk ? data : p;
         });
         state.diskSnapshots[pk] = snapshotOf(
           Object.assign({}, data, { _sourceId: undefined, _idMismatch: undefined })
@@ -339,15 +355,21 @@
       }
 
       state.formApi.showSummary(result.errors);
-      if (result.errors && result.errors.length) {
-        state.hintIds[state.selected] = true;
+      await recomputeHintIds();
+      // S16: „Gespeichert.“ nur ohne Fehler; seitenübergreifende Hinweise zählen
+      if (
+        (result.errors && result.errors.length) ||
+        state.hintIds[state.selected]
+      ) {
+        var n =
+          (result.errors && result.errors.length) ||
+          Object.keys(state.hintIds).length;
         KBS.admin.shell.setStatus(
           state.ui,
-          'Gespeichert mit Hinweisen (' + result.errors.length + ').',
+          'Gespeichert mit Hinweisen (' + n + ').',
           'warn'
         );
       } else {
-        delete state.hintIds[state.selected];
         KBS.admin.shell.setStatus(state.ui, 'Gespeichert.', 'ok');
       }
 
@@ -358,9 +380,58 @@
       schedulePreview(true);
       return true;
     } catch (err) {
+      // N15: außen gelöschte Datei verständlich melden
+      var missing =
+        err &&
+        (err.name === 'NotFoundError' ||
+          /NotFound/i.test(String(err.message || err)));
+      if (missing && state.selected !== 'global') {
+        var recreate = await KBS.admin.shell.confirmChoices(
+          'Die Datei wurde außerhalb gelöscht. Mit dem aktuellen Formularstand neu anlegen?',
+          [
+            { id: 'create', label: 'Neu anlegen', primary: true },
+            { id: 'cancel', label: 'Abbrechen' }
+          ]
+        );
+        if (recreate === 'create') {
+          try {
+            var schema2 = state.schemas[data.type];
+            var result2 = await KBS.content.savePage(data, schema2, {
+              pages: state.pages,
+              reservedExtra: state.reservedExtra
+            });
+            state.pages = state.pages.map(function (p) {
+              return pageKey(p) === (pageKey(data) || state.selected) ? data : p;
+            });
+            state.formApi.showSummary(result2.errors);
+            await recomputeHintIds();
+            KBS.admin.shell.setStatus(
+              state.ui,
+              result2.errors && result2.errors.length
+                ? 'Neu angelegt mit Hinweisen.'
+                : 'Datei neu angelegt.',
+              result2.errors && result2.errors.length ? 'warn' : 'ok'
+            );
+            setDirty(false);
+            refreshPagesList();
+            return true;
+          } catch (err2) {
+            KBS.admin.shell.setStatus(
+              state.ui,
+              'Neu anlegen fehlgeschlagen: ' +
+                (err2 && err2.message ? err2.message : err2),
+              'err'
+            );
+            return false;
+          }
+        }
+        return false;
+      }
       KBS.admin.shell.setStatus(
         state.ui,
-        'Speichern fehlgeschlagen: ' + (err && err.message ? err.message : err),
+        missing
+          ? 'Die Datei wurde außerhalb gelöscht.'
+          : 'Speichern fehlgeschlagen: ' + (err && err.message ? err.message : err),
         'err'
       );
       return false;
@@ -400,26 +471,63 @@
     await recomputeHintIds();
   }
 
+  function setExporting(on) {
+    state.exporting = !!on;
+    if (!state.ui) {
+      return;
+    }
+    if (on) {
+      state.ui.app.classList.add('is-exporting');
+    } else {
+      state.ui.app.classList.remove('is-exporting');
+    }
+    state.ui.exportBtn.disabled = on;
+    state.ui.saveBtn.disabled = on;
+    if (state.ui.switchFolderBtn) {
+      state.ui.switchFolderBtn.disabled = on;
+    }
+  }
+
   async function runExport() {
     if (state.readOnly) {
       KBS.admin.shell.setStatus(state.ui, 'Nur Lesen: Export ist deaktiviert.', 'warn');
       return;
     }
-    if (state.dirty) {
-      var saveFirst = window.confirm(
-        'Es gibt ungespeicherte Änderungen.\n\nOK = zuerst speichern und dann exportieren\nAbbrechen = Export abbrechen'
+    if (state.exporting) {
+      return;
+    }
+    if (state.uploading > 0) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Bitte warten Sie, bis der Bild-Upload fertig ist, bevor Sie exportieren.',
+        'warn'
       );
-      if (!saveFirst) {
+      return;
+    }
+    if (state.dirty) {
+      // N8: drei Knöpfe wie überall
+      var leave = await KBS.admin.shell.confirmChoices(
+        'Es gibt ungespeicherte Änderungen. Vor dem Export speichern?',
+        [
+          { id: 'save', label: 'Speichern', primary: true },
+          { id: 'discard', label: 'Verwerfen' },
+          { id: 'cancel', label: 'Abbrechen' }
+        ]
+      );
+      if (leave === 'cancel') {
         return;
       }
-      var saved = await saveCurrent();
-      if (!saved) {
-        return;
+      if (leave === 'save') {
+        var saved = await saveCurrent();
+        if (!saved) {
+          return;
+        }
+      } else {
+        setDirty(false);
       }
     }
 
-    state.ui.exportBtn.disabled = true;
-    state.ui.saveBtn.disabled = true;
+    setExporting(true);
     KBS.admin.shell.setStatus(state.ui, 'Export läuft …', 'warn');
 
     try {
@@ -438,7 +546,6 @@
           var head = e.where ? e.where + ' – ' : '';
           return '• ' + head + (e.message || String(e));
         });
-        // S11: vollständige Liste mit Seitentitel und Feld-Label
         KBS.admin.shell.setStatus(
           state.ui,
           'Export abgebrochen – ' + lines.length + ' Fehler:\n' + lines.join('\n'),
@@ -471,8 +578,38 @@
         'err'
       );
     } finally {
-      state.ui.exportBtn.disabled = false;
-      state.ui.saveBtn.disabled = false;
+      setExporting(false);
+    }
+  }
+
+  function resetSessionState() {
+    // S24: vollständiger Reset beim Ordnerwechsel
+    state.readOnly = false;
+    state.pruefstand = false;
+    state.dirty = false;
+    state.formApi = null;
+    state.selected = null;
+    state.hintIds = Object.create(null);
+    state.pages = [];
+    state.global = null;
+    state.site = null;
+    state.schemas = Object.create(null);
+    state.globalSchema = null;
+    state.diskSnapshots = Object.create(null);
+    state.diskMtimes = Object.create(null);
+    state.reservedExtra = [];
+    state.uploading = 0;
+    state.exporting = false;
+    state.previewGen += 1;
+    if (state.previewTimer) {
+      clearTimeout(state.previewTimer);
+      state.previewTimer = null;
+    }
+    if (KBS.admin.preview && typeof KBS.admin.preview._clearCache === 'function') {
+      KBS.admin.preview._clearCache();
+    }
+    if (KBS.admin.media && typeof KBS.admin.media._clearCache === 'function') {
+      KBS.admin.media._clearCache();
     }
   }
 
@@ -487,8 +624,30 @@
       : state.site.name || 'Projekt';
     state.ui.app.classList.add('is-ready');
 
+    // S24: UI-Listener nur einmal; globale Tastatur/Fenster-Listener ebenfalls
+    if (!state.listenersBound) {
+      state.listenersBound = true;
+      document.addEventListener('keydown', function (ev) {
+        if ((ev.metaKey || ev.ctrlKey) && String(ev.key).toLowerCase() === 's') {
+          ev.preventDefault();
+          if (state.exporting || !state.ui) {
+            return;
+          }
+          saveCurrent();
+        }
+      });
+      window.addEventListener('beforeunload', function (ev) {
+        if (state.dirty) {
+          ev.preventDefault();
+          ev.returnValue = '';
+        }
+      });
+    }
+
     state.ui.saveBtn.addEventListener('click', function () {
-      saveCurrent();
+      if (!state.exporting) {
+        saveCurrent();
+      }
     });
 
     state.ui.exportBtn.addEventListener('click', function () {
@@ -497,6 +656,17 @@
 
     if (state.ui.switchFolderBtn) {
       state.ui.switchFolderBtn.addEventListener('click', async function () {
+        if (state.exporting) {
+          return;
+        }
+        if (state.uploading > 0) {
+          KBS.admin.shell.setStatus(
+            state.ui,
+            'Bitte warten Sie, bis der Bild-Upload fertig ist, bevor Sie den Ordner wechseln.',
+            'warn'
+          );
+          return;
+        }
         if (state.dirty) {
           var leave = await KBS.admin.shell.confirmChoices(
             'Es gibt ungespeicherte Änderungen. Ordner wechseln?',
@@ -520,20 +690,6 @@
         startPick(root);
       });
     }
-
-    document.addEventListener('keydown', function (ev) {
-      if ((ev.metaKey || ev.ctrlKey) && String(ev.key).toLowerCase() === 's') {
-        ev.preventDefault();
-        saveCurrent();
-      }
-    });
-
-    window.addEventListener('beforeunload', function (ev) {
-      if (state.dirty) {
-        ev.preventDefault();
-        ev.returnValue = '';
-      }
-    });
 
     state.ui.togglePreviewBtn.addEventListener('click', function () {
       var hidden = state.ui.mainEl.classList.toggle('preview-hidden');
@@ -628,6 +784,7 @@
   }
 
   async function startPick(root) {
+    resetSessionState();
     try {
       await KBS.fs.pickProject();
       await afterFolderReady(root);

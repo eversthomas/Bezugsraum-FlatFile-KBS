@@ -42,23 +42,40 @@
     });
 
     var out = [];
+    var placed = Object.create(null);
     var visiting = Object.create(null);
     function walk(parentKey, depth) {
       var children = byParent[parentKey] || [];
       children.forEach(function (p) {
         var id = String(p.id);
+        if (placed[id]) {
+          return;
+        }
         if (visiting[id]) {
-          // Zyklus: Seite auf Wurzelebene belassen, Kinder nicht erneut
-          out.push({ page: p, depth: 0 });
+          // Zyklus-Kante: nicht erneut einhängen
           return;
         }
         visiting[id] = true;
+        placed[id] = true;
         out.push({ page: p, depth: depth });
         walk(id, depth + 1);
         visiting[id] = false;
       });
     }
     walk('', 0);
+    // S6: Seiten in Zyklen ohne Wurzel trotzdem sichtbar machen
+    list.forEach(function (p) {
+      if (!p || p.id == null) {
+        return;
+      }
+      var id = String(p.id);
+      if (placed[id]) {
+        return;
+      }
+      placed[id] = true;
+      out.push({ page: p, depth: 0 });
+      walk(id, 1);
+    });
     return out;
   }
 

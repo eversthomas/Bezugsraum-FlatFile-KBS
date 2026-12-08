@@ -288,11 +288,11 @@
       return page;
     },
 
-    savePage: async function (page, schema) {
+    savePage: async function (page, schema, opts) {
       if (!page || (!page.id && !page._sourceId)) {
         throw new Error('KBS.content.savePage: page.id fehlt');
       }
-      var result = contentApi.validatePage(page, schema);
+      var result = contentApi.validatePage(page, schema, opts);
       if (page._damaged || !isPlainFieldsObject(page.fields)) {
         return result;
       }
