@@ -111,9 +111,11 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 
 ```text
 /projekt-root
+├── start.html          # Einstieg für Menschen (Doppelklick, ohne Server)
 ├── admin.html          # Einstieg Backend (Doppelklick)
 ├── START.md            # Einstieg für die KI (Schritt 5)
 ├── SPEC.md             # dieses Dokument
+├── README.md           # Orientierung für Mensch und übernehmende KI
 ├── core/               # Motor – wird von der KI nie verändert
 │   ├── admin/          # Oberfläche (CSS, JS)
 │   └── lib/            # fs.js, schema.js, render.js, export.js

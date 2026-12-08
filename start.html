@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bezugsraum FlatFile-KBS – Einstieg</title>
+  <style>
+    :root {
+      --ink: #1a1f1c;
+      --muted: #5c6560;
+      --line: #c5cdc7;
+      --paper: #f7f5f0;
+      --panel: #fffef9;
+      --accent: #2c5f4a;
+      --accent-soft: #e4efe9;
+      --warn-bg: #f3eee6;
+      --dev-bg: #eef1f4;
+      --radius: 2px;
+      --max: 38rem;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      font-size: 112.5%;
+      line-height: 1.55;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse 120% 80% at 10% -10%, #e8ebe4 0%, transparent 55%),
+        radial-gradient(ellipse 90% 60% at 100% 0%, #ebe4d8 0%, transparent 50%),
+        var(--paper);
+      min-height: 100%;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+
+    main {
+      max-width: var(--max);
+      margin: 0 auto;
+    }
+
+    .brand {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin: 0 0 0.75rem;
+    }
+
+    h1 {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 1.65rem;
+      font-weight: 600;
+      line-height: 1.25;
+      margin: 0 0 0.85rem;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      font-size: 1.05rem;
+      color: var(--muted);
+      margin: 0 0 2.25rem;
+    }
+
+    h2 {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 2.25rem 0 0.85rem;
+      padding-top: 0.35rem;
+      border-top: 1px solid var(--line);
+    }
+
+    h2:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    p, li {
+      margin: 0 0 0.75rem;
+    }
+
+    ol.steps {
+      margin: 0 0 1.25rem;
+      padding-left: 1.35rem;
+    }
+
+    ol.steps li {
+      margin-bottom: 0.9rem;
+      padding-left: 0.25rem;
+    }
+
+    ol.steps code,
+    p code,
+    li code {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--accent-soft);
+      padding: 0.08em 0.35em;
+      border-radius: var(--radius);
+    }
+
+    .prompt-box {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem 0.9rem;
+      margin: 0.75rem 0 0.5rem;
+      box-shadow: 0 1px 0 rgba(26, 31, 28, 0.04);
+    }
+
+    .prompt-label {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 0 0 0.5rem;
+    }
+
+    .prompt-text {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.9rem;
+      line-height: 1.45;
+      margin: 0 0 0.85rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .prompt-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    button.copy {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      padding: 0.45rem 0.95rem;
+      cursor: pointer;
+    }
+
+    button.copy:hover {
+      filter: brightness(1.05);
+    }
+
+    button.copy:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .copy-status {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.85rem;
+      color: var(--accent);
+      min-height: 1.2em;
+    }
+
+    .note {
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin: 0.35rem 0 0;
+    }
+
+    .links {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .links li {
+      margin: 0 0 0.55rem;
+      padding-bottom: 0.55rem;
+      border-bottom: 1px solid rgba(197, 205, 199, 0.55);
+    }
+
+    .links li:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    a {
+      color: var(--accent);
+      text-underline-offset: 0.15em;
+    }
+
+    a:hover {
+      color: var(--ink);
+    }
+
+    .browser-note {
+      background: var(--warn-bg);
+      border-left: 3px solid #a67c52;
+      padding: 0.75rem 1rem;
+      margin: 1.25rem 0 0;
+      font-size: 0.95rem;
+    }
+
+    .dev {
+      background: var(--dev-bg);
+      border: 1px solid #d0d7de;
+      border-radius: var(--radius);
+      padding: 1.1rem 1.15rem 1rem;
+      margin-top: 2.5rem;
+    }
+
+    .dev h2 {
+      border-top: none;
+      margin-top: 0;
+      padding-top: 0;
+    }
+
+    .dev ul {
+      margin: 0.35rem 0 0;
+      padding-left: 1.2rem;
+    }
+
+    .dev li {
+      margin-bottom: 0.4rem;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="brand">Bezugsraum FlatFile-KBS</p>
+    <h1>Einstieg</h1>
+    <p class="lead">
+      Dieses Paket ist ein flat-file Content-System ohne Server:
+      Backend und Website aus HTML, CSS und Vanilla-JS, Inhalte als Dateien im Projektordner.
+    </p>
+
+    <h2>So starten Sie</h2>
+    <ol class="steps">
+      <li>
+        Legen Sie Ihren Design-Prototyp in den Ordner <code>_prototype/</code>
+        (eine HTML-Datei oder ein Ordner mit HTML/CSS/JS).
+      </li>
+      <li>
+        Öffnen bzw. geben Sie diesen Projektordner
+        (den, in dem <code>start.html</code> liegt) in Cursor oder Claude Code frei.
+      </li>
+      <li>
+        Kopieren Sie den Startprompt unten und fügen Sie ihn dort ein.
+      </li>
+    </ol>
+
+    <h2>Startprompt</h2>
+    <!-- VORLÄUFIG: Dieser Prompt wird später durch den finalen Einrichtungs-Prompt ersetzt. -->
+    <div class="prompt-box">
+      <p class="prompt-label">Vorläufiger Text</p>
+      <p class="prompt-text" id="start-prompt">Lies START.md und führe mich durch den Einrichtungsprozess.</p>
+      <div class="prompt-actions">
+        <button type="button" class="copy" id="copy-prompt">Kopieren</button>
+        <span class="copy-status" id="copy-status" aria-live="polite"></span>
+      </div>
+    </div>
+    <p class="note">Als vorläufig gekennzeichnet – der Text wird später ersetzt.</p>
+
+    <h2>Wichtige Links</h2>
+    <ul class="links">
+      <li><a href="admin.html">Backend</a> (<code>admin.html</code>)</li>
+      <li>
+        <a href="dist/index.html">Website-Export</a> (<code>dist/index.html</code>) –
+        zum lokalen Ansehen die Vorschau im Backend nutzen; Links funktionieren erst auf einem Webspace.
+      </li>
+      <li><a href="SPEC.md">SPEC.md</a> – verbindlicher Vertrag</li>
+      <li><a href="README.md">README.md</a> – Überblick für Mensch und KI</li>
+    </ul>
+
+    <p class="browser-note">
+      <strong>Nur Chrome oder Edge.</strong>
+      Das Backend braucht die File System Access API; andere Browser werden abgewiesen.
+    </p>
+
+    <section class="dev" aria-labelledby="dev-heading">
+      <h2 id="dev-heading">Für die Entwicklung</h2>
+      <p>
+        <code>spielwiese/</code> ist für Handtests gedacht.
+        <code>beispiel/</code> ist der feste Prüfstand (nur lesend im Backend).
+      </p>
+      <p>Testseiten:</p>
+      <ul>
+        <li><a href="tests/unit-test.html">tests/unit-test.html</a></li>
+        <li><a href="tests/content-test.html">tests/content-test.html</a></li>
+        <li><a href="tests/form-test.html">tests/form-test.html</a></li>
+        <li><a href="tests/export-test.html">tests/export-test.html</a></li>
+        <li><a href="tests/render-test.html">tests/render-test.html</a></li>
+      </ul>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('copy-prompt');
+      var textEl = document.getElementById('start-prompt');
+      var status = document.getElementById('copy-status');
+      if (!btn || !textEl) {
+        return;
+      }
+      btn.addEventListener('click', function () {
+        var text = textEl.textContent || '';
+        function ok() {
+          status.textContent = 'Kopiert.';
+          window.setTimeout(function () {
+            status.textContent = '';
+          }, 2000);
+        }
+        function fail() {
+          status.textContent = 'Kopieren nicht möglich – Text markieren.';
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(ok).catch(fail);
+        } else {
+          try {
+            var range = document.createRange();
+            range.selectNodeContents(textEl);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+            document.execCommand('copy');
+            sel.removeAllRanges();
+            ok();
+          } catch (e) {
+            fail();
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
