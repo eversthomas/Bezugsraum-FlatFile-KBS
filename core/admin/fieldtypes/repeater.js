@@ -71,6 +71,7 @@
       var revealed = false;
       var undoTimer = null;
       var undoPayload = null;
+      var uploadsInFlight = 0;
 
       var list = KBS.fieldtypeUi.el('div', 'kbs-repeater-list');
       ui.control.appendChild(list);
@@ -94,7 +95,22 @@
       addHint.hidden = true;
       ui.control.appendChild(addHint);
 
+      function revalidateIfRevealed() {
+        if (!revealed) {
+          return;
+        }
+        var msgs = validateField(field, readAllItems());
+        ui.setErrors(msgs);
+        cards.forEach(function (card, index) {
+          var itemMsgs = msgs.filter(function (m) {
+            return new RegExp('Eintrag ' + (index + 1) + '\\b').test(m);
+          });
+          markCardErrors(card, itemMsgs.length > 0);
+        });
+      }
+
       function notify(detail) {
+        revalidateIfRevealed();
         if (typeof ui.onChange === 'function') {
           ui.onChange(detail || {});
         }
@@ -108,13 +124,28 @@
         undoPayload = null;
         undoBar.hidden = true;
         undoBar.innerHTML = '';
-        if (ctx && typeof ctx.announce === 'function') {
-          ctx.announce('', null);
+        // S10: Meldezeile nicht leeren – nur Rückgängig-Knopf entfernen
+        if (ctx && typeof ctx.clearStatusAction === 'function') {
+          ctx.clearStatusAction();
         }
       }
 
       function applyUndo() {
         if (!undoPayload) {
+          return;
+        }
+        if (!ui.root.isConnected) {
+          clearUndo();
+          return;
+        }
+        if (field.max != null && items.length >= field.max) {
+          clearUndo();
+          if (ctx && typeof ctx.announce === 'function') {
+            ctx.announce(
+              'Rückgängig nicht möglich: höchstens ' + field.max + ' Einträge.',
+              'warn'
+            );
+          }
           return;
         }
         var p = undoPayload;
@@ -190,10 +221,25 @@
             return;
           }
           var val = ft.read(fn.el);
-          if (val == null) {
-            delete out[fn.field.id];
+          var id = fn.field.id;
+          if (val == null || val === '') {
+            if (
+              isPlainObject(card.original) &&
+              Object.prototype.hasOwnProperty.call(card.original, id)
+            ) {
+              var orig = card.original[id];
+              if (orig === null) {
+                out[id] = null;
+              } else if (typeof orig === 'string' && val === '') {
+                out[id] = '';
+              } else {
+                delete out[id];
+              }
+            } else {
+              delete out[id];
+            }
           } else {
-            out[fn.field.id] = val;
+            out[id] = val;
           }
         });
         return out;
@@ -312,8 +358,20 @@
             },
             uploadImage: ctx && ctx.uploadImage,
             resolveMediaUrl: ctx && ctx.resolveMediaUrl,
-            onUploadStart: ctx && ctx.onUploadStart,
-            onUploadEnd: ctx && ctx.onUploadEnd
+            onUploadStart: function () {
+              uploadsInFlight += 1;
+              syncMoveState();
+              if (ctx && typeof ctx.onUploadStart === 'function') {
+                ctx.onUploadStart();
+              }
+            },
+            onUploadEnd: function () {
+              uploadsInFlight = Math.max(0, uploadsInFlight - 1);
+              syncMoveState();
+              if (ctx && typeof ctx.onUploadEnd === 'function') {
+                ctx.onUploadEnd();
+              }
+            }
           };
           subFields.forEach(function (sub) {
             if (sub.type === 'repeater') {
@@ -359,7 +417,7 @@
 
         upBtn.addEventListener('click', function () {
           var i = cards.indexOf(card);
-          if (i <= 0 || readOnly) {
+          if (i <= 0 || readOnly || uploadsInFlight > 0) {
             return;
           }
           items = readAllItems();
@@ -372,7 +430,7 @@
 
         downBtn.addEventListener('click', function () {
           var i = cards.indexOf(card);
-          if (i < 0 || i >= items.length - 1 || readOnly) {
+          if (i < 0 || i >= items.length - 1 || readOnly || uploadsInFlight > 0) {
             return;
           }
           items = readAllItems();
@@ -384,7 +442,7 @@
         });
 
         removeBtn.addEventListener('click', function () {
-          if (!canRemove()) {
+          if (!canRemove() || uploadsInFlight > 0) {
             return;
           }
           var i = cards.indexOf(card);
@@ -396,11 +454,30 @@
         });
 
         setExpanded(card, !!opts.expanded);
-        upBtn.disabled = readOnly || index === 0;
-        downBtn.disabled = readOnly || index >= items.length - 1;
-        removeBtn.disabled = !canRemove();
+        upBtn.disabled = readOnly || index === 0 || uploadsInFlight > 0;
+        downBtn.disabled =
+          readOnly || index >= items.length - 1 || uploadsInFlight > 0;
+        removeBtn.disabled = !canRemove() || uploadsInFlight > 0;
 
         return card;
+      }
+
+      function syncMoveState() {
+        cards.forEach(function (c, i) {
+          var rm = c.root.querySelector('.kbs-repeater-remove');
+          var up = c.root.querySelector('.kbs-repeater-up');
+          var down = c.root.querySelector('.kbs-repeater-down');
+          if (rm) {
+            rm.disabled = !canRemove() || uploadsInFlight > 0;
+          }
+          if (up) {
+            up.disabled = readOnly || i === 0 || uploadsInFlight > 0;
+          }
+          if (down) {
+            down.disabled =
+              readOnly || i >= items.length - 1 || uploadsInFlight > 0;
+          }
+        });
       }
 
       function rebuild(opts) {
@@ -422,20 +499,7 @@
           list.appendChild(card.root);
         });
         syncAddState();
-        cards.forEach(function (c, i) {
-          var rm = c.root.querySelector('.kbs-repeater-remove');
-          var up = c.root.querySelector('.kbs-repeater-up');
-          var down = c.root.querySelector('.kbs-repeater-down');
-          if (rm) {
-            rm.disabled = !canRemove();
-          }
-          if (up) {
-            up.disabled = readOnly || i === 0;
-          }
-          if (down) {
-            down.disabled = readOnly || i >= items.length - 1;
-          }
-        });
+        syncMoveState();
         if (opts.focusIndex != null && cards[opts.focusIndex]) {
           setExpanded(cards[opts.focusIndex], true);
           var firstInput = cards[opts.focusIndex].body.querySelector(

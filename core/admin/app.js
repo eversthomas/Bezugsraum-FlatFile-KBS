@@ -28,7 +28,9 @@
     uploading: 0,
     exporting: false,
     bootRoot: null,
-    listenersBound: false
+    listenersBound: false,
+    pageActionBusy: false,
+    restoreChain: Promise.resolve()
   };
 
   function pageKey(page) {
@@ -156,6 +158,10 @@
   }
 
   async function openForm(selection) {
+    // S11: Rückgängig der vorherigen Seite entwerten
+    if (KBS.admin.shell.clearStatusAction) {
+      KBS.admin.shell.clearStatusAction(state.ui);
+    }
     var root = state.ui.formRoot;
     var uploadImage = KBS.admin.media && KBS.admin.media.upload
       ? function (file, field) {
@@ -188,6 +194,11 @@
       announce: function (text, kind, action) {
         KBS.admin.shell.setStatus(state.ui, text || '', kind, action);
       },
+      clearStatusAction: function () {
+        if (KBS.admin.shell.clearStatusAction) {
+          KBS.admin.shell.clearStatusAction(state.ui);
+        }
+      },
       onChange: function (detail) {
         setDirty(true);
         schedulePreview(detail && detail.immediatePreview);
@@ -204,6 +215,8 @@
           },
       deleteDisabled: false,
       deleteDisabledReason: '',
+      duplicateDisabled: false,
+      duplicateDisabledReason: '',
       allowedParents:
         selection === 'global' || !itemPage
           ? []
@@ -230,6 +243,44 @@
       if (!page) {
         throw new Error('Seite nicht gefunden: ' + selection);
       }
+      // Frisch von der Platte, wenn keine ungespeicherten Änderungen (SPEC 8a)
+      if (!state.dirty && !page._damaged) {
+        try {
+          var freshOpen = await KBS.content.loadPage(pageKey(page) || selection);
+          var idxOpen = -1;
+          for (var oi = 0; oi < state.pages.length; oi++) {
+            if (pageKey(state.pages[oi]) === pageKey(page)) {
+              idxOpen = oi;
+              break;
+            }
+          }
+          if (idxOpen >= 0) {
+            var keepFlags = {
+              _schemaMissing: page._schemaMissing,
+              _damageReason: page._damageReason
+            };
+            Object.keys(freshOpen).forEach(function (k) {
+              page[k] = freshOpen[k];
+            });
+            Object.keys(page).forEach(function (k) {
+              if (
+                k.charAt(0) !== '_' &&
+                !Object.prototype.hasOwnProperty.call(freshOpen, k)
+              ) {
+                delete page[k];
+              }
+            });
+            if (keepFlags._schemaMissing) {
+              page._schemaMissing = true;
+              page._damageReason = keepFlags._damageReason;
+            }
+            state.pages[idxOpen] = page;
+            state.diskMtimes[pageKey(page)] = freshOpen._loadedMtime;
+          }
+        } catch (freshErr) {
+          /* Liste behalten */
+        }
+      }
       var schema = state.schemas[page.type];
       if (!schema && page.type && !page._schemaMissing) {
         try {
@@ -242,6 +293,13 @@
           formOptsBase.readOnly = true;
           itemDamaged = true;
         }
+      }
+      if (schema && schema.creatable === false) {
+        formOptsBase.duplicateDisabled = true;
+        formOptsBase.duplicateDisabledReason =
+          'Seiten vom Typ „' +
+          (schema.label || page.type) +
+          '“ können nicht dupliziert werden.';
       }
       if (!schema) {
         schema = { type: page.type || 'unknown', template: '', groups: [] };
@@ -312,6 +370,10 @@
     }
     if (choice === 'discard') {
       setDirty(false);
+      // S1: Formular auf den gespeicherten Stand zurücksetzen
+      if (state.selected) {
+        await openForm(state.selected);
+      }
       return true;
     }
     return await saveCurrent();
@@ -450,7 +512,7 @@
   }
 
   async function duplicateCurrentPage() {
-    if (state.readOnly || state.selected === 'global') {
+    if (state.readOnly || state.selected === 'global' || state.pageActionBusy) {
       return;
     }
     if (!(await resolveDirtyBeforeAction())) {
@@ -461,6 +523,18 @@
       KBS.admin.shell.setStatus(state.ui, 'Seite nicht gefunden.', 'err');
       return;
     }
+    var schemaForDup = state.schemas[source.type];
+    if (schemaForDup && schemaForDup.creatable === false) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Seiten vom Typ „' +
+          (schemaForDup.label || source.type) +
+          '“ können nicht dupliziert werden.',
+        'warn'
+      );
+      return;
+    }
+    state.pageActionBusy = true;
     try {
       var page = await KBS.pages.duplicate(source, {
         pages: state.pages,
@@ -483,6 +557,8 @@
           (err && err.message ? err.message : err),
         'err'
       );
+    } finally {
+      state.pageActionBusy = false;
     }
   }
 
@@ -537,7 +613,7 @@
   }
 
   async function movePageInList(id, direction) {
-    if (state.readOnly) {
+    if (state.readOnly || state.pageActionBusy) {
       return;
     }
     if (state.exporting) {
@@ -548,7 +624,47 @@
       );
       return;
     }
+    if (state.uploading > 0) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Bitte warten Sie, bis der Bild-Upload fertig ist.',
+        'warn'
+      );
+      return;
+    }
+    state.pageActionBusy = true;
     try {
+      // K11: vor dem Schreiben prüfen, welche Dateien noch dem Merker entsprechen
+      var pageForLevel = findPage(id);
+      var levelIds = state.pages
+        .filter(function (p) {
+          if (!pageForLevel) {
+            return false;
+          }
+          var ap =
+            p.parent != null && p.parent !== '' ? String(p.parent) : '';
+          var bp =
+            pageForLevel.parent != null && pageForLevel.parent !== ''
+              ? String(pageForLevel.parent)
+              : '';
+          return ap === bp && !p._damaged;
+        })
+        .map(function (p) {
+          return pageKey(p);
+        });
+      var renewMtime = Object.create(null);
+      for (var li = 0; li < levelIds.length; li++) {
+        var lid = levelIds[li];
+        try {
+          var beforeStat = await KBS.fs.stat('content/pages/' + lid + '.json');
+          var prevMerker = state.diskMtimes && state.diskMtimes[lid];
+          renewMtime[lid] =
+            prevMerker == null || beforeStat.lastModified === prevMerker;
+        } catch (statErr) {
+          renewMtime[lid] = false;
+        }
+      }
+
       var result = await KBS.pages.moveSibling(id, direction, {
         pages: state.pages
       });
@@ -561,10 +677,12 @@
           p.order = u.order;
         }
       });
-      // Offenes Formular: nur order nachziehen (gleiche Objektreferenz)
       refreshPagesList();
       for (var i = 0; i < (result.updates || []).length; i++) {
         var u2 = result.updates[i];
+        if (!renewMtime[u2.id]) {
+          continue;
+        }
         try {
           state.diskMtimes[u2.id] = (
             await KBS.fs.stat('content/pages/' + u2.id + '.json')
@@ -576,12 +694,26 @@
       KBS.admin.shell.setStatus(state.ui, 'Reihenfolge gespeichert.', 'ok');
       schedulePreview(true);
     } catch (err) {
+      try {
+        await loadProjectData();
+        refreshPagesList();
+        if (state.selected) {
+          var keepDirty = state.dirty;
+          if (!keepDirty) {
+            await openForm(state.selected);
+          }
+        }
+      } catch (reloadErr) {
+        /* Melde Fehler unten */
+      }
       KBS.admin.shell.setStatus(
         state.ui,
         'Sortieren fehlgeschlagen: ' +
           (err && err.message ? err.message : err),
         'err'
       );
+    } finally {
+      state.pageActionBusy = false;
     }
   }
 
@@ -592,7 +724,8 @@
     if (!(await resolveDirtyBeforeAction())) {
       return;
     }
-    try {
+    // S14: Wiederherstellen serialisieren (Slug-Kollisionen)
+    var job = state.restoreChain.then(async function () {
       var page = await KBS.pages.restoreFromTrash(fileName, {
         pages: state.pages,
         reservedExtra: state.reservedExtra
@@ -602,11 +735,18 @@
       state.selected = pageKey(page);
       refreshPagesList();
       await openForm(state.selected);
-      KBS.admin.shell.setStatus(
-        state.ui,
-        'Seite „' + (page.title || page.id) + '“ wiederhergestellt.',
-        'ok'
-      );
+      var msg =
+        'Seite „' + (page.title || page.id) + '“ wiederhergestellt.';
+      if (page._parentMissing) {
+        msg += ' Elternseite fehlt – auf oberster Ebene eingeordnet.';
+      }
+      KBS.admin.shell.setStatus(state.ui, msg, 'ok');
+    });
+    state.restoreChain = job.catch(function () {
+      /* Kette fortsetzen */
+    });
+    try {
+      await job;
     } catch (err) {
       KBS.admin.shell.setStatus(
         state.ui,
@@ -643,7 +783,8 @@
 
     state.formApi.revealAll();
     var data = state.formApi.read();
-    // Elternwechsel → order ans Ende der neuen Geschwister
+    // Elternwechsel → order ans Ende; Liste erst nach Konfliktprüfung anfassen (S2)
+    var parentReorder = null;
     if (state.selected !== 'global' && KBS.pages && KBS.pages._nextOrder) {
       var prevPage = findPage(state.selected);
       var oldParent =
@@ -657,10 +798,7 @@
           return pageKey(p) !== state.selected;
         });
         data.order = KBS.pages._nextOrder(others, data.parent);
-        if (prevPage) {
-          prevPage.order = data.order;
-          prevPage.parent = data.parent;
-        }
+        parentReorder = { page: prevPage, order: data.order, parent: data.parent };
       }
     }
     var snapBefore = snapshotOf(data);
@@ -709,9 +847,16 @@
           }
           if (choiceP === 'reload') {
             var reloaded = await KBS.content.loadPage(data._sourceId || key);
-            state.pages = state.pages.map(function (p) {
-              return pageKey(p) === key ? reloaded : p;
-            });
+            var existingRel = findPage(key);
+            if (existingRel) {
+              Object.keys(reloaded).forEach(function (rk) {
+                existingRel[rk] = reloaded[rk];
+              });
+            } else {
+              state.pages = state.pages.map(function (p) {
+                return pageKey(p) === key ? reloaded : p;
+              });
+            }
             state.diskMtimes[key] = reloaded._loadedMtime;
             await openForm(key);
             return false;
@@ -719,11 +864,23 @@
         }
       }
 
+      if (parentReorder && parentReorder.page) {
+        parentReorder.page.order = parentReorder.order;
+        parentReorder.page.parent = parentReorder.parent;
+      }
+
       var result;
       if (state.selected === 'global') {
         result = await KBS.content.saveGlobal(data, state.globalSchema);
-        state.global = data;
-        state.diskSnapshots.global = snapshotOf(data);
+        // K12: gleiches Objekt behalten
+        if (state.global && data !== state.global) {
+          Object.keys(data).forEach(function (gk) {
+            state.global[gk] = data[gk];
+          });
+        } else {
+          state.global = data;
+        }
+        state.diskSnapshots.global = snapshotOf(state.global);
         try {
           state.diskMtimes.global = (await KBS.fs.stat('content/global.json')).lastModified;
         } catch (e) { /* ignore */ }
@@ -734,16 +891,41 @@
           reservedExtra: state.reservedExtra
         });
         var pk = pageKey(data) || state.selected;
-        // S23: nur nach _sourceId/pageKey ersetzen, nicht zusätzlich nach id
-        state.pages = state.pages.map(function (p) {
-          return pageKey(p) === pk ? data : p;
-        });
+        // K12: Seite in place aktualisieren (Formular hält dieselbe Referenz)
+        var existingPage = findPage(pk);
+        if (existingPage) {
+          Object.keys(data).forEach(function (dk) {
+            existingPage[dk] = data[dk];
+          });
+          Object.keys(existingPage).forEach(function (ek) {
+            if (
+              ek.charAt(0) !== '_' &&
+              !Object.prototype.hasOwnProperty.call(data, ek)
+            ) {
+              delete existingPage[ek];
+            }
+          });
+          if (data._sourceId) {
+            existingPage._sourceId = data._sourceId;
+          }
+        } else {
+          state.pages = state.pages.concat([data]);
+        }
         state.diskSnapshots[pk] = snapshotOf(
-          Object.assign({}, data, { _sourceId: undefined, _idMismatch: undefined })
+          Object.assign({}, existingPage || data, {
+            _sourceId: undefined,
+            _idMismatch: undefined
+          })
         );
         try {
           state.diskMtimes[pk] = (
-            await KBS.fs.stat('content/pages/' + (data._sourceId || pk) + '.json')
+            await KBS.fs.stat(
+              'content/pages/' +
+                ((existingPage && existingPage._sourceId) ||
+                  data._sourceId ||
+                  pk) +
+                '.json'
+            )
           ).lastModified;
         } catch (e2) { /* ignore */ }
       }

@@ -64,6 +64,7 @@
       clearBtn.className = 'kbs-btn kbs-image-clear';
       clearBtn.textContent = 'Bild entfernen';
       clearBtn.hidden = !current.src || !!(ctx && ctx.readOnly);
+      clearBtn.disabled = !!(ctx && ctx.readOnly);
       box.appendChild(clearBtn);
 
       var altWrap = KBS.fieldtypeUi.el('div');
@@ -94,6 +95,7 @@
         pathEl.textContent = src || 'Kein Bild gewählt';
         pathEl.dataset.kbsSrc = src || '';
         clearBtn.hidden = !src || !!(ctx && ctx.readOnly);
+        clearBtn.disabled = !!(ctx && ctx.readOnly);
         if (!src) {
           preview.hidden = true;
           preview.removeAttribute('src');
@@ -165,6 +167,9 @@
       });
 
       clearBtn.addEventListener('click', function () {
+        if (ctx && ctx.readOnly) {
+          return;
+        }
         current = { src: '', alt: altInput.value || '' };
         if (controllers) {
           var c = controllers.get(ui.root);

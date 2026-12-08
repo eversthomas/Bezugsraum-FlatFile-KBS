@@ -102,18 +102,19 @@
       msgs.push('„' + label + '“ muss eine Liste sein.');
       return msgs;
     }
+    var list = Array.isArray(value) ? value : [];
+    if (field.min != null && list.length < field.min) {
+      msgs.push(
+        '„' + label + '“ braucht mindestens ' + field.min + ' Einträge (aktuell ' + list.length + ').'
+      );
+    }
+    if (field.max != null && list.length > field.max) {
+      msgs.push(
+        '„' + label + '“ darf höchstens ' + field.max + ' Einträge haben (aktuell ' + list.length + ').'
+      );
+    }
     if (!Array.isArray(value)) {
       return msgs;
-    }
-    if (field.min != null && value.length < field.min) {
-      msgs.push(
-        '„' + label + '“ braucht mindestens ' + field.min + ' Einträge (aktuell ' + value.length + ').'
-      );
-    }
-    if (field.max != null && value.length > field.max) {
-      msgs.push(
-        '„' + label + '“ darf höchstens ' + field.max + ' Einträge haben (aktuell ' + value.length + ').'
-      );
     }
     var subFields = field.fields || [];
     value.forEach(function (item, index) {

@@ -458,11 +458,8 @@
           page: pg,
           schema: schema
         });
-        // Template-Pfade mit content/media/ landen falsch in dist/
-        if (
-          /(?:^|\/)content\/media\//.test(ref.raw) ||
-          /(?:^|\/)content\/media\//.test(ref.projectPath)
-        ) {
+        // Nur der Rohpfad im HTML/CSS zählt (S3) – projectPath ist oft content/media/…
+        if (/(?:^|\/)content\/media\//.test(ref.raw)) {
           pushWarn(
             'Seite „' +
               (pg.title || pg.id) +

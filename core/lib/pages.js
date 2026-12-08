@@ -68,6 +68,11 @@
   /**
    * Dateiname/id aus Slug; bei Kollision -2, -3 …
    */
+  function isReservedPageId(id) {
+    var s = String(id || '');
+    return s === 'global' || s.charAt(0) === '_';
+  }
+
   async function allocateFileId(base) {
     var root = KBS.slugs
       ? KBS.slugs.slugifyTitle(base) || 'seite'
@@ -75,11 +80,17 @@
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '') || 'seite';
-    if (!(await KBS.fs.exists('content/pages/' + root + '.json'))) {
+    async function freeId(candidate) {
+      if (isReservedPageId(candidate)) {
+        return false;
+      }
+      return !(await KBS.fs.exists('content/pages/' + candidate + '.json'));
+    }
+    if (await freeId(root)) {
       return root;
     }
     var n = 2;
-    while (await KBS.fs.exists('content/pages/' + root + '-' + n + '.json')) {
+    while (!(await freeId(root + '-' + n))) {
       n += 1;
     }
     return root + '-' + n;
@@ -213,10 +224,23 @@
     if (!srcId) {
       throw new Error('Seiten-ID fehlt.');
     }
-    // Frisch von Disk, damit das Formular nicht Voraussetzung ist
     var fresh = await KBS.content.loadPage(srcId);
     if (fresh._damaged) {
       throw new Error('Beschädigte Seiten können nicht dupliziert werden.');
+    }
+
+    var schema;
+    try {
+      schema = await KBS.schema.load(fresh.type);
+    } catch (err) {
+      throw new Error('Schema „' + fresh.type + '“ fehlt.');
+    }
+    if (schema && schema.creatable === false) {
+      throw new Error(
+        'Seiten vom Typ „' +
+          (schema.label || fresh.type) +
+          '“ können nicht dupliziert werden.'
+      );
     }
 
     var pages = opts.pages || (await KBS.content.listPages());
@@ -226,35 +250,26 @@
     if (/-kopie(-\d+)?$/.test(slugBase)) {
       slugBase = slugBase.replace(/-kopie(-\d+)?$/, '');
     }
-    var slugWish = slugBase + '-kopie';
-    var slug = allocateSlug(slugWish, pages, null);
-
-    var schema;
-    try {
-      schema = await KBS.schema.load(fresh.type);
-    } catch (err) {
-      throw new Error('Schema „' + fresh.type + '“ fehlt.');
-    }
-
+    var slug = allocateSlug(slugBase + '-kopie', pages, null);
     var id = await allocateFileId(slug);
-    var fields = {};
-    if (fresh.fields && typeof fresh.fields === 'object' && !Array.isArray(fresh.fields)) {
-      fields = JSON.parse(JSON.stringify(fresh.fields));
-    }
 
-    var page = {
-      id: id,
-      type: fresh.type,
-      title: title,
-      slug: slug,
-      description: fresh.description == null ? '' : fresh.description,
-      parent: fresh.parent == null || fresh.parent === '' ? null : fresh.parent,
-      order: nextOrder(pages, fresh.parent),
-      inMenu: fresh.inMenu !== false,
-      status: 'draft',
-      fields: fields,
-      _sourceId: id
-    };
+    // Alle Schlüssel der Vorlage, nur id/title/slug/status/order ändern
+    var page = {};
+    Object.keys(fresh).forEach(function (k) {
+      if (k.charAt(0) === '_') {
+        return;
+      }
+      page[k] = fresh[k];
+    });
+    if (page.fields && typeof page.fields === 'object') {
+      page.fields = JSON.parse(JSON.stringify(page.fields));
+    }
+    page.id = id;
+    page.title = title;
+    page.slug = slug;
+    page.status = 'draft';
+    page.order = nextOrder(pages, page.parent);
+    page._sourceId = id;
 
     await KBS.content.savePage(page, schema, {
       pages: pages.concat([page]),
@@ -390,6 +405,15 @@
     if (!data || typeof data !== 'object' || Array.isArray(data)) {
       throw new Error('Papierkorb-Datei ist ungültig.');
     }
+    if (
+      !data.fields ||
+      typeof data.fields !== 'object' ||
+      Array.isArray(data.fields)
+    ) {
+      throw new Error(
+        'Papierkorb-Eintrag ist beschädigt (fields). Die Datei bleibt im Papierkorb.'
+      );
+    }
     var pages = opts.pages || (await KBS.content.listPages());
     var baseId =
       data.id && typeof data.id === 'string'
@@ -408,39 +432,36 @@
           return !/bereits vergeben/.test(m);
         });
       if (blocking.length) {
-        // reserviert → Suffix erzwingen
         slug = allocateSlug(slugWish + '-w', pages, null);
       }
     }
 
-    var page = {
-      id: id,
-      type: data.type,
-      title: data.title || id,
-      slug: slug,
-      description: data.description == null ? '' : data.description,
-      parent: data.parent == null || data.parent === '' ? null : data.parent,
-      order: nextOrder(pages, data.parent),
-      inMenu: data.inMenu !== false,
-      status: 'draft',
-      fields:
-        data.fields && typeof data.fields === 'object' && !Array.isArray(data.fields)
-          ? data.fields
-          : {},
-      _sourceId: id
-    };
+    var parentMissing = false;
+    var parent =
+      data.parent == null || data.parent === '' ? null : String(data.parent);
+    if (
+      parent &&
+      !pages.some(function (p) {
+        return pageKey(p) === parent;
+      })
+    ) {
+      parent = null;
+      parentMissing = true;
+    }
 
-    // Unbekannte Schlüssel der Meta-Ebene erhalten
+    var page = {};
     Object.keys(data).forEach(function (k) {
-      if (
-        k.charAt(0) === '_' ||
-        Object.prototype.hasOwnProperty.call(page, k) ||
-        k === 'status'
-      ) {
+      if (k.charAt(0) === '_') {
         return;
       }
       page[k] = data[k];
     });
+    page.id = id;
+    page.slug = slug;
+    page.status = 'draft';
+    page.parent = parent;
+    page.order = nextOrder(pages, parent);
+    page._sourceId = id;
 
     var schema = { groups: [] };
     if (page.type) {
@@ -455,6 +476,9 @@
       reservedExtra: opts.reservedExtra || []
     });
     await KBS.fs.removeFile(path);
+    if (parentMissing) {
+      page._parentMissing = true;
+    }
     return page;
   }
 
@@ -506,28 +530,27 @@
     return out;
   }
 
+  /**
+   * Nur order schreiben – ohne normalizeFieldsForSave (S4).
+   * Fehlt das Schema, darf order trotzdem geschrieben werden (SPEC v0.13).
+   */
   async function writeOrderOnly(fileId, newOrder) {
     var fresh = await KBS.content.loadPage(fileId);
-    if (fresh._damaged || !fresh.fields || typeof fresh.fields !== 'object') {
-      // beschädigt: nicht anfassen; fehlende fields-Hülle → trotzdem order setzen wenn speicherbar
-      if (fresh._damaged) {
-        return null;
-      }
-    }
-    fresh.order = newOrder;
-    var schema = { groups: [] };
-    if (fresh.type) {
-      try {
-        schema = await KBS.schema.load(fresh.type);
-      } catch (err) {
-        /* ignore */
-      }
-    }
-    if (!fresh.fields || typeof fresh.fields !== 'object' || Array.isArray(fresh.fields)) {
-      // savePage würde ablehnen – order nicht schreibbar
+    if (fresh._damaged) {
       return null;
     }
-    await KBS.content.savePage(fresh, schema);
+    if (!fresh.fields || typeof fresh.fields !== 'object' || Array.isArray(fresh.fields)) {
+      return null;
+    }
+    fresh.order = newOrder;
+    var payload = {};
+    Object.keys(fresh).forEach(function (k) {
+      if (k.charAt(0) === '_') {
+        return;
+      }
+      payload[k] = fresh[k];
+    });
+    await KBS.fs.writeJSON('content/pages/' + fileId + '.json', payload);
     return fresh;
   }
 
@@ -549,7 +572,12 @@
       var id = pageKey(siblings[i]);
       var order = (i + 1) * 10;
       siblings[i].order = order;
-      await writeOrderOnly(id, order);
+      var written = await writeOrderOnly(id, order);
+      if (!written) {
+        throw new Error(
+          'Sortieren abgebrochen: „' + id + '“ konnte nicht geschrieben werden.'
+        );
+      }
       updates.push({ id: id, order: order });
     }
     return updates;
@@ -570,10 +598,19 @@
     if (!page) {
       throw new Error('Seite nicht gefunden.');
     }
-    var siblings = pages
-      .filter(function (p) {
-        return sameParent(p, page.parent) && !p._damaged;
+    var levelAll = pages.filter(function (p) {
+      return sameParent(p, page.parent);
+    });
+    if (
+      levelAll.some(function (p) {
+        return p && p._damaged;
       })
+    ) {
+      throw new Error(
+        'In dieser Ebene liegt eine beschädigte Datei. Sortieren ist gesperrt.'
+      );
+    }
+    var siblings = levelAll
       .slice()
       .sort(function (a, b) {
         return (a.order || 0) - (b.order || 0);
@@ -595,7 +632,6 @@
     var tmp = siblings[idx];
     siblings[idx] = siblings[target];
     siblings[target] = tmp;
-    // Reihenfolge in pages-Spiegel anpassen, dann nummerieren
     siblings.forEach(function (s, i) {
       s.order = (i + 1) * 10;
     });
@@ -603,7 +639,12 @@
     for (var j = 0; j < siblings.length; j++) {
       var sid = pageKey(siblings[j]);
       var order = siblings[j].order;
-      await writeOrderOnly(sid, order);
+      var written = await writeOrderOnly(sid, order);
+      if (!written) {
+        throw new Error(
+          'Sortieren abgebrochen: „' + sid + '“ konnte nicht geschrieben werden.'
+        );
+      }
       updates.push({ id: sid, order: order });
     }
     return { updates: updates, moved: true, parent: page.parent };

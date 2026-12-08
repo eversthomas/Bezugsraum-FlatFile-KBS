@@ -548,6 +548,18 @@
           }),
           badItem.join('; ')
         );
+        // S9: fehlender Repeater-Schlüssel → min prüfen
+        var missingKey = KBS.validators.validate(
+          Object.assign({}, field, { required: false, min: 1 }),
+          undefined
+        );
+        assert(
+          'S9 rep min ohne Schlüssel',
+          missingKey.some(function (m) {
+            return /mindestens/.test(m);
+          }),
+          missingKey.join('; ')
+        );
       })();
 
       summaryEl.textContent = failed === 0

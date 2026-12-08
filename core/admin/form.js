@@ -358,10 +358,22 @@
           dupBtn.type = 'button';
           dupBtn.className = 'kbs-btn kbs-page-duplicate';
           dupBtn.textContent = 'Seite duplizieren';
+          if (opts.duplicateDisabled) {
+            dupBtn.disabled = true;
+            dupBtn.title = opts.duplicateDisabledReason || '';
+          }
           dupBtn.addEventListener('click', function () {
-            opts.onDuplicate();
+            if (!dupBtn.disabled) {
+              opts.onDuplicate();
+            }
           });
           actWrap.appendChild(dupBtn);
+          if (opts.duplicateDisabled && opts.duplicateDisabledReason) {
+            var dupHint = document.createElement('p');
+            dupHint.className = 'help';
+            dupHint.textContent = opts.duplicateDisabledReason;
+            actWrap.appendChild(dupHint);
+          }
         }
         if (typeof opts.onDelete === 'function') {
           var delBtn = document.createElement('button');

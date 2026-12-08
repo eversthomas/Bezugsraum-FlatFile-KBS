@@ -572,6 +572,24 @@
           JSON.stringify(contentMedia.warnings)
         );
 
+        // S3: korrekter media/-Pfad → keine falsche Warnung
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><img src="media/p.png" alt="">' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/media/p.png': 'PNG'
+        })));
+        var mediaOk = await KBS.export.run();
+        assert(
+          'S3 media/ ohne Warnung',
+          mediaOk.ok === true &&
+            !(mediaOk.warnings || []).some(function (w) {
+              return /content\/media/.test(w);
+            }),
+          JSON.stringify(mediaOk.warnings)
+        );
+
         // Partial ohne Anführungszeichen wird erkannt
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
           'templates/s.html':

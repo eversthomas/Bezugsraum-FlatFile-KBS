@@ -603,6 +603,21 @@
         !mount.querySelector('.kbs-page-duplicate')
       );
 
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' } }),
+        onDuplicate: function () {},
+        duplicateDisabled: true,
+        duplicateDisabledReason: 'Seiten vom Typ „Startseite“ können nicht dupliziert werden.'
+      });
+      var dupDisabled = mount.querySelector('.kbs-page-duplicate');
+      assert(
+        'S7 Duplizieren-Knopf deaktiviert',
+        !!dupDisabled && dupDisabled.disabled === true
+      );
+
       // 3c-b: Löschen-Knopf + Papierkorb in Liste
       mount.innerHTML = '';
       var delCalled = false;

@@ -468,6 +468,148 @@
           freshP1.title === 'Eins' && freshP1.fields.kopf_headline === '1'
         );
 
+        // S4: Sortieren schreibt nur order (kein normalize)
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/s4a.json': {
+            id: 's4a', type: 'seite', title: 'A', slug: 's4a',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            fields: {
+              kopf_headline: 'A',
+              kopf_bild: { src: '', alt: 'Entwurfstext' }
+            }
+          },
+          'content/pages/s4b.json': {
+            id: 's4b', type: 'seite', title: 'B', slug: 's4b',
+            parent: null, order: 20, inMenu: true, status: 'draft',
+            fields: { kopf_headline: 'B' }
+          }
+        }));
+        await KBS.pages.moveSibling('s4a', 'down', {
+          pages: await KBS.content.listPages()
+        });
+        var s4a = await KBS.fs.readJSON('content/pages/s4a.json');
+        assert(
+          'S4 order-only behält leeres Bild',
+          s4a.fields &&
+            s4a.fields.kopf_bild &&
+            s4a.fields.kopf_bild.alt === 'Entwurfstext' &&
+            s4a.fields.kopf_bild.src === '',
+          JSON.stringify(s4a.fields)
+        );
+
+        // S5: Duplizieren kopiert unbekannte Schlüssel / inMenu String
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/s5.json': {
+            id: 's5', type: 'seite', title: 'S5', slug: 's5',
+            parent: null, order: 10, inMenu: 'false', status: 'published',
+            seoTitle: 'SEO',
+            fields: { kopf_headline: 'H' }
+          }
+        }));
+        var s5dup = await KBS.pages.duplicate(await KBS.content.loadPage('s5'));
+        assert(
+          'S5 duplicate Schlüssel',
+          s5dup.seoTitle === 'SEO' && s5dup.inMenu === 'false' && s5dup.status === 'draft',
+          JSON.stringify(s5dup)
+        );
+
+        // S6: reservierte ID global
+        var gPage = await KBS.pages.create({
+          title: 'Global',
+          type: 'seite',
+          slug: 'global'
+        });
+        assert(
+          'S6 id nicht global',
+          gPage.id !== 'global' && gPage.id.indexOf('global') === 0,
+          gPage.id
+        );
+
+        // S7: creatable:false blockiert Duplizieren
+        var dupBlocked = false;
+        try {
+          await KBS.pages.duplicate(await KBS.content.loadPage('s5'));
+        } catch (dupErr) {
+          /* s5 ist seite – extra Startseite */
+        }
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/start.json': Object.assign({}, seiteSchema, {
+            type: 'start',
+            creatable: false
+          }),
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/start.json': {
+            id: 'start', type: 'start', title: 'Start', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'published',
+            fields: { kopf_headline: 'S' }
+          }
+        }));
+        try {
+          await KBS.pages.duplicate(await KBS.content.loadPage('start'));
+        } catch (ce7) {
+          dupBlocked = /nicht dupliziert/.test(String(ce7 && ce7.message || ce7));
+        }
+        assert('S7 duplicate creatable false', dupBlocked);
+
+        // S13: beschädigte Datei in Ebene sperrt Sortieren
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/ok1.json': {
+            id: 'ok1', type: 'seite', title: '1', slug: 'ok1',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            fields: { kopf_headline: '1' }
+          },
+          'content/pages/ok2.json': {
+            id: 'ok2', type: 'seite', title: '2', slug: 'ok2',
+            parent: null, order: 20, inMenu: true, status: 'draft',
+            fields: { kopf_headline: '2' }
+          },
+          'content/pages/bad.json': '{nicht-json'
+        }));
+        var sortPagesDamaged = await KBS.content.listPages();
+        var sortBlocked = false;
+        try {
+          await KBS.pages.moveSibling('ok1', 'down', { pages: sortPagesDamaged });
+        } catch (se) {
+          sortBlocked = /beschädigte/.test(String(se && se.message || se));
+        }
+        assert('S13 Sortieren bei beschädigt gesperrt', sortBlocked);
+
+        // S15: fields-Array im Papierkorb → Fehler, Datei bleibt
+        await KBS.fs.ensureDir('content/_trash');
+        await KBS.fs.writeJSON('content/_trash/x-20200101-000000.json', {
+          id: 'x',
+          type: 'seite',
+          title: 'X',
+          slug: 'x',
+          fields: ['wichtig']
+        });
+        var s15err = false;
+        try {
+          await KBS.pages.restoreFromTrash('x-20200101-000000.json');
+        } catch (re) {
+          s15err = /beschädigt|fields/i.test(String(re && re.message || re));
+        }
+        assert('S15 restore fields-Array', s15err);
+        assert(
+          'S15 trash bleibt',
+          (await KBS.fs.exists('content/_trash/x-20200101-000000.json')) === true
+        );
+
         assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 
         summaryEl.textContent = failed === 0

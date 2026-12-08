@@ -160,6 +160,17 @@
     }
   }
 
+  /** Nur den Aktionsknopf in der Meldezeile entfernen (S10: Text behalten). */
+  function clearStatusAction(ui) {
+    if (!ui || !ui.statusEl) {
+      return;
+    }
+    var btn = ui.statusEl.querySelector('.kbs-status-action');
+    if (btn && btn.parentNode) {
+      btn.parentNode.removeChild(btn);
+    }
+  }
+
   function setDirty(ui, dirty) {
     ui.dirtyEl.hidden = !dirty;
     // N9: während Export Speichern nicht wieder aktivieren
@@ -320,6 +331,26 @@
             finish('cancel');
             return;
           }
+          err.hidden = true;
+          err.textContent = '';
+          if (controls.title && !String(controls.title.value || '').trim()) {
+            err.hidden = false;
+            err.textContent = 'Titel fehlt noch.';
+            controls.title.focus();
+            return;
+          }
+          if (controls.slug && KBS.slugs && typeof KBS.slugs.checkFormat === 'function') {
+            var slugVal = String(controls.slug.value || '').trim();
+            if (slugVal) {
+              var slugMsgs = KBS.slugs.checkFormat(slugVal);
+              if (slugMsgs && slugMsgs.length) {
+                err.hidden = false;
+                err.textContent = slugMsgs[0];
+                controls.slug.focus();
+                return;
+              }
+            }
+          }
           finish(a.id);
         });
         row.appendChild(btn);
@@ -340,6 +371,7 @@
     mount: mount,
     showGate: showGate,
     setStatus: setStatus,
+    clearStatusAction: clearStatusAction,
     setDirty: setDirty,
     confirmChoices: confirmChoices,
     promptFields: promptFields

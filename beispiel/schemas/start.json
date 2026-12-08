@@ -2,6 +2,7 @@
   "type": "start",
   "label": "Startseite",
   "template": "start.html",
+  "creatable": false,
   "help": "Die Einstiegsseite der Praxis. Hero und Leistungen.",
   "groups": [
     {

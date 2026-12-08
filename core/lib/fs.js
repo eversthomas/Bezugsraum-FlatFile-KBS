@@ -399,7 +399,18 @@
         return;
       }
       var blob = await fs.readBlob(fromPath);
-      await fs.writeBlob(toPath, blob);
+      try {
+        await fs.writeBlob(toPath, blob);
+      } catch (err) {
+        try {
+          if (await fs.exists(toPath)) {
+            await fs.removeFile(toPath);
+          }
+        } catch (cleanupErr) {
+          /* Ziel-Rest nach Schreibfehler entfernen */
+        }
+        throw err;
+      }
       await fs.removeFile(fromPath);
     }
   };
