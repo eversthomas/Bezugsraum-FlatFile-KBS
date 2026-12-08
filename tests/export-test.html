@@ -526,6 +526,84 @@
         })));
         var draftReserved = await KBS.export.run();
         assert('N11 Entwurf reserviert ok', draftReserved.ok === true, JSON.stringify(draftReserved.errors));
+
+        // Entwurf ohne fields blockiert nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/pages/d.json': {
+            id: 'd',
+            type: 's',
+            title: 'D',
+            slug: 'd',
+            status: 'draft',
+            order: 2
+          }
+        })));
+        var draftNoFields = await KBS.export.run();
+        assert(
+          'Entwurf ohne fields ok',
+          draftNoFields.ok === true,
+          JSON.stringify(draftNoFields.errors)
+        );
+
+        // url() in CSS-Kommentar blockiert nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'assets/style.css': '/* url(fehlt.png) */ body{color:red}'
+        })));
+        var cssComment = await KBS.export.run();
+        assert('CSS Kommentar url ignoriert', cssComment.ok === true, JSON.stringify(cssComment.errors));
+
+        // content/media-Link → Warnung
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><a href="../content/media/p.pdf">x</a>' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'content/media/p.pdf': '%PDF'
+        })));
+        var contentMedia = await KBS.export.run();
+        assert(
+          'content/media Warnung',
+          contentMedia.ok === true &&
+            (contentMedia.warnings || []).some(function (w) {
+              return /content\/media/.test(w);
+            }),
+          JSON.stringify(contentMedia.warnings)
+        );
+
+        // Partial ohne Anführungszeichen wird erkannt
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><div data-partial=header></div>' +
+            '<p data-field="t"></p></body></html>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'dist/index.html': '<html><body>ALT</body></html>'
+        })));
+        var unquoted = await KBS.export.run();
+        assert(
+          'Partial ohne Quotes blockiert',
+          unquoted.ok === false &&
+            (unquoted.errors || []).some(function (e) {
+              return /header/.test(e.message);
+            }),
+          JSON.stringify(unquoted.errors)
+        );
+
+        // Verweis nur in Kommentar / ungenutztem Partial blockiert nicht
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'templates/s.html':
+            '<!DOCTYPE html><html><body><!-- <div data-partial="ghost"></div> -->' +
+            '<p data-field="t"></p></body></html>',
+          'templates/partials/unused.html': '<div data-partial="ghost"></div>',
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } })
+        })));
+        var unusedPartial = await KBS.export.run();
+        assert(
+          'ungenutztes Partial ignoriert',
+          unusedPartial.ok === true,
+          JSON.stringify(unusedPartial.errors)
+        );
       }
 
       async function runBeispielCompare() {

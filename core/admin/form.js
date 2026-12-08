@@ -119,16 +119,25 @@
       meta.title = titleInput;
       meta.titlePassthrough = titlePassthrough ? data.title : null;
 
+      var slugPassthrough = !metaStringOk(data.slug);
       var slugInput = document.createElement('input');
       slugInput.type = 'text';
-      slugInput.value = data.slug || '';
       // N13: index nur sperren, wenn eindeutig genau eine index-Seite
       var indexCount = allPages.filter(function (p) {
         return String(p.slug || '').trim() === 'index';
       }).length;
       var isIndexLocked =
-        String(data.slug || '').trim() === 'index' && indexCount === 1;
-      slugInput.disabled = readOnly || isIndexLocked;
+        !slugPassthrough &&
+        String(data.slug || '').trim() === 'index' &&
+        indexCount === 1;
+      if (slugPassthrough) {
+        slugInput.value = '';
+        slugInput.disabled = true;
+        slugInput.placeholder = 'Wert passt nicht zum Feld und bleibt unverändert';
+      } else {
+        slugInput.value = data.slug || '';
+        slugInput.disabled = readOnly || isIndexLocked;
+      }
       var slugWrap = metaField(
         'slug',
         'Adresse (Slug) *',
@@ -137,14 +146,26 @@
           : 'Teil der URL. Die Startseite verwendet „index“.',
         slugInput
       );
+      if (slugPassthrough) {
+        var slugMismatch = document.createElement('p');
+        slugMismatch.className = 'help';
+        slugMismatch.textContent = MISMATCH_TEXT;
+        slugWrap.root.appendChild(slugMismatch);
+      }
       var slugNote = document.createElement('p');
       slugNote.className = 'kbs-slug-note';
       slugNote.hidden = true;
       slugNote.textContent =
         'Wenn Sie die Adresse ändern, ändert sich die öffentliche URL dieser Seite.';
       slugWrap.root.appendChild(slugNote);
-      var initialSlug = data.slug || '';
-      if (!isIndexLocked && !readOnly && KBS.slugs && typeof KBS.slugs.slugifyTitle === 'function') {
+      var initialSlug = slugPassthrough ? data.slug : data.slug || '';
+      if (
+        !slugPassthrough &&
+        !isIndexLocked &&
+        !readOnly &&
+        KBS.slugs &&
+        typeof KBS.slugs.slugifyTitle === 'function'
+      ) {
         var suggestBtn = document.createElement('button');
         suggestBtn.type = 'button';
         suggestBtn.className = 'kbs-slug-suggest';
@@ -168,6 +189,9 @@
         wrap: slugWrap,
         reveal: function () {
           var msgs = [];
+          if (slugPassthrough) {
+            return msgs;
+          }
           if (KBS.slugs) {
             msgs = KBS.slugs.validate(slugInput.value, {
               pages: allPages,
@@ -183,6 +207,7 @@
       });
       secMeta.appendChild(slugWrap.root);
       meta.slug = slugInput;
+      meta.slugPassthrough = slugPassthrough ? data.slug : null;
 
       var descPassthrough = !metaStringOk(data.description);
       var descInput = document.createElement('textarea');
@@ -240,24 +265,46 @@
       );
       meta.status = statusSelect;
 
+      var inMenuPassthrough = !(
+        data.inMenu === true ||
+        data.inMenu === false ||
+        data.inMenu == null
+      );
       var inMenu = document.createElement('input');
       inMenu.type = 'checkbox';
-      inMenu.checked = !!data.inMenu;
-      inMenu.disabled = readOnly;
+      if (inMenuPassthrough) {
+        inMenu.checked = false;
+        inMenu.disabled = true;
+      } else {
+        inMenu.checked = !!data.inMenu;
+        inMenu.disabled = readOnly;
+      }
       inMenu.addEventListener('change', onChange);
       var checkLabel = document.createElement('label');
       checkLabel.className = 'kbs-check';
       checkLabel.appendChild(inMenu);
-      checkLabel.appendChild(document.createTextNode(' Im Menü anzeigen'));
-      secMeta.appendChild(
-        metaField(
-          'inMenu',
-          'Navigation',
-          'Wenn gesetzt, erscheint die Seite in der Hauptnavigation.',
-          checkLabel
-        ).root
+      checkLabel.appendChild(
+        document.createTextNode(
+          inMenuPassthrough
+            ? ' Im Menü anzeigen (Wert bleibt unverändert)'
+            : ' Im Menü anzeigen'
+        )
       );
+      var inMenuWrap = metaField(
+        'inMenu',
+        'Navigation',
+        'Wenn gesetzt, erscheint die Seite in der Hauptnavigation.',
+        checkLabel
+      );
+      if (inMenuPassthrough) {
+        var inMenuNote = document.createElement('p');
+        inMenuNote.className = 'help';
+        inMenuNote.textContent = MISMATCH_TEXT;
+        inMenuWrap.root.appendChild(inMenuNote);
+      }
+      secMeta.appendChild(inMenuWrap.root);
       meta.inMenu = inMenu;
+      meta.inMenuPassthrough = inMenuPassthrough ? data.inMenu : null;
 
       root.appendChild(secMeta);
     }
@@ -335,6 +382,59 @@
             pre.textContent = String(value);
           }
           ph.appendChild(pre);
+          // SPEC 6.1b: „Wert ersetzen“ nur bei unpassendem Wert und bekanntem Feldtyp
+          if (impl && !readOnly && value !== undefined && value !== null) {
+            var replaceBtn = document.createElement('button');
+            replaceBtn.type = 'button';
+            replaceBtn.className = 'kbs-btn kbs-replace-value';
+            replaceBtn.textContent = 'Wert ersetzen';
+            replaceBtn.addEventListener('click', function () {
+              var ask =
+                typeof KBS.admin !== 'undefined' &&
+                KBS.admin.shell &&
+                typeof KBS.admin.shell.confirmChoices === 'function'
+                  ? KBS.admin.shell.confirmChoices(
+                      'Der bisherige Inhalt geht verloren. Wert wirklich ersetzen?',
+                      [
+                        { id: 'replace', label: 'Ersetzen', primary: true },
+                        { id: 'cancel', label: 'Abbrechen' }
+                      ]
+                    )
+                  : Promise.resolve(
+                      window.confirm('Der bisherige Inhalt geht verloren.')
+                        ? 'replace'
+                        : 'cancel'
+                    );
+              Promise.resolve(ask).then(function (choice) {
+                if (choice !== 'replace' && choice !== true) {
+                  return;
+                }
+                if (passthroughMap) {
+                  passthroughMap.delete(ph);
+                }
+                var emptyVal =
+                  field.type === 'image'
+                    ? null
+                    : field.type === 'repeater'
+                      ? []
+                      : '';
+                var fresh = impl.render(field, emptyVal, ctxBase);
+                ph.parentNode.replaceChild(fresh, ph);
+                for (var fi = 0; fi < fieldNodes.length; fi++) {
+                  if (fieldNodes[fi].el === ph) {
+                    fieldNodes[fi] = {
+                      field: field,
+                      el: fresh,
+                      passthrough: false
+                    };
+                    break;
+                  }
+                }
+                onChange();
+              });
+            });
+            ph.appendChild(replaceBtn);
+          }
           if (passthroughMap) {
             passthroughMap.set(ph, value);
           }
@@ -417,7 +517,10 @@
         meta.titlePassthrough !== null && meta.titlePassthrough !== undefined
           ? meta.titlePassthrough
           : meta.title.value;
-      page.slug = meta.slug.value;
+      page.slug =
+        meta.slugPassthrough !== null && meta.slugPassthrough !== undefined
+          ? meta.slugPassthrough
+          : meta.slug.value;
       page.description =
         meta.descriptionPassthrough !== null &&
         meta.descriptionPassthrough !== undefined
@@ -425,7 +528,10 @@
           : meta.description.value;
       page.parent = data.parent == null ? null : data.parent;
       page.order = data.order || 0;
-      page.inMenu = !!meta.inMenu.checked;
+      page.inMenu =
+        meta.inMenuPassthrough !== null && meta.inMenuPassthrough !== undefined
+          ? meta.inMenuPassthrough
+          : !!meta.inMenu.checked;
       page.status = meta.status.value;
       page.fields = Object.assign({}, data.fields || {});
       fieldNodes.forEach(function (item) {

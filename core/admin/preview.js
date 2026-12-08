@@ -244,14 +244,65 @@
     return KBS.paths.outputToProject(cssProjectPath, ref);
   }
 
-  async function rewriteCssUrlsToData(cssText, cssProjectPath, warnings) {
+  /**
+   * @import auflösen und einbetten (SPEC 8a), dann url() → data:.
+   */
+  async function rewriteCssUrlsToData(cssText, cssProjectPath, warnings, depth) {
+    depth = depth || 0;
+    if (depth > 8) {
+      if (warnings) {
+        warnings.push('@import-Tiefe überschritten bei ' + cssProjectPath);
+      }
+      return String(cssText || '');
+    }
+    var out = String(cssText || '');
+    // Kommentare für url()-Suche später strippen; @import zuerst aus dem Rohtext
+    var importRe = /@import\s+(?:url\(\s*(['"]?)([^)'"]+)\1\s*\)|(['"])([^'"]+)\3)\s*;?/gi;
+    var imports = [];
+    var im;
+    while ((im = importRe.exec(out)) !== null) {
+      imports.push({
+        raw: im[0],
+        ref: (im[2] || im[4] || '').trim()
+      });
+    }
+    for (var ii = 0; ii < imports.length; ii++) {
+      var imp = imports[ii];
+      if (!imp.ref || KBS.paths.isExemptUrl(imp.ref)) {
+        continue;
+      }
+      var importPath = projectPathFromCssUrl(imp.ref, cssProjectPath);
+      if (!importPath) {
+        continue;
+      }
+      var imported = '';
+      try {
+        if (await KBS.fs.exists(importPath)) {
+          imported = await KBS.fs.readText(importPath);
+          imported = await rewriteCssUrlsToData(
+            imported,
+            importPath,
+            warnings,
+            depth + 1
+          );
+        } else if (warnings) {
+          warnings.push('@import nicht ladbar: ' + importPath);
+        }
+      } catch (errImp) {
+        if (warnings) {
+          warnings.push('@import nicht ladbar: ' + importPath);
+        }
+      }
+      out = out.split(imp.raw).join('\n' + imported + '\n');
+    }
+
+    var withoutComments = out.replace(/\/\*[\s\S]*?\*\//g, ' ');
     var re = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
     var matches = [];
     var match;
-    while ((match = re.exec(cssText)) !== null) {
+    while ((match = re.exec(withoutComments)) !== null) {
       matches.push({ raw: match[0], ref: match[2], quote: match[1] });
     }
-    var out = cssText;
     var seen = Object.create(null);
     for (var i = 0; i < matches.length; i++) {
       var item = matches[i];
@@ -260,7 +311,6 @@
         continue;
       }
       seen[item.raw] = true;
-      // S15: Bilder aus CSS ebenfalls verkleinern
       var dataUrl = /^image\//.test(mimeFromPath(projectPath, ''))
         ? await previewImageUrl(projectPath)
         : await dataUrlForProjectPath(projectPath);

@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.10 (Entscheidungen nach Nachprüfung Schritt 4b)
+Stand: v0.10.1 (nach Nachprüfung Schritt 4c)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -85,7 +85,7 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
   Das Formular kennt keinen einzelnen Feldtyp. Ein neuer Feldtyp ist eine neue Datei und eine neue Zeile in der Tabelle in Abschnitt 5.4.
 - **Prüfregeln:** Die Regeln je Feldtyp liegen in `lib/validators.js` als Register mit zwei Funktionen:
   `KBS.validators.register('text', { matches(field, value), validate(field, value) })`.
-  - `matches` sagt nur, ob der Wert die **Form** des Feldtyps hat (z. B. String bei `text`, Objekt mit `src` bei `image`, Liste von Objekten bei `repeater`). Ein leerer Wert passt immer.
+  - `matches` sagt nur, ob der Wert die **Form** des Feldtyps hat (z. B. String bei `text`, Objekt mit `src` bei `image`, Liste von Objekten bei `repeater`). Als „noch nicht gesetzt“ passen zu jedem Typ nur genau `undefined`, `null` und `""`. Alle anderen Werte – auch solche, die nach der Leer-Definition in 7.2 als „leer“ gelten (`{}`, `[]`, `false`, `{ "alt": "…" }`) – müssen die Form des Typs haben, sonst gilt 6.1b. Die Leer-Definition aus 7.2 dient nur der Pflichtprüfung und `data-if`, nie der Formprüfung.
   - `validate` liefert die Meldungen (Pflicht, Länge, Inhalt). Beim `repeater` prüft es jeden Eintrag mit den Regeln seiner Unterfelder.
   Das **Formular** entscheidet allein über `matches`, ob es den Feldtyp anzeigt oder den Platzhalter für unpassende Werte (6.1b). Es kennt dafür keinen Feldtyp namentlich.
   `content.js` prüft ausschließlich über dieses Register. Die Feldtypen im Backend rufen dieselben Regeln auf, statt eigene zu haben. Damit prüfen Backend und Export identisch – mit oder ohne geladenes `admin`. Jede Regel steht genau einmal im Code.
@@ -263,7 +263,8 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 - Auch ein `text`-Feld entfernt keine vorhandenen Zeilenumbrüche, die der Nutzer nicht selbst geändert hat.
 - **Unbekannte Schlüssel bleiben erhalten:** zusätzliche Schlüssel in einer Seite (z. B. `seoTitle`), in `global.json` und in Bildobjekten (z. B. `focus`). Speichern schreibt auf eine Kopie der Originaldaten, statt sie neu aufzubauen.
 - **Geltungsbereich:** Diese Regeln gelten für alle Werte – Schema-Felder **und** Seiteneigenschaften (`title`, `description`, `slug`, `status`, `parent`, `order`, `inMenu`) **und** die Hülle `fields` selbst.
-- **Beschädigte Dateien:** Ist eine Seiten-JSON oder `global.json` nicht lesbar (ungültiges JSON) oder ist `fields` kein Objekt (fehlt, ist Liste oder Text), öffnet das Backend diese Datei **nur lesend** mit dem Hinweis: „Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.“ Speichern ist für diese Datei gesperrt. Es wird nie eine `fields`-Hülle ergänzt oder umgebaut.
+- **Beschädigte Dateien:** Ist eine Seiten-JSON oder `global.json` nicht lesbar (ungültiges JSON) oder ist `fields` kein Objekt (fehlt, ist Liste oder Text), öffnet das Backend diese Datei **nur lesend** mit dem Hinweis: „Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.“ Speichern ist für diese Datei gesperrt (Knopf deaktiviert, `Cmd/Strg+S` ohne Wirkung, keine Erfolgsmeldung). Es wird nie eine `fields`-Hülle ergänzt oder umgebaut.
+- **Eine beschädigte Datei sperrt nie das ganze Backend.** Alle anderen Seiten bleiben bearbeitbar. Die beschädigte Seite steht in der Seitenliste mit Markierung und Dateinamen. Dasselbe gilt für eine Seite, deren Schema fehlt: Sie erscheint markiert, mit Hinweis „Schema `<typ>` fehlt“, und ist nur lesend.
 - **Unpassender Wert in einem Pflichtfeld:** Der Platzhalter bietet „Wert ersetzen“. Nach Rückfrage („Der bisherige Inhalt geht verloren“) wird das Feld leer und bearbeitbar. Ohne diese ausdrückliche Handlung bleibt der Wert erhalten.
 - **Zeilenumbrüche:** `\r\n` bleibt erhalten, solange das Feld nicht bearbeitet wird. Ein `text`-Feld, dessen gespeicherter Wert Zeilenumbrüche enthält, wird als `textarea` angezeigt, damit Bearbeiten keine Umbrüche löscht.
 - Ein leeres, nicht verpflichtendes Bildfeld wird als „kein Bild“ gespeichert (Schlüssel fehlt oder `null`), nie als `{ "src": "", "alt": "" }`. Ein gesetztes Bild lässt sich im Formular wieder entfernen.

@@ -77,6 +77,7 @@
 
   /**
    * SVG bereinigen: script, on*-Attribute, javascript:-URLs entfernen.
+   * Fehlerhaftes SVG wird abgelehnt (keine Parser-Fehlerseite speichern).
    */
   async function sanitizeSvgBlob(file) {
     var text = await new Promise(function (resolve, reject) {
@@ -90,6 +91,18 @@
       reader.readAsText(file);
     });
     var doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    var parseErr = doc.querySelector('parsererror');
+    if (parseErr) {
+      throw new Error(
+        'Die SVG-Datei ist fehlerhaft und wurde nicht übernommen.'
+      );
+    }
+    var root = doc.documentElement;
+    if (!root || String(root.nodeName || '').toLowerCase() !== 'svg') {
+      throw new Error(
+        'Die Datei ist kein gültiges SVG und wurde nicht übernommen.'
+      );
+    }
     var scripts = doc.querySelectorAll('script');
     for (var i = 0; i < scripts.length; i++) {
       scripts[i].parentNode.removeChild(scripts[i]);

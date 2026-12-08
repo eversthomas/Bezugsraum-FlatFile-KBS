@@ -352,22 +352,32 @@
   }
 
   /**
-   * data-partial-Namen aus HTML sammeln (ohne zu rendern).
+   * data-partial-Namen aus HTML sammeln (DOMParser, SPEC 2 Punkt 4).
+   * Kommentare und Textknoten werden ignoriert.
    * @returns {string[]}
    */
   function collectPartialNames(html) {
     var names = [];
     var seen = Object.create(null);
-    String(html || '').replace(
-      /data-partial\s*=\s*(["'])([^"']+)\1/gi,
-      function (_, _q, name) {
-        if (name && !seen[name]) {
-          seen[name] = true;
-          names.push(name);
-        }
-        return _;
-      }
+    var doc = new DOMParser().parseFromString(
+      '<body><template id="kbs-partial-scan">' +
+        String(html || '') +
+        '</template></body>',
+      'text/html'
     );
+    var tpl = doc.getElementById('kbs-partial-scan');
+    var root = tpl && tpl.content ? tpl.content : doc.body;
+    if (!root || !root.querySelectorAll) {
+      return names;
+    }
+    var nodes = root.querySelectorAll('[data-partial]');
+    for (var i = 0; i < nodes.length; i++) {
+      var name = nodes[i].getAttribute('data-partial');
+      if (name && !seen[name]) {
+        seen[name] = true;
+        names.push(name);
+      }
+    }
     return names;
   }
 
@@ -404,6 +414,7 @@
 
   /**
    * Referenzen in Templates/Partials auflösen; fehlende Namen melden.
+   * Nur von seedHtmls aus erreichbare Partials – ungenutzte Dateien ignorieren.
    * @param {string[]} seedHtmls
    * @param {{ partials: Object, partialPaths: Object }} packed
    * @returns {string[]} fehlende Partial-Namen

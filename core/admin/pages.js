@@ -144,13 +144,24 @@
       var p = row.page;
       var sid = p._sourceId || p.id;
       var meta = p.status === 'published' ? 'Veröffentlicht' : 'Entwurf';
+      if (p._damaged) {
+        meta = 'Beschädigt · ' + (sid ? sid + '.json' : 'Datei');
+      } else if (p._schemaMissing) {
+        meta = 'Schema fehlt' + (p.type ? ' („' + p.type + '“)' : '');
+      }
       if (p._idMismatch) {
         meta += ' · ID≠Datei';
       }
       if (p.parent != null && p.parent !== '' && !pageIds[String(p.parent)]) {
         meta += ' · Elternseite fehlt';
       }
-      addItem(sid, p.title || sid, meta, row.depth, opts.selected === sid);
+      addItem(
+        sid,
+        p.title || sid || (p._sourceId ? p._sourceId + '.json' : 'Seite'),
+        meta,
+        row.depth,
+        opts.selected === sid
+      );
     });
 
     root.appendChild(ul);

@@ -100,21 +100,21 @@
   /**
    * url()-Ziele in CSS-Text → Projektpfade (Query/Anker ignorieren).
    */
+  function stripCssComments(cssText) {
+    return String(cssText || '').replace(/\/\*[\s\S]*?\*\//g, ' ');
+  }
+
   function collectRefsFromCss(cssText, cssProjectPath) {
     var refs = [];
     var re = /url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi;
     var match;
-    while ((match = re.exec(String(cssText || ''))) !== null) {
+    var cleaned = stripCssComments(cssText);
+    while ((match = re.exec(cleaned)) !== null) {
       var raw = match[2].trim();
       if (!raw || KBS.paths.isExemptUrl(raw)) {
         continue;
       }
-      // CSS liegt unter assets/… – Ausgabe-Äquivalent ohne content/-Präfix
-      var outCss = cssProjectPath;
-      if (outCss.indexOf('assets/') === 0) {
-        outCss = outCss;
-      }
-      var proj = KBS.paths.outputToProject(outCss, raw);
+      var proj = KBS.paths.outputToProject(cssProjectPath, raw);
       if (proj) {
         refs.push({ projectPath: proj, raw: raw });
       }
@@ -229,11 +229,37 @@
     for (var i = 0; i < pages.length; i++) {
       var page = pages[i];
       if (page._damaged) {
-        pushErr({
-          where: 'Seite „' + (page.title || page.id || page._sourceId) + '“',
-          path: page._sourceId ? 'content/pages/' + page._sourceId + '.json' : '',
-          message: page._damageReason || 'Seitendatei ist beschädigt und kann nicht exportiert werden.'
-        });
+        var whereD =
+          'Seite „' + (page.title || page.id || page._sourceId || '?') + '“';
+        var pathD = page._sourceId
+          ? 'content/pages/' + page._sourceId + '.json'
+          : '';
+        if (KBS.content.isPublished(page)) {
+          pushErr({
+            where: whereD,
+            path: pathD,
+            message:
+              page._damageReason ||
+              'Seitendatei ist beschädigt und kann nicht exportiert werden.'
+          });
+        } else if (
+          !Object.prototype.hasOwnProperty.call(page, 'status') &&
+          !page.type
+        ) {
+          // Syntaxfehler / unlesbar → Status unbekannt → blockiert (SPEC 8)
+          pushErr({
+            where: whereD,
+            path: pathD,
+            message:
+              'Seitendatei ist nicht lesbar (Status unbekannt) und blockiert den Export.'
+          });
+        } else {
+          // Entwurf ohne fields o. Ä. blockiert nicht
+          pushWarn(
+            whereD +
+              ': beschädigt oder ohne fields – Entwurf wird übersprungen.'
+          );
+        }
         continue;
       }
       if (!KBS.content.isPublished(page)) {
@@ -432,6 +458,19 @@
           page: pg,
           schema: schema
         });
+        // Template-Pfade mit content/media/ landen falsch in dist/
+        if (
+          /(?:^|\/)content\/media\//.test(ref.raw) ||
+          /(?:^|\/)content\/media\//.test(ref.projectPath)
+        ) {
+          pushWarn(
+            'Seite „' +
+              (pg.title || pg.id) +
+              '“: Verweis „' +
+              ref.raw +
+              '“ zeigt auf content/media/ – in dist/ liegt die Datei unter media/. Bitte media/… verwenden.'
+          );
+        }
       });
 
       renderedPages.push({
@@ -443,10 +482,7 @@
       });
     }
 
-    // K7: referenzierte Partials (auch fehlende)
-    Object.keys(packed.partials || {}).forEach(function (name) {
-      seedHtmls.push(packed.partials[name]);
-    });
+    // K7: nur von Templates aus erreichbare Partials (ungenutzte Dateien ignorieren)
     var missingPartials = KBS.render.missingPartialRefs(seedHtmls, packed);
     missingPartials.forEach(function (name) {
       pushErr({

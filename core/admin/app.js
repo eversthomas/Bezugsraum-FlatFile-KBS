@@ -62,7 +62,12 @@
         pages: state.pages,
         reservedExtra: state.reservedExtra
       });
-      if ((r.errors && r.errors.length) || p._idMismatch || p._damaged) {
+      if (
+        (r.errors && r.errors.length) ||
+        p._idMismatch ||
+        p._damaged ||
+        p._schemaMissing
+      ) {
         state.hintIds[pageKey(p)] = true;
       }
     }
@@ -153,10 +158,11 @@
           return KBS.admin.media.resolveUrl(src);
         }
       : null;
+    var itemPage = selection === 'global' ? null : findPage(selection);
     var itemDamaged =
       selection === 'global'
         ? !!(state.global && state.global._damaged)
-        : !!(findPage(selection) && findPage(selection)._damaged);
+        : !!(itemPage && (itemPage._damaged || itemPage._schemaMissing));
 
     var formOptsBase = {
       readOnly: state.readOnly || itemDamaged,
@@ -188,11 +194,22 @@
         throw new Error('Seite nicht gefunden: ' + selection);
       }
       var schema = state.schemas[page.type];
-      if (!schema) {
-        schema = await KBS.schema.load(page.type);
-        state.schemas[page.type] = schema;
+      if (!schema && page.type && !page._schemaMissing) {
+        try {
+          schema = await KBS.schema.load(page.type);
+          state.schemas[page.type] = schema;
+        } catch (errLoad) {
+          page._schemaMissing = true;
+          page._damageReason =
+            'Schema „' + page.type + '“ fehlt. Die Seite ist nur lesend.';
+          formOptsBase.readOnly = true;
+          itemDamaged = true;
+        }
       }
-      state.ui.formTitle.textContent = page.title || page.id;
+      if (!schema) {
+        schema = { type: page.type || 'unknown', template: '', groups: [] };
+      }
+      state.ui.formTitle.textContent = page.title || page.id || page._sourceId;
       state.formApi = KBS.admin.form.render(
         root,
         Object.assign({ mode: 'page', schema: schema, data: page }, formOptsBase)
@@ -209,6 +226,10 @@
       if (state.formApi && state.formApi.showSummary) {
         state.formApi.showSummary([{ message: reason }]);
       }
+      // SPEC 6.1b: Speichern gesperrt, keine Erfolgsmeldung möglich
+      if (state.ui && state.ui.saveBtn) {
+        state.ui.saveBtn.disabled = true;
+      }
     } else if (state.formApi && state.formApi.revealAll) {
       var openedErrors = state.formApi.revealAll();
       if (openedErrors && openedErrors.length) {
@@ -221,6 +242,15 @@
 
   async function selectItem(id) {
     if (id === state.selected && state.formApi) {
+      return;
+    }
+    if (state.exporting) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Während des Exports ist der Seitenwechsel gesperrt.',
+        'warn'
+      );
+      refreshPagesList();
       return;
     }
     if (state.uploading > 0) {
@@ -258,12 +288,27 @@
     await openForm(id);
   }
 
+  function currentItemLocked() {
+    if (state.readOnly) {
+      return true;
+    }
+    if (state.selected === 'global') {
+      return !!(state.global && state.global._damaged);
+    }
+    var p = findPage(state.selected);
+    return !!(p && (p._damaged || p._schemaMissing));
+  }
+
   async function saveCurrent() {
     if (!state.formApi) {
       return false;
     }
-    if (state.readOnly) {
-      KBS.admin.shell.setStatus(state.ui, 'Nur Lesen: Speichern ist deaktiviert.', 'warn');
+    if (currentItemLocked()) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Nur Lesen: Speichern ist für diese Datei deaktiviert.',
+        'warn'
+      );
       return false;
     }
 
@@ -456,17 +501,34 @@
       state.diskMtimes.global = null;
     }
     for (var i = 0; i < state.pages.length; i++) {
-      var t = state.pages[i].type;
-      if (!state.schemas[t]) {
-        state.schemas[t] = await KBS.schema.load(t);
+      var page = state.pages[i];
+      var t = page.type;
+      // K9: fehlendes Schema / fehlender type sperren nie das ganze Backend
+      if (t && !Object.prototype.hasOwnProperty.call(state.schemas, t)) {
+        try {
+          state.schemas[t] = await KBS.schema.load(t);
+        } catch (schemaErr) {
+          page._schemaMissing = true;
+          page._damageReason =
+            'Schema „' + t + '“ fehlt. Die Seite ist nur lesend.';
+          state.hintIds = state.hintIds || Object.create(null);
+          state.hintIds[pageKey(page)] = true;
+        }
+      } else if (!t && !page._damaged) {
+        page._schemaMissing = true;
+        page._damageReason =
+          'Seitentyp fehlt. Die Seite ist nur lesend.';
       }
-      var pk = pageKey(state.pages[i]);
-      var clean = Object.assign({}, state.pages[i]);
+      var pk = pageKey(page);
+      var clean = Object.assign({}, page);
       delete clean._sourceId;
       delete clean._idMismatch;
       delete clean._loadedMtime;
+      delete clean._schemaMissing;
+      delete clean._damageReason;
+      delete clean._damaged;
       state.diskSnapshots[pk] = snapshotOf(clean);
-      state.diskMtimes[pk] = state.pages[i]._loadedMtime;
+      state.diskMtimes[pk] = page._loadedMtime;
     }
     await recomputeHintIds();
   }
@@ -522,8 +584,14 @@
         if (!saved) {
           return;
         }
-      } else {
+      } else if (leave === 'discard') {
+        // Formular auf gespeicherten Stand zurücksetzen
         setDirty(false);
+        if (state.selected) {
+          await openForm(state.selected);
+        }
+      } else {
+        return;
       }
     }
 

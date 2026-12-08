@@ -471,6 +471,18 @@
         );
       })();
 
+      // Partials per DOMParser (ohne Quotes, Kommentare ignorieren)
+      (function () {
+        var names = KBS.render.collectPartialNames(
+          '<div data-partial=header></div><!-- <div data-partial="x"></div> -->'
+        );
+        assert(
+          'partial DOM ohne Quotes',
+          names.indexOf('header') !== -1 && names.indexOf('x') === -1,
+          JSON.stringify(names)
+        );
+      })();
+
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';

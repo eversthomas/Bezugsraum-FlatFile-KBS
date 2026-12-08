@@ -118,7 +118,15 @@
       function currentValue() {
         var src = pathEl.dataset.kbsSrc || '';
         if (!src) {
-          return null;
+          // Zusatzschlüssel (credit, notiz, …) erhalten (SPEC 6.1b)
+          var extras = {};
+          Object.keys(current).forEach(function (k) {
+            if (k === 'src' || k === 'alt') {
+              return;
+            }
+            extras[k] = current[k];
+          });
+          return Object.keys(extras).length ? extras : null;
         }
         var out = Object.assign({}, current);
         out.src = src;
@@ -157,7 +165,13 @@
       });
 
       clearBtn.addEventListener('click', function () {
-        current.src = '';
+        current = { src: '', alt: altInput.value || '' };
+        if (controllers) {
+          var c = controllers.get(ui.root);
+          if (c) {
+            c.extras = null;
+          }
+        }
         refreshPreview('');
         revealed = true;
         validateNow();
@@ -216,11 +230,13 @@
       var pathEl = element.querySelector('.kbs-image-path');
       var altInput = element.querySelector('.kbs-image-alt');
       var src = pathEl && pathEl.dataset ? pathEl.dataset.kbsSrc || '' : '';
-      if (!src) {
-        return null;
-      }
       var ctrl = controllers && controllers.get(element);
       var out = ctrl && ctrl.extras ? Object.assign({}, ctrl.extras) : {};
+      if (!src) {
+        delete out.src;
+        delete out.alt;
+        return Object.keys(out).length ? out : null;
+      }
       out.src = src;
       out.alt = altInput ? altInput.value : '';
       return out;

@@ -15,12 +15,13 @@
     return field.label || field.id;
   }
 
-  function isBlank(value) {
-    return value === undefined || value === null || KBS.isEmpty(value);
+  /** SPEC 2a / K10: nur undefined, null, "" gelten als „nicht gesetzt“. */
+  function isUnset(value) {
+    return value === undefined || value === null || value === '';
   }
 
   function matchesText(field, value) {
-    if (isBlank(value)) {
+    if (isUnset(value)) {
       return true;
     }
     return typeof value === 'string';
@@ -46,22 +47,18 @@
   }
 
   function matchesImage(field, value) {
-    if (value === undefined || value === null) {
+    if (isUnset(value)) {
       return true;
-    }
-    if (KBS.isEmpty(value)) {
-      // {src:'',alt:''} oder nur extras – Form ok für Anzeige-Entscheidung;
-      // unpassend nur bei falschem Typ
-      if (typeof value === 'object' && !Array.isArray(value)) {
-        return true;
-      }
-      return false;
     }
     if (typeof value !== 'object' || Array.isArray(value)) {
       return false;
     }
     // src muss String sein, wenn vorhanden und nicht leer
-    if (Object.prototype.hasOwnProperty.call(value, 'src') && value.src != null && value.src !== '') {
+    if (
+      Object.prototype.hasOwnProperty.call(value, 'src') &&
+      value.src != null &&
+      value.src !== ''
+    ) {
       return typeof value.src === 'string';
     }
     return true;
@@ -88,7 +85,7 @@
   }
 
   function matchesRepeater(field, value) {
-    if (isBlank(value)) {
+    if (isUnset(value)) {
       return true;
     }
     return Array.isArray(value);

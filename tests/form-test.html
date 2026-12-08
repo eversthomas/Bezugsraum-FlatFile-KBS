@@ -202,6 +202,83 @@
         'len=' + cycle.length
       );
 
+      // K10: matches nur undefined/null/""
+      assert('K10 matches Objekt', KBS.validators.matches({ type: 'text' }, { alt: 'x' }) === false);
+      assert('K10 matches false', KBS.validators.matches({ type: 'text' }, false) === false);
+      assert('K10 matches []', KBS.validators.matches({ type: 'text' }, []) === false);
+      assert('K10 matches {}', KBS.validators.matches({ type: 'text' }, {}) === false);
+      assert('K10 matches ""', KBS.validators.matches({ type: 'text' }, '') === true);
+      var rK10 = read(pg('a', { fields: { t: { alt: 'Langer Text' } } }));
+      assert(
+        'K10 Objekt bleibt',
+        rK10.fields.t && rK10.fields.t.alt === 'Langer Text',
+        JSON.stringify(rK10.fields.t)
+      );
+
+      // Slug-Objekt / inMenu-Text unverändert
+      var rSlugObj = read(pg('a', { slug: { x: 1 }, fields: { t: 'hi' } }));
+      assert('slug Objekt bleibt', rSlugObj.slug && rSlugObj.slug.x === 1, JSON.stringify(rSlugObj.slug));
+      var rInMenu = read(pg('a', { inMenu: 'false', fields: { t: 'hi' } }));
+      assert('inMenu Text bleibt', rInMenu.inMenu === 'false', String(rInMenu.inMenu));
+
+      // Bild leeres src + Zusatzschlüssel über Formular
+      var rImgEx = read(pg('a', { fields: { b: { src: '', notiz: 'wichtig' } } }));
+      assert(
+        'Bild extras bleiben',
+        rImgEx.fields.b && rImgEx.fields.b.notiz === 'wichtig' && !rImgEx.fields.b.src,
+        JSON.stringify(rImgEx.fields.b)
+      );
+
+      // K9: Syntaxfehler-Seite und Entwurf ohne Schema → listPages ok, Backend-Daten ladbar
+      KBS.fs.attachRoot(KBS.testFs.createRoot({
+        'config/site.json': { specVersion: 1, name: 'S', language: 'de', baseUrl: '' },
+        'schemas/_global.json': { groups: [] },
+        'schemas/s.json': schema,
+        'content/global.json': { fields: {} },
+        'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+        'content/pages/z.json': '{"id":"z",',
+        'content/pages/neu.json': pg('neu', {
+          type: 'neu',
+          slug: 'neu',
+          status: 'draft',
+          order: 2,
+          fields: { t: 'x' }
+        })
+      }));
+      var listed = await KBS.content.listPages();
+      assert(
+        'K9 listPages trotz Syntaxfehler',
+        listed.length === 3 &&
+          listed.some(function (p) {
+            return p._sourceId === 'z' && p._damaged;
+          }),
+        'len=' + listed.length
+      );
+      var schemaOk = false;
+      var schemaFail = false;
+      try {
+        await KBS.schema.load('s');
+        schemaOk = true;
+      } catch (e1) {
+        schemaOk = false;
+      }
+      try {
+        await KBS.schema.load('neu');
+        schemaFail = false;
+      } catch (e2) {
+        schemaFail = true;
+      }
+      assert('K9 Schema s ok / neu fehlt', schemaOk && schemaFail);
+
+      // Speichern auf beschädigter Datei schreibt nichts
+      var zPage = listed.filter(function (p) {
+        return p._sourceId === 'z';
+      })[0];
+      var beforeZ = await KBS.fs.readText('content/pages/z.json');
+      await KBS.content.savePage(zPage, schema);
+      var afterZ = await KBS.fs.readText('content/pages/z.json');
+      assert('beschädigt unverändert', beforeZ === afterZ, afterZ.slice(0, 40));
+
       // R4-S5 id≠Datei
       KBS.fs.attachRoot(KBS.testFs.createRoot({
         'content/pages/kontakt.json': pg('contact', { title: 'Kontakt', slug: 'kontakt' })
