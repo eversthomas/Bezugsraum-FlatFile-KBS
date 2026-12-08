@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.12 (vor Schritt 3c – Seitenverwaltung)
+Stand: v0.13 (nach Backend-Meilenstein – Korrekturen K11/K12)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -41,6 +41,7 @@ core/
 │   ├── slugs.js           # Slug-Regeln: Format, Umschrift, Eindeutigkeit, reservierte Namen
 │   ├── schema.js          # Schemas lesen und prüfen
 │   ├── content.js         # Inhalte lesen, schreiben, gegen Schema prüfen
+│   ├── pages.js           # Seiten anlegen, duplizieren, Papierkorb, Sortieren (3c)
 │   ├── validators.js      # Prüfregeln je Feldtyp (Register)
 │   ├── render.js          # Renderer-Kern: lädt Template, ruft Direktiven auf
 │   ├── directives/        # ein Baustein pro data-Markierung
@@ -240,6 +241,7 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 ```
 
 - `id` = Dateiname, unveränderlich. Weicht `id` vom Dateinamen ab, meldet das Backend den Widerspruch und speichert unter dem Dateinamen – es entsteht nie eine zweite Datei.
+- **Reservierte Seiten-IDs:** `global` und jede ID, die mit `_` beginnt (z. B. `_trash`). Beim Anlegen und Duplizieren weicht die Erzeugung mit Suffix aus (`global-2`, `_notiz-2`), damit keine Kollision mit dem Eintrag „Globale Inhalte“ oder internen Ordnern entsteht.
 - `slug` = Teil der URL, Regeln siehe 6.1a.
 - `description` = Beschreibung für Suchmaschinen (Meta-Description). Jede Seite hat sie, das Backend zeigt sie immer an.
 - `parent` = nur für Seitenbaum und Navigation, **nicht** für die URL. Zeigt `parent` auf eine unbekannte Seite oder entsteht ein Zyklus, erscheint die Seite in der Seitenliste auf oberster Ebene mit Hinweis – sie wird nie unsichtbar.
@@ -472,6 +474,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 
 ### Speichern
 - Ausdrücklicher Button „Speichern“ und `Cmd/Strg+S`. Ungespeicherte Änderungen sind sichtbar markiert. Beim Seitenwechsel oder Schließen mit offenen Änderungen wird nachgefragt.
+- **Frisch lesen beim Öffnen:** Eine Seite wird beim Öffnen immer frisch von der Platte gelesen, sofern sie keine ungespeicherten Änderungen hat. So landet ein zwischenzeitlich geänderter Stand (KI, zweiter Tab) im Formular, bevor der Redakteur weiterarbeitet.
 - Vor dem Speichern prüft `content.js` gegen das Schema. **Speichern ist trotz Fehlern immer möglich** – niemand soll Arbeit verlieren. Fehler stehen am Feld und in einer Übersicht. Der Export (Schritt 4) wird durch Fehler blockiert.
 - Felder, die im Inhalt stehen, aber nicht mehr im Schema, werden als „verwaist“ angezeigt und beim Speichern unverändert erhalten.
 - Fehler an den Seiteneigenschaften (Titel, Slug, …) erscheinen ebenso am Feld wie Fehler an Schema-Feldern.
@@ -513,7 +516,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 
 ### Repeater im Formular (Schritt 3b)
 - **Darstellung:** Jeder Eintrag ist eine eigene, einklappbare Karte. Eingeklappt zeigt sie eine Kurzbeschriftung: den Wert des in `itemLabel` genannten Unterfelds, sonst „`itemName` 1“, „`itemName` 2“ … Neue Einträge sind aufgeklappt, beim Öffnen einer Seite sind alle eingeklappt, sobald es mehr als drei sind.
-- **Hinzufügen:** Knopf „+ Eintrag hinzufügen“ unter der Liste. Der neue Eintrag erscheint am Ende, aufgeklappt, mit Fokus im ersten Feld.
+- **Hinzufügen:** Knopf „+ \<itemName\> hinzufügen“ unter der Liste (fehlt `itemName`, dann „+ Eintrag hinzufügen“). Der neue Eintrag erscheint am Ende, aufgeklappt, mit Fokus im ersten Feld.
 - **Reihenfolge:** Knöpfe „nach oben“ / „nach unten“ an jeder Karte (tastaturbedienbar). Ziehen mit der Maus ist optional und nie der einzige Weg.
 - **Entfernen:** Knopf an jeder Karte, ohne Rückfrage, aber mit „Rückgängig“ in der Meldezeile für einige Sekunden. Begründung: Das Entfernen eines Eintrags ist bis zum Speichern vollständig umkehrbar (Rückgängig, „Verwerfen“) und damit keine riskante Aktion. **Bestätigung bleibt Pflicht für Aktionen, die sofort und endgültig Dateien verändern** – etwa eine Seite löschen.
 - **Bezeichnungen:** `itemName` benennt einen Eintrag („Leistung“). Daraus werden „+ Leistung hinzufügen“ und die Ersatzbeschriftung „Leistung 2“. Fehlt `itemName`, gilt „Eintrag“. `itemLabel` ist immer die **ID eines Unterfelds**; ist es keine gültige ID, warnt die Schemaprüfung.
@@ -533,7 +536,8 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - Neue Seiten sind **Entwürfe**, `inMenu: true`, `order` hinter den Geschwistern, alle Felder leer. Nach dem Anlegen öffnet sich die Seite im Formular.
 
 **Duplizieren**
-- In den Seiteneigenschaften: „Seite duplizieren“. Die Kopie heißt „Kopie von …“, bekommt einen freien Slug mit `-kopie`, ist ein Entwurf und enthält alle Inhalte. Medien werden nicht kopiert, nur die Verweise.
+- In den Seiteneigenschaften: „Seite duplizieren“. Bei Schema `"creatable": false` ist der Knopf deaktiviert mit Erklärung (kein zweites Exemplar dieses Typs).
+- Die Kopie heißt „Kopie von …“, bekommt einen freien Slug mit `-kopie`, ist ein Entwurf. **Übernommen werden alle Schlüssel der Vorlage**, auch unbekannte (z. B. `seoTitle`); geändert werden nur `id`, `title`, `slug`, `status` (Entwurf) und `order`. Medien-Dateien werden nicht kopiert, nur die Verweise in den Feldern.
 
 **Löschen**
 - In den Seiteneigenschaften: „Seite löschen“, **mit Bestätigung**, die den Seitentitel nennt.
@@ -541,21 +545,25 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - Eine Seite mit Unterseiten kann nicht gelöscht werden; die Meldung bittet, die Unterseiten zuerst zu verschieben oder zu löschen.
 - **Papierkorb statt endgültigem Löschen:** Die Datei wird nach `content/_trash/<id>-<datum>.json` verschoben. Medien bleiben unangetastet.
 - In der Seitenliste gibt es unten einen Eintrag „Papierkorb“ mit „Wiederherstellen“. Wiederhergestellte Seiten kommen als Entwurf zurück; ist ihr Slug inzwischen vergeben, wird er mit Suffix ergänzt.
+- Fehlt die ehemalige Elternseite, landet die wiederhergestellte Seite auf der **obersten Ebene** mit Hinweis („Elternseite fehlt“).
 - `content/_trash/` wird von Seitenliste, Prüfung und Export ignoriert.
 
 **Sortieren und Verschieben**
 - In der Seitenliste: Knöpfe „nach oben“ / „nach unten“ innerhalb derselben Ebene, tastaturbedienbar. Ziehen mit der Maus ist optional.
-- Die übergeordnete Seite wird in den Seiteneigenschaften über eine Auswahl „Übergeordnete Seite“ geändert. Angeboten werden nur Seiten, die keinen Zyklus erzeugen (nicht die Seite selbst, keine ihrer Unterseiten).
+- Die übergeordnete Seite wird in den Seiteneigenschaften über eine Auswahl „Übergeordnete Seite“ geändert. Angeboten werden nur Seiten, die keinen Zyklus erzeugen (nicht die Seite selbst, keine ihrer Unterseiten). Nach dem Speichern einer neuen Elternseite steht die Seite **am Ende der neuen Geschwister** (`order` entsprechend).
 - `order` wird beim Sortieren für die betroffenen Geschwister neu durchnummeriert (10, 20, 30 …).
 - **Sortieren schreibt sofort,** unabhängig vom Formular: Für jede betroffene Datei wird der aktuelle Stand frisch gelesen, nur `order` geändert und zurückgeschrieben. Ist die geöffnete Seite betroffen und hat ungespeicherte Änderungen, wird nur ihr `order` im Formular nachgezogen; die übrigen ungespeicherten Änderungen bleiben unberührt.
+- **Gemerkter Dateistand:** Der beim Laden gemerkte Änderungszeitpunkt wird nach dem Sortieren nur erneuert, wenn die Datei vor dem Sortieren noch dem gemerkten Stand entsprach. War sie außen geändert, bleibt der alte Merker – beim nächsten Speichern erscheint der Konfliktdialog.
+- Liegt in der Ebene eine **beschädigte** Datei, ist Sortieren in dieser Ebene gesperrt (Hinweis). Fehlt nur das Schema, darf `order` trotzdem geschrieben werden (Seite sonst nur lesend).
+- Scheitert ein Schreibvorgang beim Sortieren: abbrechen, melden, Seitenliste neu von der Platte lesen (keine stille halbe Nummerierung).
 
 **Allgemein**
 - Alle Datei-Aktionen (Anlegen, Duplizieren, Löschen, Wiederherstellen, Sortieren) aktualisieren Seitenliste und Markierungen sofort und melden das Ergebnis in der Meldezeile.
 - Im Nur-Lesen-Modus (Prüfstand, neuere `specVersion`) sind alle diese Aktionen gesperrt.
 - Ungespeicherte Änderungen vor Anlegen, Duplizieren, Löschen oder Wiederherstellen werden mit dem bekannten Dialog behandelt.
 
-### Nicht in Schritt 3
-Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
+### Später (nicht Teil des Backend-Meilensteins)
+Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
 
 ---
 
@@ -650,3 +658,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | Repeater: Entfernen mit Rückgängig statt Rückfrage; Bestätigung nur bei sofort endgültigen Datei-Aktionen; `itemName` neben `itemLabel` | umkehrbare Aktionen brauchen keine Rückfrage |
 | 2026-12-08 | Seiten löschen über Papierkorb (`content/_trash/`) mit Wiederherstellen; Startseite und Seiten mit Unterseiten nicht löschbar | keine verlorenen Inhalte |
 | 2026-12-08 | Sortieren schreibt sofort nur `order`, frisch gelesen; offene Formulare bleiben unberührt | keine Konflikte mit ungespeicherten Änderungen |
+| 2026-12-08 | SPEC v0.13: Speichern frisch lesen; Sortieren erneuert Merker nur bei unveränderter Datei; beschädigte Ebene sperrt Sortieren; Schema fehlt darf order; Schreibfehler bricht ab; Duplizieren respektiert creatable und kopiert alle Schlüssel; reservierte IDs `global`/`_…`; neue Eltern → Ende der Geschwister; Wiederherstellen ohne Eltern → oberste Ebene | Review Backend (K11, K12, S5–S7, S13–S15) |
