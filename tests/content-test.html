@@ -348,6 +348,79 @@
         );
         assert('duplicate Datei', await KBS.fs.exists('content/pages/' + dup.id + '.json') === true);
 
+        // 3c-b: Löschen / Papierkorb
+        assert(
+          'fs.moveFile',
+          typeof KBS.fs.moveFile === 'function'
+        );
+        var indexPage = await KBS.content.loadPage('start');
+        var noDelIndex = KBS.pages.canDelete(indexPage, await KBS.content.listPages());
+        assert(
+          'trash sperrt index',
+          noDelIndex.ok === false && /Startseite/.test(noDelIndex.reason || ''),
+          noDelIndex.reason
+        );
+        // Unterseite anlegen und Parent sperren
+        var child = await KBS.pages.create({
+          title: 'Kind',
+          type: 'seite',
+          parent: 'a',
+          slug: 'kind'
+        });
+        var parentA = await KBS.content.loadPage('a');
+        var noDelParent = KBS.pages.canDelete(parentA, await KBS.content.listPages());
+        assert(
+          'trash sperrt mit Unterseiten',
+          noDelParent.ok === false && /Unterseiten/.test(noDelParent.reason || ''),
+          noDelParent.reason
+        );
+        await KBS.pages.moveToTrash(child, { pages: await KBS.content.listPages() });
+        assert(
+          'trash Datei weg',
+          (await KBS.fs.exists('content/pages/kind.json')) === false
+        );
+        var trashList = await KBS.pages.listTrash();
+        assert(
+          'trash Liste',
+          trashList.length >= 1 &&
+            trashList.some(function (t) {
+              return /kind-/.test(t.fileName);
+            }),
+          trashList.map(function (t) { return t.fileName; }).join(',')
+        );
+        // Seite a löschen (ohne Kinder)
+        await KBS.pages.moveToTrash(await KBS.content.loadPage('a'), {
+          pages: await KBS.content.listPages()
+        });
+        assert('trash a weg', (await KBS.fs.exists('content/pages/a.json')) === false);
+        // Slug alpha belegen, dann a wiederherstellen → Suffix
+        await KBS.pages.create({
+          title: 'Alpha neu',
+          type: 'seite',
+          slug: 'alpha'
+        });
+        var aTrash = (await KBS.pages.listTrash()).filter(function (t) {
+          return /^(a)-/.test(t.fileName);
+        })[0];
+        assert('trash a Eintrag', !!aTrash, 'missing a-*');
+        var restored = await KBS.pages.restoreFromTrash(aTrash.fileName);
+        assert(
+          'restore Entwurf + Slug',
+          restored.status === 'draft' &&
+            restored.slug === 'alpha-2' &&
+            restored.fields &&
+            restored.fields.kopf_headline === 'H',
+          JSON.stringify({ status: restored.status, slug: restored.slug, fields: restored.fields })
+        );
+        assert(
+          'restore Datei',
+          await KBS.fs.exists('content/pages/' + restored.id + '.json') === true
+        );
+        assert(
+          'restore trash weg',
+          (await KBS.fs.exists(aTrash.path)) === false
+        );
+
         assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 
         summaryEl.textContent = failed === 0

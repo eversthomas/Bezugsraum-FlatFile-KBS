@@ -383,6 +383,24 @@
       var parentPath = parts.slice(0, -1).join('/');
       var parent = parentPath ? await getDirectory(parentPath, false) : requireRoot();
       await parent.removeEntry(name);
+    },
+
+    /**
+     * Datei verschieben (lesen → schreiben → Quelle löschen).
+     * Nur in fs.js (SPEC 2 / Schritt 3c).
+     * @param {string} fromPath
+     * @param {string} toPath
+     */
+    moveFile: async function (fromPath, toPath) {
+      if (!fromPath || !toPath) {
+        throw new Error('moveFile: Pfad fehlt');
+      }
+      if (fromPath === toPath) {
+        return;
+      }
+      var blob = await fs.readBlob(fromPath);
+      await fs.writeBlob(toPath, blob);
+      await fs.removeFile(fromPath);
     }
   };
 

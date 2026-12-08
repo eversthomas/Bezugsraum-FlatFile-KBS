@@ -603,6 +603,58 @@
         !mount.querySelector('.kbs-page-duplicate')
       );
 
+      // 3c-b: Löschen-Knopf + Papierkorb in Liste
+      mount.innerHTML = '';
+      var delCalled = false;
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' }, title: 'Alpha' }),
+        onDelete: function () {
+          delCalled = true;
+        }
+      });
+      var delBtn = mount.querySelector('.kbs-page-delete');
+      assert('3c-b Löschen-Knopf', !!delBtn);
+      if (delBtn) {
+        delBtn.click();
+      }
+      assert('3c-b Löschen-Callback', delCalled === true);
+
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' }, slug: 'index', title: 'Start' }),
+        onDelete: function () {},
+        deleteDisabled: true,
+        deleteDisabledReason: 'Die Startseite kann nicht gelöscht werden.'
+      });
+      var delDisabled = mount.querySelector('.kbs-page-delete');
+      assert(
+        '3c-b Löschen gesperrt',
+        !!delDisabled && delDisabled.disabled === true
+      );
+
+      var listRoot = document.createElement('div');
+      mount.appendChild(listRoot);
+      KBS.admin.pages.render(listRoot, {
+        pages: [pg('a', { title: 'A', slug: 'a', order: 10 })],
+        selected: 'a',
+        trash: [{ fileName: 'x-20260101-120000.json', page: { title: 'Weg', id: 'x' } }],
+        onSelect: function () {},
+        onRestore: function () {
+          delCalled = 'restore';
+        }
+      });
+      assert('3c-b Papierkorb sichtbar', /Papierkorb/.test(listRoot.textContent || ''));
+      var restoreBtn = listRoot.querySelector('.kbs-trash-restore');
+      assert('3c-b Wiederherstellen-Knopf', !!restoreBtn);
+      if (restoreBtn) {
+        restoreBtn.click();
+      }
+      assert('3c-b Wiederherstellen-Callback', delCalled === 'restore');
+
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';

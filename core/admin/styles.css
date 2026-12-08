@@ -312,6 +312,54 @@ a:focus-visible {
   margin-top: 1rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.kbs-page-delete {
+  color: var(--err);
+  border-color: #d4a0a0;
+}
+
+.kbs-trash {
+  margin: 1rem 0.75rem 1.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--line);
+}
+
+.kbs-trash-head {
+  font-weight: 650;
+  font-size: 0.9rem;
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+}
+
+.kbs-trash-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.kbs-trash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.kbs-trash-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.kbs-trash-restore {
+  font-size: 0.8rem;
+  padding: 0.2rem 0.45rem;
 }
 
 .kbs-dialog-form h2 {

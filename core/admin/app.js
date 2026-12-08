@@ -9,6 +9,7 @@
   var state = {
     site: null,
     pages: [],
+    trash: [],
     global: null,
     schemas: Object.create(null),
     globalSchema: null,
@@ -91,8 +92,13 @@
       pages: state.pages,
       selected: state.selected,
       hintIds: state.hintIds,
+      trash: state.trash || [],
+      readOnly: state.readOnly,
       onSelect: function (id) {
         selectItem(id);
+      },
+      onRestore: function (fileName) {
+        restoreTrashEntry(fileName);
       }
     });
   }
@@ -187,8 +193,22 @@
         ? null
         : function () {
             duplicateCurrentPage();
-          }
+          },
+      onDelete: selection === 'global' || state.readOnly || itemDamaged
+        ? null
+        : function () {
+            deleteCurrentPage();
+          },
+      deleteDisabled: false,
+      deleteDisabledReason: ''
     };
+    if (selection !== 'global' && itemPage && KBS.pages && KBS.pages.canDelete) {
+      var delCheck = KBS.pages.canDelete(itemPage, state.pages);
+      if (!delCheck.ok) {
+        formOptsBase.deleteDisabled = true;
+        formOptsBase.deleteDisabledReason = delCheck.reason;
+      }
+    }
 
     if (selection === 'global') {
       state.ui.formTitle.textContent = 'Globale Inhalte';
@@ -457,6 +477,88 @@
     }
   }
 
+  async function deleteCurrentPage() {
+    if (state.readOnly || state.selected === 'global') {
+      return;
+    }
+    if (!(await resolveDirtyBeforeAction())) {
+      return;
+    }
+    var source = findPage(state.selected);
+    if (!source) {
+      KBS.admin.shell.setStatus(state.ui, 'Seite nicht gefunden.', 'err');
+      return;
+    }
+    var check = KBS.pages.canDelete(source, state.pages);
+    if (!check.ok) {
+      KBS.admin.shell.setStatus(state.ui, check.reason, 'warn');
+      return;
+    }
+    var title = source.title || pageKey(source);
+    var choice = await KBS.admin.shell.confirmChoices(
+      'Seite „' + title + '“ wirklich löschen? Sie landet im Papierkorb.',
+      [
+        { id: 'delete', label: 'Löschen', primary: true },
+        { id: 'cancel', label: 'Abbrechen' }
+      ]
+    );
+    if (choice !== 'delete') {
+      return;
+    }
+    try {
+      await KBS.pages.moveToTrash(source, { pages: state.pages });
+      await loadProjectData();
+      setDirty(false);
+      var next = state.pages[0] ? pageKey(state.pages[0]) : 'global';
+      state.selected = next;
+      refreshPagesList();
+      await openForm(next);
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Seite „' + title + '“ in den Papierkorb verschoben.',
+        'ok'
+      );
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Löschen fehlgeschlagen: ' + (err && err.message ? err.message : err),
+        'err'
+      );
+    }
+  }
+
+  async function restoreTrashEntry(fileName) {
+    if (state.readOnly) {
+      return;
+    }
+    if (!(await resolveDirtyBeforeAction())) {
+      return;
+    }
+    try {
+      var page = await KBS.pages.restoreFromTrash(fileName, {
+        pages: state.pages,
+        reservedExtra: state.reservedExtra
+      });
+      await loadProjectData();
+      setDirty(false);
+      state.selected = pageKey(page);
+      refreshPagesList();
+      await openForm(state.selected);
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Seite „' + (page.title || page.id) + '“ wiederhergestellt.',
+        'ok'
+      );
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Wiederherstellen fehlgeschlagen: ' +
+          (err && err.message ? err.message : err),
+        'err'
+      );
+    }
+  }
+
   function currentItemLocked() {
     if (state.readOnly) {
       return true;
@@ -657,6 +759,9 @@
     state.globalSchema = await KBS.schema.loadGlobal();
     state.global = await KBS.content.loadGlobal();
     state.pages = await KBS.content.listPages();
+    state.trash = KBS.pages && KBS.pages.listTrash
+      ? await KBS.pages.listTrash()
+      : [];
     state.schemas = Object.create(null);
     state.diskSnapshots = Object.create(null);
     state.diskMtimes = Object.create(null);
@@ -828,6 +933,7 @@
     state.selected = null;
     state.hintIds = Object.create(null);
     state.pages = [];
+    state.trash = [];
     state.global = null;
     state.site = null;
     state.schemas = Object.create(null);

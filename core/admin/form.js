@@ -307,18 +307,46 @@
       meta.inMenu = inMenu;
       meta.inMenuPassthrough = inMenuPassthrough ? data.inMenu : null;
 
-      if (!readOnly && typeof opts.onDuplicate === 'function') {
-        var dupWrap = document.createElement('div');
-        dupWrap.className = 'kbs-page-actions';
-        var dupBtn = document.createElement('button');
-        dupBtn.type = 'button';
-        dupBtn.className = 'kbs-btn kbs-page-duplicate';
-        dupBtn.textContent = 'Seite duplizieren';
-        dupBtn.addEventListener('click', function () {
-          opts.onDuplicate();
-        });
-        dupWrap.appendChild(dupBtn);
-        secMeta.appendChild(dupWrap);
+      if (
+        !readOnly &&
+        (typeof opts.onDuplicate === 'function' ||
+          typeof opts.onDelete === 'function')
+      ) {
+        var actWrap = document.createElement('div');
+        actWrap.className = 'kbs-page-actions';
+        if (typeof opts.onDuplicate === 'function') {
+          var dupBtn = document.createElement('button');
+          dupBtn.type = 'button';
+          dupBtn.className = 'kbs-btn kbs-page-duplicate';
+          dupBtn.textContent = 'Seite duplizieren';
+          dupBtn.addEventListener('click', function () {
+            opts.onDuplicate();
+          });
+          actWrap.appendChild(dupBtn);
+        }
+        if (typeof opts.onDelete === 'function') {
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'kbs-btn kbs-page-delete';
+          delBtn.textContent = 'Seite löschen';
+          if (opts.deleteDisabled) {
+            delBtn.disabled = true;
+            delBtn.title = opts.deleteDisabledReason || '';
+          }
+          delBtn.addEventListener('click', function () {
+            if (!delBtn.disabled) {
+              opts.onDelete();
+            }
+          });
+          actWrap.appendChild(delBtn);
+          if (opts.deleteDisabled && opts.deleteDisabledReason) {
+            var delHint = document.createElement('p');
+            delHint.className = 'help';
+            delHint.textContent = opts.deleteDisabledReason;
+            actWrap.appendChild(delHint);
+          }
+        }
+        secMeta.appendChild(actWrap);
       }
 
       root.appendChild(secMeta);

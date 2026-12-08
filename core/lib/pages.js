@@ -263,10 +263,209 @@
     return page;
   }
 
+  function trashStamp() {
+    var d = new Date();
+    function z(n) {
+      return n < 10 ? '0' + n : String(n);
+    }
+    return (
+      d.getFullYear() +
+      z(d.getMonth() + 1) +
+      z(d.getDate()) +
+      '-' +
+      z(d.getHours()) +
+      z(d.getMinutes()) +
+      z(d.getSeconds())
+    );
+  }
+
+  function childPages(pages, parentId) {
+    var pid = String(parentId);
+    return (pages || []).filter(function (p) {
+      return p && p.parent != null && p.parent !== '' && String(p.parent) === pid;
+    });
+  }
+
+  /**
+   * @returns {{ ok: boolean, reason?: string }}
+   */
+  function canDelete(page, pages) {
+    if (!page) {
+      return { ok: false, reason: 'Seite fehlt.' };
+    }
+    if (String(page.slug || '').trim() === 'index') {
+      return { ok: false, reason: 'Die Startseite kann nicht gelöscht werden.' };
+    }
+    var id = pageKey(page);
+    var kids = childPages(pages, id);
+    if (kids.length) {
+      return {
+        ok: false,
+        reason:
+          'Diese Seite hat Unterseiten. Bitte verschieben oder löschen Sie die Unterseiten zuerst.'
+      };
+    }
+    return { ok: true };
+  }
+
+  /**
+   * Seite in den Papierkorb verschieben (content/_trash/).
+   * @param {object} page
+   * @param {{ pages?: object[] }} [opts]
+   * @returns {Promise<{ trashPath: string }>}
+   */
+  async function moveToTrash(page, opts) {
+    opts = opts || {};
+    var pages = opts.pages || (await KBS.content.listPages());
+    var check = canDelete(page, pages);
+    if (!check.ok) {
+      throw new Error(check.reason);
+    }
+    var srcId = pageKey(page);
+    if (!srcId) {
+      throw new Error('Seiten-ID fehlt.');
+    }
+    var fromPath = 'content/pages/' + srcId + '.json';
+    if (!(await KBS.fs.exists(fromPath))) {
+      throw new Error('Seitendatei fehlt.');
+    }
+    await KBS.fs.ensureDir('content/_trash');
+    var stamp = trashStamp();
+    var trashName = srcId + '-' + stamp + '.json';
+    var toPath = 'content/_trash/' + trashName;
+    var n = 2;
+    while (await KBS.fs.exists(toPath)) {
+      trashName = srcId + '-' + stamp + '-' + n + '.json';
+      toPath = 'content/_trash/' + trashName;
+      n += 1;
+    }
+    await KBS.fs.moveFile(fromPath, toPath);
+    return { trashPath: toPath, fileName: trashName };
+  }
+
+  /**
+   * @returns {Promise<Array<{ fileName: string, path: string, page: object }>>}
+   */
+  async function listTrash() {
+    if (!(await KBS.fs.exists('content/_trash'))) {
+      return [];
+    }
+    var entries = await KBS.fs.list('content/_trash');
+    var out = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e.kind !== 'file' || e.name.slice(-5) !== '.json') {
+        continue;
+      }
+      var path = 'content/_trash/' + e.name;
+      var data;
+      try {
+        data = await KBS.fs.readJSON(path);
+      } catch (err) {
+        data = { title: e.name, _damaged: true };
+      }
+      out.push({ fileName: e.name, path: path, page: data || {} });
+    }
+    out.sort(function (a, b) {
+      return String(a.fileName).localeCompare(String(b.fileName));
+    });
+    return out;
+  }
+
+  /**
+   * Seite aus dem Papierkorb wiederherstellen (als Entwurf).
+   * @param {string} fileName Dateiname in content/_trash/
+   * @param {{ pages?: object[], reservedExtra?: string[] }} [opts]
+   */
+  async function restoreFromTrash(fileName, opts) {
+    opts = opts || {};
+    if (!fileName) {
+      throw new Error('Papierkorb-Datei fehlt.');
+    }
+    var path = 'content/_trash/' + fileName;
+    if (!(await KBS.fs.exists(path))) {
+      throw new Error('Eintrag nicht im Papierkorb.');
+    }
+    var data = await KBS.fs.readJSON(path);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('Papierkorb-Datei ist ungültig.');
+    }
+    var pages = opts.pages || (await KBS.content.listPages());
+    var baseId =
+      data.id && typeof data.id === 'string'
+        ? data.id
+        : String(fileName).replace(/\.json$/i, '').replace(/-\d{8}-\d{6}(-\d+)?$/, '');
+    var id = await allocateFileId(baseId);
+    var slugWish = String(data.slug || baseId).trim() || 'seite';
+    var slug = allocateSlug(slugWish, pages, null);
+    if (KBS.slugs) {
+      var blocking = KBS.slugs
+        .validate(slug, {
+          pages: pages,
+          reservedExtra: opts.reservedExtra || []
+        })
+        .filter(function (m) {
+          return !/bereits vergeben/.test(m);
+        });
+      if (blocking.length) {
+        // reserviert → Suffix erzwingen
+        slug = allocateSlug(slugWish + '-w', pages, null);
+      }
+    }
+
+    var page = {
+      id: id,
+      type: data.type,
+      title: data.title || id,
+      slug: slug,
+      description: data.description == null ? '' : data.description,
+      parent: data.parent == null || data.parent === '' ? null : data.parent,
+      order: nextOrder(pages, data.parent),
+      inMenu: data.inMenu !== false,
+      status: 'draft',
+      fields:
+        data.fields && typeof data.fields === 'object' && !Array.isArray(data.fields)
+          ? data.fields
+          : {},
+      _sourceId: id
+    };
+
+    // Unbekannte Schlüssel der Meta-Ebene erhalten
+    Object.keys(data).forEach(function (k) {
+      if (
+        k.charAt(0) === '_' ||
+        Object.prototype.hasOwnProperty.call(page, k) ||
+        k === 'status'
+      ) {
+        return;
+      }
+      page[k] = data[k];
+    });
+
+    var schema = { groups: [] };
+    if (page.type) {
+      try {
+        schema = await KBS.schema.load(page.type);
+      } catch (err) {
+        /* Speichern trotzdem */
+      }
+    }
+    await KBS.content.savePage(page, schema, {
+      pages: pages.concat([page]),
+      reservedExtra: opts.reservedExtra || []
+    });
+    await KBS.fs.removeFile(path);
+    return page;
+  }
+
   KBS.pages = {
     listCreatableTypes: listCreatableTypes,
     create: create,
     duplicate: duplicate,
+    canDelete: canDelete,
+    moveToTrash: moveToTrash,
+    listTrash: listTrash,
+    restoreFromTrash: restoreFromTrash,
     // für Tests / Sortierung später
     _nextOrder: nextOrder,
     _allocateSlug: allocateSlug,

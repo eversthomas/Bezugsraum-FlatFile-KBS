@@ -81,7 +81,7 @@
 
   /**
    * @param {HTMLElement} root
-   * @param {{ pages: object[], selected: string, hintIds: Object, onSelect: Function }} opts
+   * @param {{ pages: object[], selected: string, hintIds: Object, onSelect: Function, trash?: Array, onRestore?: Function, readOnly?: boolean }} opts
    * selected: 'global' oder Seiten-id
    */
   function render(root, opts) {
@@ -165,6 +165,47 @@
     });
 
     root.appendChild(ul);
+
+    // Papierkorb (SPEC 8a 3c)
+    var trash = opts.trash || [];
+    var trashBox = document.createElement('div');
+    trashBox.className = 'kbs-trash';
+    var trashHead = document.createElement('div');
+    trashHead.className = 'kbs-trash-head';
+    trashHead.textContent = 'Papierkorb';
+    trashBox.appendChild(trashHead);
+    if (!trash.length) {
+      var empty = document.createElement('p');
+      empty.className = 'kbs-trash-empty';
+      empty.textContent = 'Leer';
+      trashBox.appendChild(empty);
+    } else {
+      var tUl = document.createElement('ul');
+      tUl.className = 'kbs-trash-list';
+      trash.forEach(function (entry) {
+        var li = document.createElement('li');
+        var title = document.createElement('span');
+        title.className = 'kbs-trash-title';
+        title.textContent =
+          (entry.page && (entry.page.title || entry.page.id)) ||
+          entry.fileName ||
+          'Seite';
+        li.appendChild(title);
+        if (!opts.readOnly && typeof opts.onRestore === 'function') {
+          var rb = document.createElement('button');
+          rb.type = 'button';
+          rb.className = 'kbs-btn kbs-trash-restore';
+          rb.textContent = 'Wiederherstellen';
+          rb.addEventListener('click', function () {
+            opts.onRestore(entry.fileName);
+          });
+          li.appendChild(rb);
+        }
+        tUl.appendChild(li);
+      });
+      trashBox.appendChild(tUl);
+    }
+    root.appendChild(trashBox);
   }
 
   KBS.admin.pages = {
