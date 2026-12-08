@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.11.1 (nach Schritt 3b – Repeater)
+Stand: v0.12 (vor Schritt 3c – Seitenverwaltung)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -20,7 +20,7 @@ Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für 
 
 1. **Keine ES-Module.** Chrome blockiert `<script type="module">` bei `file://`. Der Core nutzt klassische `<script src="…">`-Dateien und einen globalen Namespace `window.KBS`.
 2. **Kein `fetch()` für Projektdateien.** Unter `file://` ist das blockiert. Jeder Zugriff auf Projektdateien läuft über `core/lib/fs.js`.
-3. **`fs.js` ist die einzige Stelle, die Dateizugriff und Browser-Speicher kennt** (File System Access API, IndexedDB für den gemerkten Ordner). Alle anderen Module rufen nur dessen Funktionen auf – Dateien: `readJSON`, `writeJSON`, `readText`, `writeText`, `readBlob`, `writeBlob`, `stat`, `list`, `exists`, `ensureDir`, `copyDir`, `removeFile`, `removeDir`; Ordner und Berechtigung: `isSupported`, `pickProject`, `restoreProject`, `requestPermission`, `getHandle`, `attachRoot` (Tests). So bleibt ein späterer Wechsel auf einen Mini-Server möglich. Allgemeine Browser-Funktionen wie `DOMParser`, Canvas oder `URL` dürfen auch andere Module nutzen.
+3. **`fs.js` ist die einzige Stelle, die Dateizugriff und Browser-Speicher kennt** (File System Access API, IndexedDB für den gemerkten Ordner). Alle anderen Module rufen nur dessen Funktionen auf – Dateien: `readJSON`, `writeJSON`, `readText`, `writeText`, `readBlob`, `writeBlob`, `stat`, `list`, `exists`, `ensureDir`, `copyDir`, `removeFile`, `removeDir`, `moveFile`; Ordner und Berechtigung: `isSupported`, `pickProject`, `restoreProject`, `requestPermission`, `getHandle`, `attachRoot` (Tests). So bleibt ein späterer Wechsel auf einen Mini-Server möglich. Allgemeine Browser-Funktionen wie `DOMParser`, Canvas oder `URL` dürfen auch andere Module nutzen.
 4. **HTML-Verarbeitung über `DOMParser`,** nicht über Textersetzung mit regulären Ausdrücken.
 5. **Keine externen Bibliotheken, keine CDNs.**
 6. **Alle Fehler sichtbar machen,** nie still scheitern.
@@ -523,8 +523,39 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Daten:** Unbekannte Schlüssel innerhalb eines Eintrags bleiben erhalten (6.1b). Ein Eintrag, der kein Objekt ist, wird als Platzhalter angezeigt und unverändert erhalten.
 - **Vorschau:** Jede Änderung, auch Hinzufügen, Entfernen und Umsortieren, aktualisiert die Vorschau wie Tippen.
 
+### Seitenverwaltung (Schritt 3c)
+
+**Anlegen**
+- Knopf „+ Neue Seite“ über der Seitenliste. Ein kurzer Dialog fragt: Titel, Seitentyp, übergeordnete Seite (optional).
+- Angeboten werden alle Seitentypen aus `schemas/` außer `_global`. Ein Schema kann mit `"creatable": false` verhindern, dass weitere Seiten dieses Typs angelegt werden (z. B. die Startseite).
+- Der Slug wird aus dem Titel vorgeschlagen (6.1a) und ist im Dialog änderbar.
+- `id` und Dateiname werden einmalig aus dem Slug gebildet, bei Gleichheit mit Suffix `-2`, `-3`. Die `id` ändert sich danach nie, auch wenn der Slug geändert wird.
+- Neue Seiten sind **Entwürfe**, `inMenu: true`, `order` hinter den Geschwistern, alle Felder leer. Nach dem Anlegen öffnet sich die Seite im Formular.
+
+**Duplizieren**
+- In den Seiteneigenschaften: „Seite duplizieren“. Die Kopie heißt „Kopie von …“, bekommt einen freien Slug mit `-kopie`, ist ein Entwurf und enthält alle Inhalte. Medien werden nicht kopiert, nur die Verweise.
+
+**Löschen**
+- In den Seiteneigenschaften: „Seite löschen“, **mit Bestätigung**, die den Seitentitel nennt.
+- Die Startseite (`index`) kann nicht gelöscht werden.
+- Eine Seite mit Unterseiten kann nicht gelöscht werden; die Meldung bittet, die Unterseiten zuerst zu verschieben oder zu löschen.
+- **Papierkorb statt endgültigem Löschen:** Die Datei wird nach `content/_trash/<id>-<datum>.json` verschoben. Medien bleiben unangetastet.
+- In der Seitenliste gibt es unten einen Eintrag „Papierkorb“ mit „Wiederherstellen“. Wiederhergestellte Seiten kommen als Entwurf zurück; ist ihr Slug inzwischen vergeben, wird er mit Suffix ergänzt.
+- `content/_trash/` wird von Seitenliste, Prüfung und Export ignoriert.
+
+**Sortieren und Verschieben**
+- In der Seitenliste: Knöpfe „nach oben“ / „nach unten“ innerhalb derselben Ebene, tastaturbedienbar. Ziehen mit der Maus ist optional.
+- Die übergeordnete Seite wird in den Seiteneigenschaften über eine Auswahl „Übergeordnete Seite“ geändert. Angeboten werden nur Seiten, die keinen Zyklus erzeugen (nicht die Seite selbst, keine ihrer Unterseiten).
+- `order` wird beim Sortieren für die betroffenen Geschwister neu durchnummeriert (10, 20, 30 …).
+- **Sortieren schreibt sofort,** unabhängig vom Formular: Für jede betroffene Datei wird der aktuelle Stand frisch gelesen, nur `order` geändert und zurückgeschrieben. Ist die geöffnete Seite betroffen und hat ungespeicherte Änderungen, wird nur ihr `order` im Formular nachgezogen; die übrigen ungespeicherten Änderungen bleiben unberührt.
+
+**Allgemein**
+- Alle Datei-Aktionen (Anlegen, Duplizieren, Löschen, Wiederherstellen, Sortieren) aktualisieren Seitenliste und Markierungen sofort und melden das Ergebnis in der Meldezeile.
+- Im Nur-Lesen-Modus (Prüfstand, neuere `specVersion`) sind alle diese Aktionen gesperrt.
+- Ungespeicherte Änderungen vor Anlegen, Duplizieren, Löschen oder Wiederherstellen werden mit dem bekannten Dialog behandelt.
+
 ### Nicht in Schritt 3
-Seiten anlegen, löschen, sortieren · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
+Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
 
 ---
 
@@ -616,3 +647,6 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | Prüfregister mit `matches` und `validate`; Formular entscheidet über `matches` | Nachprüfung 4b (S17, L10) |
 | 2026-12-08 | Bild-Upload: nur JPG/PNG verkleinern; WebP, AVIF, GIF unverändert; SVG bereinigt | Nachprüfung 4b (L12) |
 | 2026-12-08 | Prüfstand-Schutz: Ordner mit `erwartet/` nur lesend | Nachprüfung 4b (K8) – Prüfstand bleibt unverändert |
+| 2026-12-08 | Repeater: Entfernen mit Rückgängig statt Rückfrage; Bestätigung nur bei sofort endgültigen Datei-Aktionen; `itemName` neben `itemLabel` | umkehrbare Aktionen brauchen keine Rückfrage |
+| 2026-12-08 | Seiten löschen über Papierkorb (`content/_trash/`) mit Wiederherstellen; Startseite und Seiten mit Unterseiten nicht löschbar | keine verlorenen Inhalte |
+| 2026-12-08 | Sortieren schreibt sofort nur `order`, frisch gelesen; offene Formulare bleiben unberührt | keine Konflikte mit ungespeicherten Änderungen |

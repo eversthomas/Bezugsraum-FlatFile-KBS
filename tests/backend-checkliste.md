@@ -39,6 +39,19 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Slug ändern → Hinweis zur öffentlichen Adresse
 - [ ] Ungültiger Slug (Umlaute, `a/..`, `assets`) → Fehler am Feld / beim Speichern-Hinweis
 
+## Seitenverwaltung (Schritt 3c)
+
+- [ ] „+ Neue Seite“: Dialog Titel, Typ, Elternseite, Slug; legt Entwurf an und öffnet ihn
+- [ ] Typ `start` erscheint nicht (`creatable: false`)
+- [ ] „Seite duplizieren“: „Kopie von …“, Slug mit `-kopie`, Entwurf, Inhalte inkl. Bild-Verweisen
+- [ ] „Seite löschen“ mit Bestätigung (Titel genannt) → Papierkorb; Meldezeile bestätigt
+- [ ] Startseite (`index`) und Seiten mit Unterseiten: Löschen deaktiviert / Meldung
+- [ ] Papierkorb unten in der Liste: „Wiederherstellen“ → Entwurf; belegter Slug bekommt Suffix
+- [ ] ↑ / ↓ in der Seitenliste sortiert sofort (Geschwister, order 10/20/30 …)
+- [ ] „Übergeordnete Seite“: keine Selbst-/Nachfahren-Auswahl; Speichern ordnet neu ein
+- [ ] Mit ungespeicherten Änderungen: Anlegen/Duplizieren/Löschen/Wiederherstellen → Speichern/Verwerfen/Abbrechen
+- [ ] Nur-Lesen (Prüfstand): alle Seitenaktionen gesperrt
+
 ## Speichern
 
 - [ ] Tippen setzt „● Ungespeichert“
