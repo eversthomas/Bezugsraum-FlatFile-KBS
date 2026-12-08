@@ -523,7 +523,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **`min` / `max`:** Ist `max` erreicht, ist „Hinzufügen“ deaktiviert mit Erklärung. Ist `min` erreicht, ist „Entfernen“ deaktiviert. Ein Unterschreiten von `min` in bestehenden Daten ist ein Fehler, kein Absturz.
 - **Unterfelder:** alle Feldtypen außer `repeater` (keine Verschachtelung). Sie nutzen dieselben Bausteine aus `fieldtypes/` und dieselben Prüfregeln aus `validators.js`.
 - **Meldungen** nennen den Eintrag: „Leistungen – Eintrag 2 – Titel: Pflichtfeld ist leer.“ Ein Eintrag mit Fehler ist auch eingeklappt erkennbar markiert.
-- **Daten:** Unbekannte Schlüssel innerhalb eines Eintrags bleiben erhalten (6.1b). Ein Eintrag, der kein Objekt ist, wird als Platzhalter angezeigt und unverändert erhalten.
+- **Daten:** Unbekannte Schlüssel innerhalb eines Eintrags bleiben erhalten (6.1b). Ein Eintrag, der kein Objekt ist, wird als Platzhalter angezeigt und unverändert erhalten. Unpassende Unterfeld-Werte ebenfalls (6.1b); bei **Pflicht-Unterfeldern** bietet der Platzhalter „Wert ersetzen“ – nach Rückfrage wird das Unterfeld leer und bearbeitbar, ohne Bestätigung bleibt der Wert.
 - **Vorschau:** Jede Änderung, auch Hinzufügen, Entfernen und Umsortieren, aktualisiert die Vorschau wie Tippen.
 
 ### Seitenverwaltung (Schritt 3c)
@@ -659,3 +659,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | Seiten löschen über Papierkorb (`content/_trash/`) mit Wiederherstellen; Startseite und Seiten mit Unterseiten nicht löschbar | keine verlorenen Inhalte |
 | 2026-12-08 | Sortieren schreibt sofort nur `order`, frisch gelesen; offene Formulare bleiben unberührt | keine Konflikte mit ungespeicherten Änderungen |
 | 2026-12-08 | SPEC v0.13: Speichern frisch lesen; Sortieren erneuert Merker nur bei unveränderter Datei; beschädigte Ebene sperrt Sortieren; Schema fehlt darf order; Schreibfehler bricht ab; Duplizieren respektiert creatable und kopiert alle Schlüssel; reservierte IDs `global`/`_…`; neue Eltern → Ende der Geschwister; Wiederherstellen ohne Eltern → oberste Ebene | Review Backend (K11, K12, S5–S7, S13–S15) |
+| 2026-12-08 | „Wert ersetzen“ (6.1b) gilt auch für Pflicht-Unterfelder im Repeater | Review-Widerspruch geklärt |

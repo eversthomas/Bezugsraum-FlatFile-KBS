@@ -401,6 +401,69 @@
                 ? 'Dieser Inhalt passt nicht zum Feldtyp und bleibt unverändert.'
                 : 'Dieses Feld kann ab einer späteren Version hier bearbeitet werden.';
               wrap.appendChild(box);
+              var pre = KBS.fieldtypeUi.el('pre', 'kbs-passthrough-value');
+              try {
+                pre.textContent = JSON.stringify(subVal, null, 2);
+              } catch (ePre) {
+                pre.textContent = String(subVal);
+              }
+              wrap.appendChild(pre);
+              // SPEC 6.1b / 8a: „Wert ersetzen“ nur bei Pflicht-Unterfeld + bekanntem Typ
+              if (
+                impl &&
+                sub.required &&
+                !readOnly &&
+                subVal !== undefined &&
+                subVal !== null
+              ) {
+                (function (subField, wrapEl, cardRef) {
+                  var replaceBtn = document.createElement('button');
+                  replaceBtn.type = 'button';
+                  replaceBtn.className = 'kbs-btn kbs-replace-value';
+                  replaceBtn.textContent = 'Wert ersetzen';
+                  replaceBtn.addEventListener('click', function () {
+                    var ask =
+                      typeof KBS.admin !== 'undefined' &&
+                      KBS.admin.shell &&
+                      typeof KBS.admin.shell.confirmChoices === 'function'
+                        ? KBS.admin.shell.confirmChoices(
+                            'Der bisherige Inhalt geht verloren. Wert wirklich ersetzen?',
+                            [
+                              { id: 'replace', label: 'Ersetzen', primary: true },
+                              { id: 'cancel', label: 'Abbrechen' }
+                            ]
+                          )
+                        : Promise.resolve(
+                            window.confirm('Der bisherige Inhalt geht verloren.')
+                              ? 'replace'
+                              : 'cancel'
+                          );
+                    Promise.resolve(ask).then(function (choice) {
+                      if (choice !== 'replace' && choice !== true) {
+                        return;
+                      }
+                      var emptyVal =
+                        subField.type === 'image'
+                          ? null
+                          : subField.type === 'repeater'
+                            ? []
+                            : '';
+                      if (isPlainObject(cardRef.original)) {
+                        cardRef.original[subField.id] = emptyVal;
+                      }
+                      var fresh = impl.render(subField, emptyVal, childCtx);
+                      wrapEl.parentNode.replaceChild(fresh, wrapEl);
+                      cardRef.fieldNodes.push({
+                        field: subField,
+                        el: fresh
+                      });
+                      updateSummary(cardRef, cards.indexOf(cardRef));
+                      notify();
+                    });
+                  });
+                  wrapEl.appendChild(replaceBtn);
+                })(sub, wrap, card);
+              }
               body.appendChild(wrap);
               // Wert über Original erhalten – nicht in fieldNodes
               return;

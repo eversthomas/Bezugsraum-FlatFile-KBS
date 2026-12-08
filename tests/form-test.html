@@ -489,6 +489,85 @@
         JSON.stringify(mixed)
       );
 
+      // 6.1b / 8a: Wert ersetzen bei Pflicht-Unterfeld
+      mount.innerHTML = '';
+      KBS.admin = KBS.admin || {};
+      KBS.admin.shell = KBS.admin.shell || {};
+      var replaceChoice = 'cancel';
+      KBS.admin.shell.confirmChoices = function () {
+        return Promise.resolve(replaceChoice);
+      };
+      var replaceApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', {
+          fields: {
+            leistungen: [{ titel: { x: 1 }, text: 'ok' }]
+          }
+        })
+      });
+      var replaceBtn = mount.querySelector('.kbs-replace-value');
+      assert('rep Wert ersetzen Knopf', !!replaceBtn);
+      // Ohne Bestätigung bleibt der Wert
+      if (replaceBtn) {
+        replaceBtn.click();
+      }
+      return Promise.resolve()
+        .then(function () {
+          return new Promise(function (r) {
+            setTimeout(r, 0);
+          });
+        })
+        .then(function () {
+          var keptBad = replaceApi.read().fields.leistungen;
+          assert(
+            'rep Wert ersetzen Abbrechen behält',
+            keptBad &&
+              keptBad[0] &&
+              keptBad[0].titel &&
+              keptBad[0].titel.x === 1,
+            JSON.stringify(keptBad)
+          );
+          replaceChoice = 'replace';
+          replaceBtn = mount.querySelector('.kbs-replace-value');
+          if (replaceBtn) {
+            replaceBtn.click();
+          }
+          return new Promise(function (r) {
+            setTimeout(r, 0);
+          });
+        })
+        .then(function () {
+          var after = replaceApi.read().fields.leistungen;
+          assert(
+            'rep Wert ersetzen leert Pflichtfeld',
+            after &&
+              after[0] &&
+              (after[0].titel === '' || after[0].titel == null) &&
+              after[0].text === 'ok',
+            JSON.stringify(after)
+          );
+          // optionales Unterfeld: kein Knopf
+          mount.innerHTML = '';
+          KBS.admin.form.render(mount, {
+            mode: 'page',
+            schema: repSchema,
+            data: pg('a', {
+              fields: {
+                leistungen: [{ titel: 'T', text: { bad: true } }]
+              }
+            })
+          });
+          assert(
+            'rep optionales mismatch ohne Ersetzen',
+            !mount.querySelector('.kbs-replace-value')
+          );
+        })
+        .then(function () {
+          continueRepTests();
+        });
+
+      function continueRepTests() {
       // Meldungen nennen den Eintrag
       var msgField = {
         id: 'leistungen',
@@ -737,6 +816,7 @@
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';
+      } // continueRepTests
     })().catch(function (err) {
       summaryEl.textContent = 'Abbruch: ' + err;
       console.error(err);
