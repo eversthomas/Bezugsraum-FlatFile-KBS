@@ -458,6 +458,157 @@
     return page;
   }
 
+  /**
+   * Nachfahren einer Seite (für Zyklus-Prüfung).
+   */
+  function descendantIds(pages, rootId) {
+    var out = Object.create(null);
+    var root = String(rootId);
+    function walk(pid) {
+      (pages || []).forEach(function (p) {
+        if (!p || p.parent == null || p.parent === '') {
+          return;
+        }
+        if (String(p.parent) !== String(pid)) {
+          return;
+        }
+        var id = pageKey(p);
+        if (!id || out[id]) {
+          return;
+        }
+        out[id] = true;
+        walk(id);
+      });
+    }
+    walk(root);
+    return out;
+  }
+
+  /**
+   * Erlaubte Eltern für die Auswahl (kein Selbst, keine Nachfahren).
+   * @returns {Array<{ id: string, title: string }>}
+   */
+  function allowedParents(pageId, pages) {
+    var id = String(pageId);
+    var banned = descendantIds(pages, id);
+    banned[id] = true;
+    var out = [];
+    (pages || []).forEach(function (p) {
+      var pid = pageKey(p);
+      if (!pid || banned[pid] || p._damaged) {
+        return;
+      }
+      out.push({ id: pid, title: p.title || pid });
+    });
+    out.sort(function (a, b) {
+      return String(a.title).localeCompare(String(b.title), 'de');
+    });
+    return out;
+  }
+
+  async function writeOrderOnly(fileId, newOrder) {
+    var fresh = await KBS.content.loadPage(fileId);
+    if (fresh._damaged || !fresh.fields || typeof fresh.fields !== 'object') {
+      // beschädigt: nicht anfassen; fehlende fields-Hülle → trotzdem order setzen wenn speicherbar
+      if (fresh._damaged) {
+        return null;
+      }
+    }
+    fresh.order = newOrder;
+    var schema = { groups: [] };
+    if (fresh.type) {
+      try {
+        schema = await KBS.schema.load(fresh.type);
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    if (!fresh.fields || typeof fresh.fields !== 'object' || Array.isArray(fresh.fields)) {
+      // savePage würde ablehnen – order nicht schreibbar
+      return null;
+    }
+    await KBS.content.savePage(fresh, schema);
+    return fresh;
+  }
+
+  /**
+   * Geschwister neu nummerieren (10, 20, 30 …) und schreiben.
+   * @returns {Promise<Array<{ id: string, order: number }>>}
+   */
+  async function renumberSiblings(parent, pages) {
+    var siblings = (pages || [])
+      .filter(function (p) {
+        return sameParent(p, parent) && !p._damaged;
+      })
+      .slice()
+      .sort(function (a, b) {
+        return (a.order || 0) - (b.order || 0);
+      });
+    var updates = [];
+    for (var i = 0; i < siblings.length; i++) {
+      var id = pageKey(siblings[i]);
+      var order = (i + 1) * 10;
+      siblings[i].order = order;
+      await writeOrderOnly(id, order);
+      updates.push({ id: id, order: order });
+    }
+    return updates;
+  }
+
+  /**
+   * Seite unter Geschwistern nach oben/unten (schreibt sofort).
+   * @param {string} pageId
+   * @param {'up'|'down'} direction
+   * @param {{ pages?: object[] }} [opts]
+   */
+  async function moveSibling(pageId, direction, opts) {
+    opts = opts || {};
+    var pages = opts.pages || (await KBS.content.listPages());
+    var page = pages.filter(function (p) {
+      return pageKey(p) === pageId;
+    })[0];
+    if (!page) {
+      throw new Error('Seite nicht gefunden.');
+    }
+    var siblings = pages
+      .filter(function (p) {
+        return sameParent(p, page.parent) && !p._damaged;
+      })
+      .slice()
+      .sort(function (a, b) {
+        return (a.order || 0) - (b.order || 0);
+      });
+    var idx = -1;
+    for (var i = 0; i < siblings.length; i++) {
+      if (pageKey(siblings[i]) === pageId) {
+        idx = i;
+        break;
+      }
+    }
+    if (idx < 0) {
+      throw new Error('Seite nicht unter den Geschwistern.');
+    }
+    var target = direction === 'up' ? idx - 1 : idx + 1;
+    if (target < 0 || target >= siblings.length) {
+      return { updates: [], moved: false };
+    }
+    var tmp = siblings[idx];
+    siblings[idx] = siblings[target];
+    siblings[target] = tmp;
+    // Reihenfolge in pages-Spiegel anpassen, dann nummerieren
+    siblings.forEach(function (s, i) {
+      s.order = (i + 1) * 10;
+    });
+    var updates = [];
+    for (var j = 0; j < siblings.length; j++) {
+      var sid = pageKey(siblings[j]);
+      var order = siblings[j].order;
+      await writeOrderOnly(sid, order);
+      updates.push({ id: sid, order: order });
+    }
+    return { updates: updates, moved: true, parent: page.parent };
+  }
+
   KBS.pages = {
     listCreatableTypes: listCreatableTypes,
     create: create,
@@ -466,7 +617,10 @@
     moveToTrash: moveToTrash,
     listTrash: listTrash,
     restoreFromTrash: restoreFromTrash,
-    // für Tests / Sortierung später
+    allowedParents: allowedParents,
+    moveSibling: moveSibling,
+    renumberSiblings: renumberSiblings,
+    descendantIds: descendantIds,
     _nextOrder: nextOrder,
     _allocateSlug: allocateSlug,
     _allocateFileId: allocateFileId

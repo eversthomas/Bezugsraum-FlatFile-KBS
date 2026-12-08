@@ -81,7 +81,7 @@
 
   /**
    * @param {HTMLElement} root
-   * @param {{ pages: object[], selected: string, hintIds: Object, onSelect: Function, trash?: Array, onRestore?: Function, readOnly?: boolean }} opts
+   * @param {{ pages: object[], selected: string, hintIds: Object, onSelect: Function, trash?: Array, onRestore?: Function, readOnly?: boolean, onMove?: Function }} opts
    * selected: 'global' oder Seiten-id
    */
   function render(root, opts) {
@@ -90,12 +90,41 @@
     var ul = document.createElement('ul');
     ul.className = 'kbs-pages';
 
-    function addItem(id, title, meta, depth, isActive) {
+    function siblingBounds(page) {
+      var siblings = (opts.pages || [])
+        .filter(function (p) {
+          var ap =
+            page.parent != null && page.parent !== ''
+              ? String(page.parent)
+              : '';
+          var bp =
+            p.parent != null && p.parent !== '' ? String(p.parent) : '';
+          return ap === bp && !p._damaged;
+        })
+        .slice()
+        .sort(function (a, b) {
+          return (a.order || 0) - (b.order || 0);
+        });
+      var idx = -1;
+      var id = page._sourceId || page.id;
+      for (var i = 0; i < siblings.length; i++) {
+        if ((siblings[i]._sourceId || siblings[i].id) === id) {
+          idx = i;
+          break;
+        }
+      }
+      return { idx: idx, len: siblings.length };
+    }
+
+    function addItem(id, title, meta, depth, isActive, page) {
       var li = document.createElement('li');
+      var row = document.createElement('div');
+      row.className = 'kbs-page-row';
       var btn = document.createElement('button');
       btn.type = 'button';
+      btn.className = 'kbs-page-select';
       if (depth) {
-        btn.className = 'depth-' + Math.min(depth, 2);
+        btn.classList.add('depth-' + Math.min(depth, 2));
       }
       if (isActive) {
         btn.classList.add('is-active');
@@ -121,7 +150,36 @@
           opts.onSelect(id);
         }
       });
-      li.appendChild(btn);
+      row.appendChild(btn);
+      if (page && !opts.readOnly && typeof opts.onMove === 'function') {
+        var bounds = siblingBounds(page);
+        var moves = document.createElement('div');
+        moves.className = 'kbs-page-move';
+        var up = document.createElement('button');
+        up.type = 'button';
+        up.className = 'kbs-btn kbs-page-up';
+        up.textContent = '↑';
+        up.setAttribute('aria-label', 'Nach oben');
+        up.disabled = bounds.idx <= 0;
+        up.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          opts.onMove(id, 'up');
+        });
+        var down = document.createElement('button');
+        down.type = 'button';
+        down.className = 'kbs-btn kbs-page-down';
+        down.textContent = '↓';
+        down.setAttribute('aria-label', 'Nach unten');
+        down.disabled = bounds.idx < 0 || bounds.idx >= bounds.len - 1;
+        down.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          opts.onMove(id, 'down');
+        });
+        moves.appendChild(up);
+        moves.appendChild(down);
+        row.appendChild(moves);
+      }
+      li.appendChild(row);
       ul.appendChild(li);
     }
 
@@ -130,7 +188,8 @@
       'Globale Inhalte',
       'Footer und gemeinsame Angaben',
       0,
-      opts.selected === 'global'
+      opts.selected === 'global',
+      null
     );
 
     var pageIds = Object.create(null);
@@ -160,7 +219,8 @@
         p.title || sid || (p._sourceId ? p._sourceId + '.json' : 'Seite'),
         meta,
         row.depth,
-        opts.selected === sid
+        opts.selected === sid,
+        p
       );
     });
 

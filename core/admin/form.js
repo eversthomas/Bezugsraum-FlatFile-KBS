@@ -307,6 +307,45 @@
       meta.inMenu = inMenu;
       meta.inMenuPassthrough = inMenuPassthrough ? data.inMenu : null;
 
+      // Übergeordnete Seite (Schritt 3c)
+      var parentSelect = document.createElement('select');
+      var noneOpt = document.createElement('option');
+      noneOpt.value = '';
+      noneOpt.textContent = '— keine —';
+      parentSelect.appendChild(noneOpt);
+      var parentChoices =
+        typeof opts.allowedParents === 'function'
+          ? opts.allowedParents()
+          : opts.allowedParents || [];
+      (parentChoices || []).forEach(function (p) {
+        var opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = p.title || p.id;
+        parentSelect.appendChild(opt);
+      });
+      var curParent =
+        data.parent != null && data.parent !== '' ? String(data.parent) : '';
+      parentSelect.value = curParent;
+      // Falls aktuelle Elternseite nicht in der Liste (fehlend), Option belassen
+      if (curParent && parentSelect.value !== curParent) {
+        var missing = document.createElement('option');
+        missing.value = curParent;
+        missing.textContent = curParent + ' (fehlt)';
+        parentSelect.appendChild(missing);
+        parentSelect.value = curParent;
+      }
+      parentSelect.disabled = readOnly;
+      parentSelect.addEventListener('change', onChange);
+      secMeta.appendChild(
+        metaField(
+          'parent',
+          'Übergeordnete Seite',
+          'Ordnet die Seite im Baum ein. Zyklen sind nicht erlaubt.',
+          parentSelect
+        ).root
+      );
+      meta.parent = parentSelect;
+
       if (
         !readOnly &&
         (typeof opts.onDuplicate === 'function' ||
@@ -567,7 +606,12 @@
         meta.descriptionPassthrough !== undefined
           ? meta.descriptionPassthrough
           : meta.description.value;
-      page.parent = data.parent == null ? null : data.parent;
+      if (meta.parent) {
+        var pv = meta.parent.value;
+        page.parent = pv ? pv : null;
+      } else {
+        page.parent = data.parent == null ? null : data.parent;
+      }
       page.order = data.order || 0;
       page.inMenu =
         meta.inMenuPassthrough !== null && meta.inMenuPassthrough !== undefined

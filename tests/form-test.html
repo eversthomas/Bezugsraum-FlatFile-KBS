@@ -655,6 +655,70 @@
       }
       assert('3c-b Wiederherstellen-Callback', delCalled === 'restore');
 
+      // 3c-c: Übergeordnete Seite + Sortierknöpfe
+      mount.innerHTML = '';
+      var parentApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' }, parent: null }),
+        allowedParents: [
+          { id: 'b', title: 'Beta' },
+          { id: 'c', title: 'Gamma' }
+        ]
+      });
+      var parentSel = mount.querySelector('[data-field-id="parent"] select, select');
+      // metaField wraps control – find select in parent field
+      var parentField = null;
+      mount.querySelectorAll('.kbs-field').forEach(function (el) {
+        if (/Übergeordnete/.test(el.textContent || '')) {
+          parentField = el.querySelector('select');
+        }
+      });
+      assert('3c-c Parent-Auswahl', !!parentField);
+      if (parentField) {
+        parentField.value = 'b';
+        parentField.dispatchEvent(new Event('change'));
+      }
+      var readParent = parentApi.read();
+      assert(
+        '3c-c Parent lesen',
+        readParent.parent === 'b',
+        String(readParent.parent)
+      );
+      assert(
+        '3c-c kein Zyklus-Angebot Selbst',
+        parentField &&
+          !Array.prototype.some.call(parentField.options, function (o) {
+            return o.value === 'a';
+          })
+      );
+
+      mount.innerHTML = '';
+      var moveLog = [];
+      KBS.admin.pages.render(mount, {
+        pages: [
+          pg('a', { title: 'A', slug: 'a', order: 10, parent: null }),
+          pg('b', { title: 'B', slug: 'b', order: 20, parent: null })
+        ],
+        selected: 'a',
+        onSelect: function () {},
+        onMove: function (id, dir) {
+          moveLog.push(id + ':' + dir);
+        }
+      });
+      var upBtn = mount.querySelector('.kbs-page-up');
+      var downBtn = mount.querySelector('.kbs-page-down');
+      assert('3c-c Sortierknöpfe', !!upBtn && !!downBtn);
+      assert('3c-c erster oben disabled', upBtn && upBtn.disabled === true);
+      if (downBtn && !downBtn.disabled) {
+        downBtn.click();
+      }
+      assert(
+        '3c-c Sortier-Callback',
+        moveLog.indexOf('a:down') !== -1,
+        moveLog.join(',')
+      );
+
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'
         : failed + ' rot, ' + passed + ' grün.';

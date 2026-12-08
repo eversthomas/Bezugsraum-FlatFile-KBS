@@ -99,6 +99,9 @@
       },
       onRestore: function (fileName) {
         restoreTrashEntry(fileName);
+      },
+      onMove: function (id, direction) {
+        movePageInList(id, direction);
       }
     });
   }
@@ -200,7 +203,13 @@
             deleteCurrentPage();
           },
       deleteDisabled: false,
-      deleteDisabledReason: ''
+      deleteDisabledReason: '',
+      allowedParents:
+        selection === 'global' || !itemPage
+          ? []
+          : KBS.pages && KBS.pages.allowedParents
+            ? KBS.pages.allowedParents(pageKey(itemPage), state.pages)
+            : []
     };
     if (selection !== 'global' && itemPage && KBS.pages && KBS.pages.canDelete) {
       var delCheck = KBS.pages.canDelete(itemPage, state.pages);
@@ -527,6 +536,55 @@
     }
   }
 
+  async function movePageInList(id, direction) {
+    if (state.readOnly) {
+      return;
+    }
+    if (state.exporting) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Während des Exports ist Sortieren gesperrt.',
+        'warn'
+      );
+      return;
+    }
+    try {
+      var result = await KBS.pages.moveSibling(id, direction, {
+        pages: state.pages
+      });
+      if (!result.moved) {
+        return;
+      }
+      (result.updates || []).forEach(function (u) {
+        var p = findPage(u.id);
+        if (p) {
+          p.order = u.order;
+        }
+      });
+      // Offenes Formular: nur order nachziehen (gleiche Objektreferenz)
+      refreshPagesList();
+      for (var i = 0; i < (result.updates || []).length; i++) {
+        var u2 = result.updates[i];
+        try {
+          state.diskMtimes[u2.id] = (
+            await KBS.fs.stat('content/pages/' + u2.id + '.json')
+          ).lastModified;
+        } catch (e) {
+          /* ignore */
+        }
+      }
+      KBS.admin.shell.setStatus(state.ui, 'Reihenfolge gespeichert.', 'ok');
+      schedulePreview(true);
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Sortieren fehlgeschlagen: ' +
+          (err && err.message ? err.message : err),
+        'err'
+      );
+    }
+  }
+
   async function restoreTrashEntry(fileName) {
     if (state.readOnly) {
       return;
@@ -585,6 +643,26 @@
 
     state.formApi.revealAll();
     var data = state.formApi.read();
+    // Elternwechsel → order ans Ende der neuen Geschwister
+    if (state.selected !== 'global' && KBS.pages && KBS.pages._nextOrder) {
+      var prevPage = findPage(state.selected);
+      var oldParent =
+        prevPage && prevPage.parent != null && prevPage.parent !== ''
+          ? String(prevPage.parent)
+          : '';
+      var newParent =
+        data.parent != null && data.parent !== '' ? String(data.parent) : '';
+      if (oldParent !== newParent) {
+        var others = state.pages.filter(function (p) {
+          return pageKey(p) !== state.selected;
+        });
+        data.order = KBS.pages._nextOrder(others, data.parent);
+        if (prevPage) {
+          prevPage.order = data.order;
+          prevPage.parent = data.parent;
+        }
+      }
+    }
     var snapBefore = snapshotOf(data);
 
     try {

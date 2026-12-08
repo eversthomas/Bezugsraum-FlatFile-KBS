@@ -405,16 +405,23 @@ a:focus-visible {
 .kbs-pages {
   list-style: none;
   margin: 0;
-  padding: 0.4rem 0 1.5rem;
+  padding: 0.4rem 0 0.5rem;
 }
 
-.kbs-pages button {
-  width: 100%;
+.kbs-page-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0.15rem;
+}
+
+.kbs-pages .kbs-page-select {
+  flex: 1 1 auto;
+  width: auto;
   text-align: left;
   border: 0;
   border-radius: 0;
   background: transparent;
-  padding: 0.55rem 1rem 0.55rem 1rem;
+  padding: 0.55rem 0.5rem 0.55rem 1rem;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -446,6 +453,21 @@ a:focus-visible {
 
 .kbs-pages .depth-1 { padding-left: 1.6rem; }
 .kbs-pages .depth-2 { padding-left: 2.3rem; }
+
+.kbs-page-move {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-right: 0.35rem;
+  gap: 0.1rem;
+}
+
+.kbs-page-move .kbs-btn {
+  padding: 0.1rem 0.35rem;
+  font-size: 0.75rem;
+  min-width: 1.6rem;
+  line-height: 1.2;
+}
 
 .kbs-form-body {
   padding: 1rem 1.15rem 2.5rem;

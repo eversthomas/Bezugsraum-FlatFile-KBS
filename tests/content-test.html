@@ -421,6 +421,53 @@
           (await KBS.fs.exists(aTrash.path)) === false
         );
 
+        // 3c-c: Sortieren / erlaubte Eltern
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/p1.json': {
+            id: 'p1', type: 'seite', title: 'Eins', slug: 'eins',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            fields: { kopf_headline: '1' }
+          },
+          'content/pages/p2.json': {
+            id: 'p2', type: 'seite', title: 'Zwei', slug: 'zwei',
+            parent: null, order: 20, inMenu: true, status: 'draft',
+            fields: { kopf_headline: '2' }
+          },
+          'content/pages/p3.json': {
+            id: 'p3', type: 'seite', title: 'Drei', slug: 'drei',
+            parent: 'p1', order: 10, inMenu: true, status: 'draft',
+            fields: { kopf_headline: '3' }
+          }
+        }));
+        var sortPages = await KBS.content.listPages();
+        var parents = KBS.pages.allowedParents('p1', sortPages);
+        assert(
+          'allowedParents ohne Selbst/Kind',
+          parents.every(function (p) { return p.id !== 'p1' && p.id !== 'p3'; }) &&
+            parents.some(function (p) { return p.id === 'p2'; }),
+          JSON.stringify(parents)
+        );
+        var moved = await KBS.pages.moveSibling('p1', 'down', { pages: sortPages });
+        assert('moveSibling moved', moved.moved === true, JSON.stringify(moved));
+        var afterMove = await KBS.content.listPages();
+        var o1 = afterMove.filter(function (p) { return p.id === 'p1'; })[0];
+        var o2 = afterMove.filter(function (p) { return p.id === 'p2'; })[0];
+        assert(
+          'moveSibling order',
+          o2.order === 10 && o1.order === 20,
+          'p1=' + o1.order + ' p2=' + o2.order
+        );
+        // Frisch lesen: nur order geändert, Titel gleich
+        var freshP1 = await KBS.content.loadPage('p1');
+        assert(
+          'moveSibling Inhalt bleibt',
+          freshP1.title === 'Eins' && freshP1.fields.kopf_headline === '1'
+        );
+
         assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 
         summaryEl.textContent = failed === 0
