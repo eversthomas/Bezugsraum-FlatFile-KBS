@@ -25,7 +25,13 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Startseite öffnen: Seiteneigenschaften (Titel, Slug, Beschreibung, Status, Menü) oben
 - [ ] Slug der Startseite (`index`) ist **nicht änderbar**
 - [ ] Schema-Gruppen mit Hilfetexten unter Label/Überschrift
-- [ ] Feld „Leistungen“ (Repeater): ruhiger Platzhalter, kein Absturz
+- [ ] Feld „Leistungen“ (Repeater): bearbeitbare Karten, kein Platzhalter
+- [ ] Repeater: Kurzbeschriftung in der Karte (Titel bzw. „Eintrag N“)
+- [ ] Repeater: „+ Eintrag hinzufügen“ hängt neuen Eintrag aufgeklappt ans Ende
+- [ ] Repeater: nach oben / nach unten ändert die Reihenfolge (Tastatur ok)
+- [ ] Repeater: Entfernen ohne Rückfrage; „Rückgängig“ erscheint in der Meldezeile
+- [ ] Repeater: bei `max` ist Hinzufügen deaktiviert mit Erklärung; bei `min` Entfernen deaktiviert
+- [ ] Repeater: Fehler am Unterfeld nennt den Eintrag; eingeklappte Karte mit Fehler ist markiert
 - [ ] Zeichenzähler bei begrenzten Textfeldern läuft live mit
 - [ ] Pflichtfeld leeren und **weiter tippen**: noch keine Fehlermeldung am Feld
 - [ ] Feld verlassen (Blur): Fehlermeldung erscheint

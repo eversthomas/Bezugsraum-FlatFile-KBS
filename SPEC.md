@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.10.1 (nach Nachprüfung Schritt 4c)
+Stand: v0.11 (vor Schritt 3b – Repeater)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -510,6 +510,17 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Vorschau-Isolation:** Die Vorschau läuft in einem `<iframe sandbox="allow-scripts">` (ohne `allow-same-origin`), damit Skripte aus dem Prototyp laufen, aber nicht auf das Backend zugreifen können. Links werden durch ein in die Vorschau eingefügtes kleines Skript blockiert.
 - **Eine Zuordnung für Vorschau und Export:** Welche Projektdatei hinter einem Pfad der fertigen Seite steckt (`assets/…` → `assets/…`, `media/…` → `content/media/…`), bestimmt eine einzige Funktion in `paths.js` (`KBS.paths.outputToProject`). Vorschau und Export nutzen beide diese Funktion.
 - **Tests ohne Ordnerwahl:** `tests/fake-handle.js` liefert Speicher-Handles; das echte `fs.js` läuft darüber. Damit lassen sich Content, Schema und Export ohne echten Ordner testen.
+
+### Repeater im Formular (Schritt 3b)
+- **Darstellung:** Jeder Eintrag ist eine eigene, einklappbare Karte. Eingeklappt zeigt sie eine Kurzbeschriftung: den Wert des in `itemLabel` genannten Unterfelds, sonst „Eintrag 1“, „Eintrag 2“ … Neue Einträge sind aufgeklappt, beim Öffnen einer Seite sind alle eingeklappt, sobald es mehr als drei sind.
+- **Hinzufügen:** Knopf „+ Eintrag hinzufügen“ unter der Liste. Der neue Eintrag erscheint am Ende, aufgeklappt, mit Fokus im ersten Feld.
+- **Reihenfolge:** Knöpfe „nach oben“ / „nach unten“ an jeder Karte (tastaturbedienbar). Ziehen mit der Maus ist optional und nie der einzige Weg.
+- **Entfernen:** Knopf an jeder Karte, ohne Rückfrage, aber mit „Rückgängig“ in der Meldezeile für einige Sekunden.
+- **`min` / `max`:** Ist `max` erreicht, ist „Hinzufügen“ deaktiviert mit Erklärung. Ist `min` erreicht, ist „Entfernen“ deaktiviert. Ein Unterschreiten von `min` in bestehenden Daten ist ein Fehler, kein Absturz.
+- **Unterfelder:** alle Feldtypen außer `repeater` (keine Verschachtelung). Sie nutzen dieselben Bausteine aus `fieldtypes/` und dieselben Prüfregeln aus `validators.js`.
+- **Meldungen** nennen den Eintrag: „Leistungen – Eintrag 2 – Titel: Pflichtfeld ist leer.“ Ein Eintrag mit Fehler ist auch eingeklappt erkennbar markiert.
+- **Daten:** Unbekannte Schlüssel innerhalb eines Eintrags bleiben erhalten (6.1b). Ein Eintrag, der kein Objekt ist, wird als Platzhalter angezeigt und unverändert erhalten.
+- **Vorschau:** Jede Änderung, auch Hinzufügen, Entfernen und Umsortieren, aktualisiert die Vorschau wie Tippen.
 
 ### Nicht in Schritt 3
 Seiten anlegen, löschen, sortieren · Repeater (Schritt 3b) · Export (Schritt 4) · Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.

@@ -62,7 +62,8 @@
       uploadImage: opts.uploadImage,
       resolveMediaUrl: opts.resolveMediaUrl,
       onUploadStart: opts.onUploadStart,
-      onUploadEnd: opts.onUploadEnd
+      onUploadEnd: opts.onUploadEnd,
+      announce: opts.announce
     };
 
     if (mode === 'page') {
@@ -366,9 +367,7 @@
           box.className = 'kbs-placeholder-type';
           var msg = PLACEHOLDER_TEXT;
           if (!impl) {
-            if (field.type !== 'repeater') {
-              msg += ' Unbekannter Feldtyp „' + field.type + '“.';
-            }
+            msg += ' Unbekannter Feldtyp „' + field.type + '“.';
           } else {
             msg = MISMATCH_TEXT;
           }

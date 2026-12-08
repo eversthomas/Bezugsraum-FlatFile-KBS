@@ -36,6 +36,7 @@
   <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/validators.js"></script>
   <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/directives/field.js"></script>
   <script src="../core/lib/directives/html.js"></script>
@@ -480,6 +481,72 @@
           'partial DOM ohne Quotes',
           names.indexOf('header') !== -1 && names.indexOf('x') === -1,
           JSON.stringify(names)
+        );
+      })();
+
+      // Repeater validators (Schritt 3b)
+      (function () {
+        var field = {
+          id: 'leistungen',
+          type: 'repeater',
+          label: 'Leistungen',
+          required: true,
+          min: 1,
+          max: 2,
+          fields: [
+            { id: 'titel', type: 'text', label: 'Titel', required: true },
+            { id: 'text', type: 'textarea', label: 'Text' }
+          ]
+        };
+        assert('rep matches unset', KBS.validators.matches(field, undefined) === true);
+        assert('rep matches ""', KBS.validators.matches(field, '') === true);
+        assert('rep matches Liste', KBS.validators.matches(field, [{ titel: 'A' }]) === true);
+        assert('rep matches Text', KBS.validators.matches(field, 'kaputt') === false);
+        assert(
+          'rep required leer',
+          KBS.validators.validate(field, []).some(function (m) {
+            return /Pflichtfeld|mindestens/.test(m);
+          }),
+          KBS.validators.validate(field, []).join('; ')
+        );
+        var minMsgs = KBS.validators.validate(
+          Object.assign({}, field, { required: false }),
+          []
+        );
+        assert(
+          'rep min',
+          minMsgs.some(function (m) {
+            return /mindestens/.test(m);
+          }),
+          minMsgs.join('; ')
+        );
+        var maxMsgs = KBS.validators.validate(field, [
+          { titel: 'a' },
+          { titel: 'b' },
+          { titel: 'c' }
+        ]);
+        assert(
+          'rep max',
+          maxMsgs.some(function (m) {
+            return /höchstens/.test(m);
+          }),
+          maxMsgs.join('; ')
+        );
+        var subMsgs = KBS.validators.validate(field, [{ titel: '' }]);
+        assert(
+          'rep Unterfeld Meldung',
+          subMsgs.some(function (m) {
+            return /Eintrag 1/.test(m) && /Titel/.test(m);
+          }),
+          subMsgs.join('; ')
+        );
+        var badItem = KBS.validators.validate(field, ['x']);
+        assert(
+          'rep Eintrag kein Objekt',
+          badItem.some(function (m) {
+            return /Objekt/.test(m);
+          }),
+          badItem.join('; ')
         );
       })();
 

@@ -88,32 +88,51 @@
     if (isUnset(value)) {
       return true;
     }
+    // Liste; Einträge, die keine Objekte sind, behandelt das Formular einzeln (6.1b)
     return Array.isArray(value);
   }
 
   function validateRepeater(field, value) {
     var msgs = [];
+    var label = labelOf(field);
     if (field.required && KBS.isEmpty(value)) {
-      msgs.push('„' + labelOf(field) + '“ ist ein Pflichtfeld und fehlt noch.');
+      msgs.push('„' + label + '“ ist ein Pflichtfeld und fehlt noch.');
     }
-    if (value != null && !KBS.isEmpty(value) && !Array.isArray(value)) {
-      msgs.push('„' + labelOf(field) + '“ muss eine Liste sein.');
+    if (value != null && !isUnset(value) && !Array.isArray(value)) {
+      msgs.push('„' + label + '“ muss eine Liste sein.');
       return msgs;
     }
     if (!Array.isArray(value)) {
       return msgs;
     }
+    if (field.min != null && value.length < field.min) {
+      msgs.push(
+        '„' + label + '“ braucht mindestens ' + field.min + ' Einträge (aktuell ' + value.length + ').'
+      );
+    }
+    if (field.max != null && value.length > field.max) {
+      msgs.push(
+        '„' + label + '“ darf höchstens ' + field.max + ' Einträge haben (aktuell ' + value.length + ').'
+      );
+    }
     var subFields = field.fields || [];
     value.forEach(function (item, index) {
+      var n = index + 1;
+      var prefix = label + ' – Eintrag ' + n;
       if (item == null || typeof item !== 'object' || Array.isArray(item)) {
-        msgs.push('„' + labelOf(field) + '“ Eintrag ' + (index + 1) + ' muss ein Objekt sein.');
+        msgs.push(prefix + ': Eintrag muss ein Objekt sein.');
         return;
       }
       subFields.forEach(function (sub) {
         var subVal = item[sub.id];
         var more = KBS.validators.validate(sub, subVal);
         more.forEach(function (m) {
-          msgs.push('„' + labelOf(field) + '“ [' + (index + 1) + ']: ' + m);
+          var subLabel = labelOf(sub);
+          var body = String(m || '')
+            .replace(/^„[^“]+“\s*/, '')
+            .replace(/^ist ein Pflichtfeld und fehlt noch\.$/, 'Pflichtfeld ist leer.')
+            .replace(/^braucht ein Bild\.$/, 'Bild fehlt.');
+          msgs.push(prefix + ' – ' + subLabel + ': ' + body);
         });
       });
     });

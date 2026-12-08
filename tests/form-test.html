@@ -38,6 +38,7 @@
   <script src="../core/admin/fieldtypes/text.js"></script>
   <script src="../core/admin/fieldtypes/textarea.js"></script>
   <script src="../core/admin/fieldtypes/image.js"></script>
+  <script src="../core/admin/fieldtypes/repeater.js"></script>
   <script src="../core/admin/form.js"></script>
   <script src="../core/admin/pages.js"></script>
 
@@ -325,6 +326,207 @@
         });
       }
       assert('v09 keine _kbs-OwnProps', !!textEl && !hasKbs);
+
+      // Schritt 3b: Repeater
+      var repSchema = {
+        type: 's',
+        template: 's.html',
+        groups: [{
+          fields: [{
+            id: 'leistungen',
+            type: 'repeater',
+            label: 'Leistungen',
+            min: 1,
+            max: 4,
+            itemLabel: 'titel',
+            fields: [
+              { id: 'titel', type: 'text', label: 'Titel', required: true },
+              { id: 'text', type: 'textarea', label: 'Beschreibung' }
+            ]
+          }]
+        }]
+      };
+      var repData = pg('a', {
+        fields: {
+          leistungen: [
+            { titel: 'A', text: 'ta', extra: 'bleibt' },
+            { titel: 'B', text: 'tb' }
+          ]
+        }
+      });
+
+      mount.innerHTML = '';
+      var repApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: repData
+      });
+      assert(
+        'rep Karten sichtbar',
+        mount.querySelectorAll('.kbs-repeater-card').length === 2,
+        String(mount.querySelectorAll('.kbs-repeater-card').length)
+      );
+      assert(
+        'rep kein Platzhalter',
+        !/späteren Version/.test(mount.textContent || ''),
+        (mount.textContent || '').slice(0, 80)
+      );
+
+      var addBtn = mount.querySelector('.kbs-repeater-add');
+      assert('rep Hinzufügen-Knopf', !!addBtn);
+      if (addBtn) {
+        addBtn.click();
+      }
+      assert(
+        'rep nach Hinzufügen 3',
+        mount.querySelectorAll('.kbs-repeater-card').length === 3,
+        String(mount.querySelectorAll('.kbs-repeater-card').length)
+      );
+      var afterAdd = repApi.read();
+      assert(
+        'rep read Länge 3',
+        afterAdd.fields.leistungen && afterAdd.fields.leistungen.length === 3,
+        JSON.stringify(afterAdd.fields.leistungen && afterAdd.fields.leistungen.length)
+      );
+
+      var removeBtns = mount.querySelectorAll('.kbs-repeater-remove');
+      assert('rep Entfernen möglich', removeBtns.length >= 1);
+      if (removeBtns[0]) {
+        removeBtns[0].click();
+      }
+      assert(
+        'rep nach Entfernen 2',
+        mount.querySelectorAll('.kbs-repeater-card').length === 2,
+        String(mount.querySelectorAll('.kbs-repeater-card').length)
+      );
+      var undoBtn = mount.querySelector('.kbs-repeater-undo-btn');
+      assert('rep Rückgängig sichtbar', !!undoBtn);
+      if (undoBtn) {
+        undoBtn.click();
+      }
+      assert(
+        'rep nach Rückgängig 3',
+        mount.querySelectorAll('.kbs-repeater-card').length === 3,
+        String(mount.querySelectorAll('.kbs-repeater-card').length)
+      );
+
+      // Umsortieren: ersten Eintrag nach unten
+      mount.innerHTML = '';
+      repApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', {
+          fields: {
+            leistungen: [
+              { titel: 'Eins', text: '1' },
+              { titel: 'Zwei', text: '2' }
+            ]
+          }
+        })
+      });
+      var down0 = mount.querySelector('.kbs-repeater-card .kbs-repeater-down');
+      if (down0) {
+        down0.click();
+      }
+      var sorted = repApi.read().fields.leistungen;
+      assert(
+        'rep Umsortieren',
+        sorted && sorted[0] && sorted[0].titel === 'Zwei' && sorted[1].titel === 'Eins',
+        JSON.stringify(sorted)
+      );
+
+      // Unbekannte Schlüssel bleiben
+      mount.innerHTML = '';
+      repApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', {
+          fields: {
+            leistungen: [{ titel: 'X', text: 'y', geheim: 42 }]
+          }
+        })
+      });
+      var kept = repApi.read().fields.leistungen;
+      assert(
+        'rep unbekannter Schlüssel',
+        kept && kept[0] && kept[0].geheim === 42,
+        JSON.stringify(kept)
+      );
+
+      // Eintrag ohne Objekt bleibt unverändert
+      mount.innerHTML = '';
+      repApi = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', {
+          fields: {
+            leistungen: ['kaputt', { titel: 'Ok', text: 'z' }]
+          }
+        })
+      });
+      assert(
+        'rep Passthrough-Hinweis',
+        /passt nicht zum Feldtyp/.test(mount.textContent || ''),
+        (mount.textContent || '').slice(0, 120)
+      );
+      var mixed = repApi.read().fields.leistungen;
+      assert(
+        'rep Eintrag ohne Objekt bleibt',
+        mixed && mixed[0] === 'kaputt' && mixed[1] && mixed[1].titel === 'Ok',
+        JSON.stringify(mixed)
+      );
+
+      // Meldungen nennen den Eintrag
+      var msgField = {
+        id: 'leistungen',
+        type: 'repeater',
+        label: 'Leistungen',
+        fields: [
+          { id: 'titel', type: 'text', label: 'Titel', required: true },
+          { id: 'text', type: 'textarea', label: 'Beschreibung' }
+        ]
+      };
+      var named = KBS.validators.validate(msgField, [{ titel: '' }]);
+      assert(
+        'rep Meldung nennt Eintrag',
+        named.some(function (m) {
+          return /Leistungen – Eintrag 1 – Titel/.test(m);
+        }),
+        named.join('; ')
+      );
+
+      // min: Entfernen deaktiviert
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', { fields: { leistungen: [{ titel: 'Nur', text: '' }] } })
+      });
+      var onlyRm = mount.querySelector('.kbs-repeater-remove');
+      assert('rep min Entfernen disabled', !!onlyRm && onlyRm.disabled === true);
+
+      // Fehlermarkierung an eingeklappter Karte
+      mount.innerHTML = '';
+      var many = [];
+      for (var mi = 0; mi < 4; mi++) {
+        many.push({ titel: mi === 1 ? '' : 'T' + mi, text: 'x' });
+      }
+      var repApi2 = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: repSchema,
+        data: pg('a', { fields: { leistungen: many } })
+      });
+      assert(
+        'rep >3 eingeklappt',
+        mount.querySelectorAll('.kbs-repeater-card.is-collapsed').length === 4,
+        String(mount.querySelectorAll('.kbs-repeater-card.is-collapsed').length)
+      );
+      repApi2.revealAll();
+      assert(
+        'rep Fehler an Karte',
+        !!mount.querySelector('.kbs-repeater-card.has-error'),
+        'has-error count=' + mount.querySelectorAll('.kbs-repeater-card.has-error').length
+      );
 
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'

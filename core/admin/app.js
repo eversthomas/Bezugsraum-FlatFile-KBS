@@ -176,6 +176,9 @@
       onUploadEnd: function () {
         state.uploading = Math.max(0, state.uploading - 1);
       },
+      announce: function (text, kind, action) {
+        KBS.admin.shell.setStatus(state.ui, text || '', kind, action);
+      },
       onChange: function (detail) {
         setDirty(true);
         schedulePreview(detail && detail.immediatePreview);

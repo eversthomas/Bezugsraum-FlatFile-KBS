@@ -125,11 +125,34 @@
     root.appendChild(gate);
   }
 
-  function setStatus(ui, text, kind) {
-    ui.statusEl.textContent = text || '';
+  /**
+   * Meldezeile setzen.
+   * @param {*} ui
+   * @param {string} text
+   * @param {string} [kind] ok|warn|err
+   * @param {{ label: string, onClick: function }} [action] optionaler Knopf (z. B. Rückgängig)
+   */
+  function setStatus(ui, text, kind, action) {
     ui.statusEl.classList.remove('is-ok', 'is-warn', 'is-err');
     if (kind) {
       ui.statusEl.classList.add('is-' + kind);
+    }
+    ui.statusEl.textContent = '';
+    if (text) {
+      var span = document.createElement('span');
+      span.textContent = text;
+      ui.statusEl.appendChild(span);
+    }
+    if (action && action.label && typeof action.onClick === 'function') {
+      ui.statusEl.appendChild(document.createTextNode(' '));
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'kbs-status-action';
+      btn.textContent = action.label;
+      btn.addEventListener('click', function () {
+        action.onClick();
+      });
+      ui.statusEl.appendChild(btn);
     }
   }
 
