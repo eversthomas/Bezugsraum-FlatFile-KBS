@@ -39,6 +39,7 @@
   <script src="../core/lib/validators.js"></script>
   <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/content.js"></script>
+  <script src="../core/lib/pages.js"></script>
   <script src="../core/admin/fieldtypes/_shared.js"></script>
   <script src="../core/admin/fieldtypes/text.js"></script>
   <script src="../core/admin/fieldtypes/textarea.js"></script>
@@ -261,6 +262,91 @@
 
         var pages = await KBS.content.listPages();
         assert('listPages', pages.length === 1 && pages[0].id === 'a');
+
+        // 3c-a: Anlegen / Duplizieren / creatable
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [] },
+          'schemas/start.json': {
+            type: 'start',
+            label: 'Startseite',
+            template: 'start.html',
+            creatable: false,
+            groups: []
+          },
+          'schemas/seite.json': seiteSchema,
+          'content/global.json': { fields: {} },
+          'content/pages/start.json': {
+            id: 'start', type: 'start', title: 'Start', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'published', fields: {}
+          },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'Alpha', slug: 'alpha',
+            parent: null, order: 20, inMenu: true, status: 'published',
+            fields: {
+              kopf_headline: 'H',
+              kopf_bild: { src: 'media/x.jpg', alt: 'x' },
+              inhalt_text: 'Text'
+            }
+          }
+        }));
+        var creatable = await KBS.pages.listCreatableTypes();
+        assert(
+          'creatable filtert start',
+          creatable.length === 1 && creatable[0].type === 'seite',
+          creatable.map(function (c) { return c.type; }).join(',')
+        );
+        var created = await KBS.pages.create({
+          title: 'Neue Seite',
+          type: 'seite',
+          parent: null,
+          slug: 'neu'
+        });
+        assert(
+          'create Entwurf',
+          created.status === 'draft' &&
+            created.inMenu === true &&
+            created.slug === 'neu' &&
+            created.id === 'neu' &&
+            created.order === 30 &&
+            created.fields &&
+            Object.keys(created.fields).length === 0,
+          JSON.stringify(created)
+        );
+        assert('create Datei', await KBS.fs.exists('content/pages/neu.json') === true);
+        var created2 = await KBS.pages.create({
+          title: 'Noch eine',
+          type: 'seite',
+          slug: 'neu'
+        });
+        assert(
+          'create id-Suffix',
+          created2.id === 'neu-2' && created2.slug === 'neu-2',
+          created2.id + '/' + created2.slug
+        );
+        var createBlocked = false;
+        try {
+          await KBS.pages.create({ title: 'X', type: 'start' });
+        } catch (ce) {
+          createBlocked = /nicht angelegt/.test(String(ce && ce.message || ce));
+        }
+        assert('create creatable false', createBlocked);
+
+        var dup = await KBS.pages.duplicate(
+          await KBS.content.loadPage('a')
+        );
+        assert(
+          'duplicate Meta',
+          dup.status === 'draft' &&
+            dup.title === 'Kopie von Alpha' &&
+            dup.slug === 'alpha-kopie' &&
+            dup.fields &&
+            dup.fields.kopf_headline === 'H' &&
+            dup.fields.kopf_bild &&
+            dup.fields.kopf_bild.src === 'media/x.jpg',
+          JSON.stringify(dup)
+        );
+        assert('duplicate Datei', await KBS.fs.exists('content/pages/' + dup.id + '.json') === true);
 
         assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 

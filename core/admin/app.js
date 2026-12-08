@@ -182,7 +182,12 @@
       onChange: function (detail) {
         setDirty(true);
         schedulePreview(detail && detail.immediatePreview);
-      }
+      },
+      onDuplicate: selection === 'global' || state.readOnly || itemDamaged
+        ? null
+        : function () {
+            duplicateCurrentPage();
+          }
     };
 
     if (selection === 'global') {
@@ -243,52 +248,213 @@
     schedulePreview(true);
   }
 
+  /**
+   * Dirty-Dialog vor Anlegen/Duplizieren/Löschen/Wiederherstellen (SPEC 8a 3c).
+   * @returns {Promise<boolean>} false = Abbruch
+   */
+  async function resolveDirtyBeforeAction() {
+    if (state.exporting) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Während des Exports ist diese Aktion gesperrt.',
+        'warn'
+      );
+      return false;
+    }
+    if (state.uploading > 0) {
+      window.alert(
+        'Ein Bild-Upload läuft noch. Bitte warten Sie, bis er fertig ist.'
+      );
+      return false;
+    }
+    if (!state.dirty) {
+      return true;
+    }
+    var choice = await KBS.admin.shell.confirmChoices(
+      'Es gibt ungespeicherte Änderungen.',
+      [
+        { id: 'save', label: 'Speichern', primary: true },
+        { id: 'discard', label: 'Verwerfen' },
+        { id: 'cancel', label: 'Abbrechen' }
+      ]
+    );
+    if (choice === 'cancel') {
+      return false;
+    }
+    if (choice === 'discard') {
+      setDirty(false);
+      return true;
+    }
+    return await saveCurrent();
+  }
+
   async function selectItem(id) {
     if (id === state.selected && state.formApi) {
       return;
     }
-    if (state.exporting) {
-      KBS.admin.shell.setStatus(
-        state.ui,
-        'Während des Exports ist der Seitenwechsel gesperrt.',
-        'warn'
-      );
+    if (!(await resolveDirtyBeforeAction())) {
       refreshPagesList();
       return;
-    }
-    if (state.uploading > 0) {
-      window.alert(
-        'Ein Bild-Upload läuft noch. Bitte warten Sie, bis er fertig ist, bevor Sie die Seite wechseln.'
-      );
-      refreshPagesList();
-      return;
-    }
-    if (state.dirty) {
-      var choice = await KBS.admin.shell.confirmChoices(
-        'Es gibt ungespeicherte Änderungen.',
-        [
-          { id: 'save', label: 'Speichern', primary: true },
-          { id: 'discard', label: 'Verwerfen' },
-          { id: 'cancel', label: 'Abbrechen' }
-        ]
-      );
-      if (choice === 'cancel') {
-        refreshPagesList();
-        return;
-      }
-      if (choice === 'discard') {
-        setDirty(false);
-      } else {
-        var saved = await saveCurrent();
-        if (!saved) {
-          refreshPagesList();
-          return;
-        }
-      }
     }
     state.selected = id;
     refreshPagesList();
     await openForm(id);
+  }
+
+  async function createNewPage() {
+    if (state.readOnly) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Nur Lesen: Seiten können nicht angelegt werden.',
+        'warn'
+      );
+      return;
+    }
+    if (!(await resolveDirtyBeforeAction())) {
+      return;
+    }
+    var types = await KBS.pages.listCreatableTypes();
+    if (!types.length) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Kein anlegbarer Seitentyp vorhanden.',
+        'warn'
+      );
+      return;
+    }
+    var typeOpts = types.map(function (t) {
+      return { value: t.type, label: t.label || t.type };
+    });
+    var parentOpts = [{ value: '', label: '— keine —' }].concat(
+      state.pages
+        .filter(function (p) {
+          return p && !p._damaged;
+        })
+        .map(function (p) {
+          return {
+            value: pageKey(p),
+            label: p.title || pageKey(p)
+          };
+        })
+    );
+    var defaultType = typeOpts[0].value;
+    var draftSlug = '';
+    var result = await KBS.admin.shell.promptFields(
+      'Neue Seite',
+      [
+        {
+          id: 'title',
+          label: 'Titel',
+          type: 'text',
+          value: ''
+        },
+        {
+          id: 'type',
+          label: 'Seitentyp',
+          type: 'select',
+          value: defaultType,
+          options: typeOpts
+        },
+        {
+          id: 'parent',
+          label: 'Übergeordnete Seite',
+          type: 'select',
+          value: '',
+          options: parentOpts
+        },
+        {
+          id: 'slug',
+          label: 'Adresse (Slug)',
+          type: 'text',
+          value: draftSlug,
+          help: 'Wird aus dem Titel vorgeschlagen, wenn leer.'
+        }
+      ],
+      [
+        { id: 'create', label: 'Anlegen', primary: true },
+        { id: 'cancel', label: 'Abbrechen' }
+      ]
+    );
+    if (result.action !== 'create') {
+      return;
+    }
+    var title = String(result.values.title || '').trim();
+    var type = String(result.values.type || '').trim();
+    var parent = String(result.values.parent || '').trim() || null;
+    var slug = String(result.values.slug || '').trim();
+    if (!slug && KBS.slugs) {
+      slug = KBS.slugs.slugifyTitle(title);
+    }
+    try {
+      var schema =
+        state.schemas[type] ||
+        (await KBS.schema.load(type).then(function (s) {
+          state.schemas[type] = s;
+          return s;
+        }));
+      var page = await KBS.pages.create({
+        title: title,
+        type: type,
+        parent: parent,
+        slug: slug,
+        pages: state.pages,
+        schema: schema,
+        reservedExtra: state.reservedExtra
+      });
+      await loadProjectData();
+      setDirty(false);
+      state.selected = pageKey(page);
+      refreshPagesList();
+      await openForm(state.selected);
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Seite „' + (page.title || page.id) + '“ angelegt.',
+        'ok'
+      );
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Anlegen fehlgeschlagen: ' + (err && err.message ? err.message : err),
+        'err'
+      );
+    }
+  }
+
+  async function duplicateCurrentPage() {
+    if (state.readOnly || state.selected === 'global') {
+      return;
+    }
+    if (!(await resolveDirtyBeforeAction())) {
+      return;
+    }
+    var source = findPage(state.selected);
+    if (!source) {
+      KBS.admin.shell.setStatus(state.ui, 'Seite nicht gefunden.', 'err');
+      return;
+    }
+    try {
+      var page = await KBS.pages.duplicate(source, {
+        pages: state.pages,
+        reservedExtra: state.reservedExtra
+      });
+      await loadProjectData();
+      setDirty(false);
+      state.selected = pageKey(page);
+      refreshPagesList();
+      await openForm(state.selected);
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Kopie „' + (page.title || page.id) + '“ angelegt.',
+        'ok'
+      );
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Duplizieren fehlgeschlagen: ' +
+          (err && err.message ? err.message : err),
+        'err'
+      );
+    }
   }
 
   function currentItemLocked() {
@@ -724,6 +890,13 @@
     state.ui.exportBtn.addEventListener('click', function () {
       runExport();
     });
+
+    if (state.ui.newPageBtn) {
+      state.ui.newPageBtn.disabled = !!state.readOnly;
+      state.ui.newPageBtn.addEventListener('click', function () {
+        createNewPage();
+      });
+    }
 
     if (state.ui.switchFolderBtn) {
       state.ui.switchFolderBtn.addEventListener('click', async function () {

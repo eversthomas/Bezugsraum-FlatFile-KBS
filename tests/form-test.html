@@ -34,6 +34,7 @@
   <script src="../core/lib/validators.js"></script>
   <script src="../core/lib/slugs.js"></script>
   <script src="../core/lib/content.js"></script>
+  <script src="../core/lib/pages.js"></script>
   <script src="../core/admin/fieldtypes/_shared.js"></script>
   <script src="../core/admin/fieldtypes/text.js"></script>
   <script src="../core/admin/fieldtypes/textarea.js"></script>
@@ -567,6 +568,39 @@
         'rep Fehler an Karte',
         !!mount.querySelector('.kbs-repeater-card.has-error'),
         'has-error count=' + mount.querySelectorAll('.kbs-repeater-card.has-error').length
+      );
+
+      // 3c-a: Duplizieren-Knopf im Formular
+      mount.innerHTML = '';
+      var dupCalled = false;
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' } }),
+        onDuplicate: function () {
+          dupCalled = true;
+        }
+      });
+      var dupBtn = mount.querySelector('.kbs-page-duplicate');
+      assert('3c-a Duplizieren-Knopf', !!dupBtn);
+      if (dupBtn) {
+        dupBtn.click();
+      }
+      assert('3c-a Duplizieren-Callback', dupCalled === true);
+
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'hi' } }),
+        readOnly: true,
+        onDuplicate: function () {
+          dupCalled = false;
+        }
+      });
+      assert(
+        '3c-a Duplizieren nur-lesen ausgeblendet',
+        !mount.querySelector('.kbs-page-duplicate')
       );
 
       summaryEl.textContent = failed === 0

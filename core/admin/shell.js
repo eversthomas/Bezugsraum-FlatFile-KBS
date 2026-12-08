@@ -43,7 +43,10 @@
     var pagesPane = document.createElement('aside');
     pagesPane.className = 'kbs-pane kbs-pages-pane';
     pagesPane.innerHTML =
-      '<div class="kbs-pane-head">Seiten</div>' +
+      '<div class="kbs-pane-head">' +
+      '<span>Seiten</span>' +
+      '<button type="button" id="kbs-new-page" class="kbs-btn kbs-new-page">+ Neue Seite</button>' +
+      '</div>' +
       '<div id="kbs-pages-root"></div>';
 
     var formPane = document.createElement('section');
@@ -86,6 +89,7 @@
       switchFolderBtn: document.getElementById('kbs-switch-folder'),
       togglePreviewBtn: document.getElementById('kbs-toggle-preview'),
       pagesRoot: document.getElementById('kbs-pages-root'),
+      newPageBtn: document.getElementById('kbs-new-page'),
       formRoot: document.getElementById('kbs-form-root'),
       formTitle: document.getElementById('kbs-form-title'),
       previewWrap: document.getElementById('kbs-preview-wrap'),
@@ -213,11 +217,131 @@
     });
   }
 
+  /**
+   * Dialog mit Eingabefeldern (Schritt 3c Anlegen).
+   * @param {string} title
+   * @param {Array<{ id: string, label: string, type?: 'text'|'select', value?: string, options?: Array<{value,label}>, help?: string }>} fields
+   * @param {Array<{ id: string, label: string, primary?: boolean }>} actions
+   * @returns {Promise<{ action: string, values: Object.<string,string> }>}
+   */
+  function promptFields(title, fields, actions) {
+    if (dialogOpen) {
+      return Promise.resolve({ action: 'cancel', values: {} });
+    }
+    dialogOpen = true;
+    return new Promise(function (resolve) {
+      var overlay = document.createElement('div');
+      overlay.className = 'kbs-dialog-overlay';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      var box = document.createElement('div');
+      box.className = 'kbs-dialog kbs-dialog-form';
+      var h = document.createElement('h2');
+      h.textContent = title || 'Eingabe';
+      box.appendChild(h);
+      var form = document.createElement('div');
+      form.className = 'kbs-dialog-fields';
+      var controls = Object.create(null);
+      (fields || []).forEach(function (f) {
+        var wrap = document.createElement('div');
+        wrap.className = 'kbs-dialog-field';
+        var lab = document.createElement('label');
+        lab.textContent = f.label || f.id;
+        var control;
+        if (f.type === 'select') {
+          control = document.createElement('select');
+          (f.options || []).forEach(function (o) {
+            var opt = document.createElement('option');
+            opt.value = o.value;
+            opt.textContent = o.label;
+            control.appendChild(opt);
+          });
+          if (f.value != null) {
+            control.value = f.value;
+          }
+        } else {
+          control = document.createElement('input');
+          control.type = 'text';
+          control.value = f.value != null ? f.value : '';
+        }
+        control.id = 'kbs-dlg-' + f.id;
+        lab.setAttribute('for', control.id);
+        wrap.appendChild(lab);
+        if (f.help) {
+          var help = document.createElement('p');
+          help.className = 'help';
+          help.textContent = f.help;
+          wrap.appendChild(help);
+        }
+        wrap.appendChild(control);
+        form.appendChild(wrap);
+        controls[f.id] = control;
+      });
+      box.appendChild(form);
+      // Titel → Slug vorschlagen, solange Slug nicht von Hand geändert wurde
+      if (controls.title && controls.slug && KBS.slugs) {
+        var slugTouched = false;
+        controls.slug.addEventListener('input', function () {
+          slugTouched = true;
+        });
+        controls.title.addEventListener('input', function () {
+          if (slugTouched) {
+            return;
+          }
+          controls.slug.value = KBS.slugs.slugifyTitle(controls.title.value || '');
+        });
+      }
+      var err = document.createElement('p');
+      err.className = 'kbs-dialog-error';
+      err.hidden = true;
+      box.appendChild(err);
+      var row = document.createElement('div');
+      row.className = 'kbs-dialog-actions';
+      function finish(actionId) {
+        var values = {};
+        Object.keys(controls).forEach(function (k) {
+          values[k] = controls[k].value;
+        });
+        if (overlay.parentNode) {
+          document.body.removeChild(overlay);
+        }
+        dialogOpen = false;
+        resolve({ action: actionId, values: values });
+      }
+      (actions || []).forEach(function (a) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = a.label;
+        if (a.primary) {
+          btn.className = 'primary';
+        }
+        btn.addEventListener('click', function () {
+          if (a.id === 'cancel') {
+            finish('cancel');
+            return;
+          }
+          finish(a.id);
+        });
+        row.appendChild(btn);
+      });
+      box.appendChild(row);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      var first = form.querySelector('input, select');
+      if (first && typeof first.focus === 'function') {
+        setTimeout(function () {
+          first.focus();
+        }, 0);
+      }
+    });
+  }
+
   KBS.admin.shell = {
     mount: mount,
     showGate: showGate,
     setStatus: setStatus,
     setDirty: setDirty,
-    confirmChoices: confirmChoices
+    confirmChoices: confirmChoices,
+    promptFields: promptFields
   };
 })(window.KBS);

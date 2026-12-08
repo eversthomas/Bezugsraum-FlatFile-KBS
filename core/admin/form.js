@@ -307,6 +307,20 @@
       meta.inMenu = inMenu;
       meta.inMenuPassthrough = inMenuPassthrough ? data.inMenu : null;
 
+      if (!readOnly && typeof opts.onDuplicate === 'function') {
+        var dupWrap = document.createElement('div');
+        dupWrap.className = 'kbs-page-actions';
+        var dupBtn = document.createElement('button');
+        dupBtn.type = 'button';
+        dupBtn.className = 'kbs-btn kbs-page-duplicate';
+        dupBtn.textContent = 'Seite duplizieren';
+        dupBtn.addEventListener('click', function () {
+          opts.onDuplicate();
+        });
+        dupWrap.appendChild(dupBtn);
+        secMeta.appendChild(dupWrap);
+      }
+
       root.appendChild(secMeta);
     }
 
