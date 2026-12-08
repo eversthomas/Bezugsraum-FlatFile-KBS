@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.9 (Entscheidungen nach Review Schritt 4)
+Stand: v0.10 (Entscheidungen nach Nachprüfung Schritt 4b)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -20,7 +20,7 @@ Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für 
 
 1. **Keine ES-Module.** Chrome blockiert `<script type="module">` bei `file://`. Der Core nutzt klassische `<script src="…">`-Dateien und einen globalen Namespace `window.KBS`.
 2. **Kein `fetch()` für Projektdateien.** Unter `file://` ist das blockiert. Jeder Zugriff auf Projektdateien läuft über `core/lib/fs.js`.
-3. **`fs.js` ist die einzige Stelle, die Dateizugriff und Browser-Speicher kennt** (File System Access API, IndexedDB für den gemerkten Ordner). Alle anderen Module rufen nur dessen Funktionen auf (`readJSON`, `writeJSON`, `readText`, `writeText`, `readBlob`, `writeBlob`, `stat`, `list`, `exists`, `ensureDir`, `copyDir`, `removeFile`, `removeDir`). So bleibt ein späterer Wechsel auf einen Mini-Server möglich. Allgemeine Browser-Funktionen wie `DOMParser`, Canvas oder `URL` dürfen auch andere Module nutzen.
+3. **`fs.js` ist die einzige Stelle, die Dateizugriff und Browser-Speicher kennt** (File System Access API, IndexedDB für den gemerkten Ordner). Alle anderen Module rufen nur dessen Funktionen auf – Dateien: `readJSON`, `writeJSON`, `readText`, `writeText`, `readBlob`, `writeBlob`, `stat`, `list`, `exists`, `ensureDir`, `copyDir`, `removeFile`, `removeDir`; Ordner und Berechtigung: `isSupported`, `pickProject`, `restoreProject`, `requestPermission`, `getHandle`, `attachRoot` (Tests). So bleibt ein späterer Wechsel auf einen Mini-Server möglich. Allgemeine Browser-Funktionen wie `DOMParser`, Canvas oder `URL` dürfen auch andere Module nutzen.
 4. **HTML-Verarbeitung über `DOMParser`,** nicht über Textersetzung mit regulären Ausdrücken.
 5. **Keine externen Bibliotheken, keine CDNs.**
 6. **Alle Fehler sichtbar machen,** nie still scheitern.
@@ -37,7 +37,8 @@ Ziel: Jede Entscheidung soll sich später an genau einer Stelle korrigieren lass
 ```text
 core/
 ├── lib/
-│   ├── fs.js              # Dateizugriff (einzige Stelle mit Browser-API)
+│   ├── fs.js              # Dateizugriff (einzige Stelle mit Datei- und Speicherzugriff)
+│   ├── slugs.js           # Slug-Regeln: Format, Umschrift, Eindeutigkeit, reservierte Namen
 │   ├── schema.js          # Schemas lesen und prüfen
 │   ├── content.js         # Inhalte lesen, schreiben, gegen Schema prüfen
 │   ├── validators.js      # Prüfregeln je Feldtyp (Register)
@@ -78,11 +79,15 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
   Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register Phase für Phase ab. Eine neue Markierung ist eine neue Datei, die sich mit Phase registriert – ohne Änderung an `render.js`.
   Reserviert sind genau die Namen, die im Register stehen (`data-<name>`). Andere `data-`-Attribute werden ignoriert, nicht gewarnt.
 - **Feldtypen:** Jede Datei in `fieldtypes/` meldet sich selbst an:
-  `KBS.fieldtypes.register('text', { render(field, value, ctx), read(element), validate(field, value) })`.
+  `KBS.fieldtypes.register('text', { render(field, value, ctx), read(element), validate(field, value), reveal(element) })`.
+  `reveal` macht nach Verlassen des Feldes oder beim Speichern die Fehler am Feld sichtbar.
   `ctx` liefert Hilfsfunktionen und Zustand (z. B. Medien-Upload, Meldungen, `disabled` im Nur-Lesen-Modus).
   Das Formular kennt keinen einzelnen Feldtyp. Ein neuer Feldtyp ist eine neue Datei und eine neue Zeile in der Tabelle in Abschnitt 5.4.
-- **Prüfregeln:** Die Regeln je Feldtyp (Pflicht, Länge, Form des Werts) liegen in `lib/validators.js` als Register:
-  `KBS.validators.register('text', function (field, value) { return [/* Meldungen */]; })`.
+- **Prüfregeln:** Die Regeln je Feldtyp liegen in `lib/validators.js` als Register mit zwei Funktionen:
+  `KBS.validators.register('text', { matches(field, value), validate(field, value) })`.
+  - `matches` sagt nur, ob der Wert die **Form** des Feldtyps hat (z. B. String bei `text`, Objekt mit `src` bei `image`, Liste von Objekten bei `repeater`). Ein leerer Wert passt immer.
+  - `validate` liefert die Meldungen (Pflicht, Länge, Inhalt). Beim `repeater` prüft es jeden Eintrag mit den Regeln seiner Unterfelder.
+  Das **Formular** entscheidet allein über `matches`, ob es den Feldtyp anzeigt oder den Platzhalter für unpassende Werte (6.1b). Es kennt dafür keinen Feldtyp namentlich.
   `content.js` prüft ausschließlich über dieses Register. Die Feldtypen im Backend rufen dieselben Regeln auf, statt eigene zu haben. Damit prüfen Backend und Export identisch – mit oder ohne geladenes `admin`. Jede Regel steht genau einmal im Code.
 - **Kommunikation Formular ↔ Feldtyp** läuft nur über die drei Funktionen `render`, `read`, `validate` und über `ctx`. Zusätzliche Eigenschaften am DOM-Element sind nicht erlaubt; wird eine weitere Fähigkeit gebraucht, kommt sie als dokumentierte Funktion ins Register.
 - Unbekannte Feldtypen erzeugen eine sichtbare Warnung, keinen Absturz.
@@ -244,17 +249,23 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 ### 6.1a Slug-Regeln
 
 - Erlaubt: Kleinbuchstaben `a–z`, Ziffern `0–9`, Bindestrich. Kein Bindestrich am Anfang oder Ende, keine doppelten Bindestriche. Maximal 60 Zeichen.
-- Schlägt das Backend einen Slug aus dem Titel vor, schreibt es um: `ä → ae`, `ö → oe`, `ü → ue`, `ß → ss`, Leerzeichen und Satzzeichen → Bindestrich.
+- Schlägt das Backend einen Slug aus dem Titel vor, schreibt es um: zuerst `ä → ae`, `ö → oe`, `ü → ue`, `ß → ss`, `æ → ae`, `œ → oe`, `ø → o`, `ł → l`; danach werden alle übrigen Akzente entfernt (`é → e`, `å → a`); Leerzeichen und Satzzeichen → Bindestrich. Leerraum am Rand wird beim Prüfen, Speichern und Export gleichermaßen entfernt bzw. als Fehler gewertet – ein Slug wird nie mit Leerzeichen gespeichert.
+- Der Slug-Vorschlag erscheint bei neuen Seiten automatisch und bei bestehenden Seiten auf Knopfdruck („Aus Titel übernehmen“).
 - **Eindeutig über alle Seiten,** Entwürfe eingeschlossen. Ein doppelter Slug ist ein Fehler an beiden Seiten.
-- **Genau eine Seite hat den Slug `index`.** Sie ist die Startseite, muss veröffentlicht sein, und ihr Slug ist im Backend nicht änderbar.
-- **Reserviert:** `assets`, `media` (sie würden im Export mit den gleichnamigen Ordnern kollidieren) sowie jeder Name, der als Datei oder Ordner in `static/` liegt.
+- **Genau eine Seite hat den Slug `index`.** Sie ist die Startseite, muss veröffentlicht sein, und ihr Slug ist im Backend nicht änderbar – außer es gibt mehrere Seiten mit `index`; dann sind alle betroffenen Slug-Felder bearbeitbar, damit der Konflikt lösbar ist.
+- **Reserviert:** `assets`, `media` (sie würden im Export mit den gleichnamigen Ordnern kollidieren).
+- **Kollision mit `static/`:** Ein Slug kollidiert nur, wenn in der obersten Ebene von `static/` ein Ordner oder eine Datei **genau** diesen Namen trägt (ohne Endung, ohne Unterscheidung von Groß- und Kleinschreibung). `static/kontakt.pdf` und die Seite `kontakt` vertragen sich also; `static/kontakt/` und die Seite `kontakt` nicht. Die Meldung nennt die kollidierende Datei.
+- **`static/` darf nicht enthalten:** `assets/`, `media/`, `index.html` in der obersten Ebene. Andernfalls blockiert der Export mit einer Meldung, die die Datei nennt.
 
 ### 6.1b Werte, die nicht zum Feldtyp passen
 
 - Ein Wert, der nicht zur Form des Feldtyps passt (z. B. ein Objekt in einem `text`-Feld, Text in einem `image`-Feld, eine Liste in `textarea`), wird **nie umgewandelt**. Das Formular zeigt ihn wie einen unbekannten Feldtyp als ruhigen Platzhalter mit Hinweis („Dieser Inhalt passt nicht zum Feldtyp und bleibt unverändert“). Beim Speichern bleibt er unverändert.
 - Auch ein `text`-Feld entfernt keine vorhandenen Zeilenumbrüche, die der Nutzer nicht selbst geändert hat.
 - **Unbekannte Schlüssel bleiben erhalten:** zusätzliche Schlüssel in einer Seite (z. B. `seoTitle`), in `global.json` und in Bildobjekten (z. B. `focus`). Speichern schreibt auf eine Kopie der Originaldaten, statt sie neu aufzubauen.
-- `global.json` ohne `fields`-Hülle wird als fehlerhaft gemeldet, nicht stillschweigend geleert.
+- **Geltungsbereich:** Diese Regeln gelten für alle Werte – Schema-Felder **und** Seiteneigenschaften (`title`, `description`, `slug`, `status`, `parent`, `order`, `inMenu`) **und** die Hülle `fields` selbst.
+- **Beschädigte Dateien:** Ist eine Seiten-JSON oder `global.json` nicht lesbar (ungültiges JSON) oder ist `fields` kein Objekt (fehlt, ist Liste oder Text), öffnet das Backend diese Datei **nur lesend** mit dem Hinweis: „Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.“ Speichern ist für diese Datei gesperrt. Es wird nie eine `fields`-Hülle ergänzt oder umgebaut.
+- **Unpassender Wert in einem Pflichtfeld:** Der Platzhalter bietet „Wert ersetzen“. Nach Rückfrage („Der bisherige Inhalt geht verloren“) wird das Feld leer und bearbeitbar. Ohne diese ausdrückliche Handlung bleibt der Wert erhalten.
+- **Zeilenumbrüche:** `\r\n` bleibt erhalten, solange das Feld nicht bearbeitet wird. Ein `text`-Feld, dessen gespeicherter Wert Zeilenumbrüche enthält, wird als `textarea` angezeigt, damit Bearbeiten keine Umbrüche löscht.
 - Ein leeres, nicht verpflichtendes Bildfeld wird als „kein Bild“ gespeichert (Schlüssel fehlt oder `null`), nie als `{ "src": "", "alt": "" }`. Ein gesetztes Bild lässt sich im Formular wieder entfernen.
 
 ### 6.2 Globale Inhalte – `content/global.json`
@@ -271,10 +282,10 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 ### 6.3 Medien
 
 - Liegen in `content/media/`. Pfade in Inhalten sind relativ zum Website-Stamm: `media/datei.jpg`.
-- Beim Hochladen werden Rasterbilder per Canvas auf `maxWidth` verkleinert:
-  - Bilder **mit** Transparenz (PNG, WebP) → PNG, Transparenz bleibt erhalten.
-  - Bilder **ohne** Transparenz → JPG.
-  - **SVG und GIF** werden unverändert übernommen (keine Verkleinerung, keine Umwandlung), damit Vektoren und Animationen erhalten bleiben.
+- Beim Hochladen:
+  - **JPG und PNG** werden per Canvas auf `maxWidth` verkleinert. Mit Transparenz → PNG, ohne → JPG.
+  - **WebP, AVIF und GIF** werden unverändert übernommen, weil sie animiert sein können und bereits effiziente Formate sind.
+  - **SVG** wird übernommen, aber vorher bereinigt: `<script>`-Elemente, `on…`-Attribute und `javascript:`-Verweise werden entfernt (per `DOMParser`).
   - Es entsteht nie ein schwarzer Hintergrund durch Umwandlung.
 - Dateinamen werden bereinigt: Kleinbuchstaben, Bindestrich statt Leerzeichen, keine Umlaute.
 
@@ -391,24 +402,33 @@ Der Renderer setzt in jedem Dokument automatisch:
 ## 8. Export
 
 ### Ablauf – erst prüfen und rendern, dann schreiben
-1. **Prüfen:** alle veröffentlichten Seiten und `global.json` über `content.js`, Slug-Regeln (6.1a), vorhandene Templates und Partials.
-2. **Rendern im Speicher:** alle veröffentlichten Seiten. Dabei werden alle referenzierten Projektdateien (Bilder, CSS, Skripte) gesammelt.
-3. **Dateien prüfen:** Jede referenzierte Datei aus `assets/` und `content/media/` muss existieren.
+1. **Prüfen:** alle veröffentlichten Seiten und `global.json` über `content.js`, Slug-Regeln (6.1a), Templates und **alle Partials, die ein Template oder Partial einbindet** (auch nicht vorhandene).
+2. **Rendern im Speicher:** alle veröffentlichten Seiten. Dabei werden alle Verweise gesammelt.
+3. **Verweise prüfen** (siehe unten).
 4. **Erst wenn 1–3 fehlerfrei sind:** `dist/` leeren und neu schreiben. Scheitert etwas vorher, bleibt der bisherige Inhalt von `dist/` unangetastet.
 
-### Was den Export blockiert
-- Fehler in **veröffentlichten** Seiten oder in `global.json` (Pflichtfelder, Länge, unpassende Werte),
-- Verstöße gegen die Slug-Regeln (auch doppelte Slugs zwischen veröffentlichten Seiten und Entwürfen),
-- keine veröffentlichte Startseite (`index`),
-- fehlende Templates oder Partials,
-- fehlende Dateien, auf die eine veröffentlichte Seite verweist.
+### Welche Verweise geprüft werden
+- Geprüft wird jeder Verweis in **allen** URL-Attributen (`src`, `href`, `srcset`, `poster`, `action`, auch `<a href>`) und in CSS-`url(…)` aus `assets/`, dessen Ziel in der Ausgabe unter `assets/` oder `media/` liegt. Das Ziel muss in `assets/` bzw. `content/media/` existieren. Fehlt es, blockiert der Export.
+- Prozent-Kodierung wird vor der Prüfung aufgelöst (`mein%20logo.svg` → `mein logo.svg`). Query und Anker werden ignoriert.
+- Verweise auf Dateien in `static/` (z. B. `/favicon.ico`) gelten als erfüllt, wenn die Datei in `static/` liegt; sonst **Warnung**, keine Blockade.
+- Verweise auf Seiten (`ueber-uns/`): Gibt es keine veröffentlichte Seite mit diesem Slug, **Warnung**.
+- Alle anderen lokalen Verweise: **Warnung**.
+- Externe Verweise und `data:`-URLs werden nicht geprüft.
 
-**Entwürfe blockieren nie** – mit Ausnahme der Slug-Eindeutigkeit. Ihre übrigen Fehler werden beim Export nicht geprüft.
+### Was den Export blockiert – vollständige Liste
+1. **Veröffentlichte Seiten und `global.json`:** Fehler nach `KBS.validators` (Pflicht, Länge, unpassende Werte), beschädigte Datei (6.1b), fehlendes Schema.
+2. **Slugs:** Format, reservierte Namen und `static/`-Kollision bei veröffentlichten Seiten; Eindeutigkeit über **alle** Seiten einschließlich Entwürfen; keine oder mehrere Startseiten `index`.
+3. **Templates und Partials:** fehlend oder nicht lesbar.
+4. **Verweise:** fehlende Ziele unter `assets/` und `media/`.
+5. **`static/`:** enthält `assets/`, `media/` oder `index.html` in der obersten Ebene.
+6. **Seitendateien, die nicht lesbar sind** (ungültiges JSON) – weil ihr Status nicht feststellbar ist.
 
-**Warnungen** des Renderers blockieren nicht. Sie werden nach dem Export vollständig aufgelistet.
+**Nicht blockierend** (nur Warnung): Fehler in Entwürfen (auch fehlendes Schema, Slug-Format), abweichende `id` (6.1), Warnungen des Renderers, Verweise auf `static/`, Seiten oder andere lokale Ziele, die nicht gefunden werden.
+
+**Warnungen** werden nach dem Export vollständig aufgelistet.
 
 ### Meldungen
-Fehler und Warnungen erscheinen **vollständig**, jede genau einmal, in verständlicher Sprache: Seitentitel, Feld-Label (nicht die technische ID) und Problem. Zum Beispiel: „Über uns – Überschrift: Pflichtfeld ist leer.“
+Fehler und Warnungen erscheinen **vollständig** und **alle auf einmal** (alle Stufen werden durchlaufen, soweit möglich), jede genau einmal, in verständlicher Sprache: Seitentitel, Feld-Label (nicht die technische ID) und Problem. Zum Beispiel: „Über uns – Überschrift: Pflichtfeld ist leer.“ oder „Kontakt – Bild: Datei media/team.jpg fehlt.“ Mehrere Meldungen stehen als Liste untereinander, nicht als Fließtext.
 
 ### Ausgabe
 - `dist/` gehört allein dem Export. Eigene Dateien gehören nach `static/`.
@@ -429,6 +449,8 @@ Fehler und Warnungen erscheinen **vollständig**, jede genau einmal, in verstän
 - `admin.html` im Projektstamm, geöffnet per Doppelklick. Lädt `core/lib/*` und `core/admin/*` als klassische Skripte.
 - Beim Start nacheinander: Browser prüfen (Chrome/Edge) → gespeicherten Projektordner wiederherstellen, sonst „Projektordner wählen“ → `config/site.json` lesen und `specVersion` mit `KBS.specVersion` vergleichen. Bei Abweichung: verständliche Meldung, nur lesen (Migrationen folgen später).
 - Die Kopfzeile zeigt den Namen des geöffneten Ordners und bietet „Ordner wechseln“.
+- **Ordnerwechsel** setzt den Zustand vollständig zurück (Formular, Nur-Lesen-Modus, Vorschau- und Bild-Cache). Tastatur- und Fenster-Ereignisse werden nur einmal angemeldet. Offene Änderungen und laufende Uploads werden wie beim Seitenwechsel behandelt.
+- **Prüfstand-Schutz:** Enthält der gewählte Ordner einen Unterordner `erwartet/`, öffnet das Backend ihn nur lesend mit dem Hinweis „Das ist der Prüfstand. Für Handtests bitte spielwiese/ öffnen.“
 - Beim Öffnen werden alle Seiten einmal geprüft, damit die Markierung „Hinweise“ in der Seitenliste von Anfang an stimmt.
 - Jeder Schritt mit klarer, deutschsprachiger Meldung, falls er scheitert.
 
@@ -454,7 +476,10 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - Fehler an den Seiteneigenschaften (Titel, Slug, …) erscheinen ebenso am Feld wie Fehler an Schema-Feldern.
 - **Eingaben während des Speicherns gehen nie verloren:** Wird während des Schreibens weiter getippt, bleibt die Seite danach als „ungespeichert“ markiert. Ein laufender Bild-Upload wird beim Seitenwechsel abgeschlossen und seinem Feld zugeordnet oder mit Hinweis abgebrochen.
 - **Änderungen von außen:** Vor dem Speichern vergleicht das Backend den Änderungszeitpunkt der Datei mit dem beim Laden. Wurde sie inzwischen geändert (z. B. von der KI oder in einem zweiten Tab), fragt es nach: „Datei wurde außerhalb geändert – überschreiben, neu laden oder abbrechen?“
-- **Dialog bei offenen Änderungen:** drei eindeutige Knöpfe „Speichern“, „Verwerfen“, „Abbrechen“.
+- **Dialog bei offenen Änderungen:** drei eindeutige Knöpfe „Speichern“, „Verwerfen“, „Abbrechen“ – überall, auch vor dem Export. Es ist immer höchstens ein Dialog offen.
+- **Während des Exports** sind Speichern, Ordnerwechsel und Seitenwechsel gesperrt. Ein laufender Upload wird vor dem Export abgeschlossen.
+- **Außen gelöschte Datei:** Beim Speichern verständliche Meldung („Die Datei wurde außerhalb gelöscht“) mit dem Angebot, sie mit dem aktuellen Formularstand neu anzulegen.
+- **Speicherergebnis:** „Gespeichert.“ erscheint nur ohne Fehler. Mit Fehlern – auch seitenübergreifenden wie doppelten Slugs – „Gespeichert mit Hinweisen“, und die Seitenliste aktualisiert ihre Markierungen für alle betroffenen Seiten.
 
 ### Vorschau
 - Nutzt `KBS.render.page` mit dem aktuellen, auch ungespeicherten Formularstand, aktualisiert verzögert (ca. 300 ms nach der letzten Eingabe).
@@ -462,13 +487,16 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - **Ressourcen in der Vorschau:** Eine Vorschau aus dem Speicher kann relative Pfade nicht auflösen, und ein abgeschotteter iframe darf unter `file://` keine Blob-URLs des Backends laden (in Chrome nachgewiesen: „Not allowed to load local resource: blob:null/…“). `core/admin/preview.js` bettet deshalb alles direkt ein:
   - Stylesheets als `<style>` (mit erhaltenem `media`-Attribut), `url(…)` darin als `data:`-URL, auch mit `?` oder `#` im Pfad,
   - Bilder (`src`, `srcset`, `poster`) und Schriften als `data:`-URL mit korrektem MIME-Typ,
-  - Skripte als Inline-`<script>` an derselben Stelle; Skripte mit `defer` ans Ende von `<body>`,
+  - Skripte als Inline-`<script>` an derselben Stelle; Skripte mit `defer` ans Ende von `<body>`; jedes `</script` im Inhalt wird als `<\/script` maskiert,
+  - `@import` in CSS wird aufgelöst und eingebettet, sofern das Ziel im Projekt liegt,
   - das Vorschau-Dokument selbst über `srcdoc`.
   Die Zuordnung Ausgabepfad → Projektdatei erfolgt auch hier ausschließlich über `KBS.paths.outputToProject`.
 - **Externe Ressourcen** (`https://…`) bleiben in der Vorschau als Verweis erhalten, wie im Export.
-- **Fehlende Dateien** stoppen die Vorschau nicht. Die Seite wird ohne die Datei gezeigt, eine Warnung nennt sie.
+- **Fehlende Dateien** stoppen die Vorschau nicht. Die Seite wird ohne die Datei gezeigt, eine Warnung nennt sie – das gilt für CSS, Skripte, Bilder und `url()`-Ziele gleichermaßen.
+- **Partials** werden in Vorschau, Export und Tests über **eine** gemeinsame Funktion in `lib` geladen.
 - **Reihenfolge:** Jede Aktualisierung bekommt eine laufende Nummer. Nur das Ergebnis der jüngsten wird angezeigt.
-- **Speicher:** Für die Vorschau werden Bilder als verkleinerte Kopie (max. 1200 px Breite) zwischengespeichert. Der Cache ist begrenzt und entfernt die am längsten nicht genutzten Einträge.
+- **Speicher:** Für die Vorschau werden Bilder als verkleinerte Kopie (max. 1200 px Breite) zwischengespeichert – auch Bilder aus CSS. **Alle** Caches der Vorschau sind begrenzt (Richtwert: 50 MB) und entfernen die am längsten nicht genutzten Einträge.
+- **Meldungen veralteter Läufe** werden verworfen, nicht angezeigt.
 - Blob-URLs sind nur innerhalb des Backends selbst erlaubt (z. B. Vorschaubild im Bildfeld), nie in der Vorschau.
 - Links in der Vorschau sind deaktiviert. Die Logik bleibt vollständig in `preview.js`, damit sie später ausgetauscht werden kann.
 
@@ -524,6 +552,10 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 - `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`. Eine Seite ist nur grün, wenn die Struktur gleich ist **und** keine Warnungen auftreten. Das gerenderte HTML wird immer angezeigt, auch bei ✗.
 - `tests/unit-test.html` – kleine Einzelfälle ohne Ordnerwahl (Randfälle von Pfaden, Direktiven, Sicherheit). Jeder Befund aus einem Review bekommt hier einen Testfall, bevor er behoben wird.
 - `tests/content-test.html`, `tests/export-test.html`, `tests/form-test.html` – Schema/Content, Export und Formularverhalten auf Speicher-Kopie (`fake-handle.js`).
+- **`export-test.html` mit `beispiel/`** exportiert die Speicher-Kopie von `beispiel/` und vergleicht `index.html` und `ueber-uns/index.html` mit `erwartet/` – das ist das Erfolgskriterium aus Abschnitt 9. Eigene Testprojekte laufen getrennt davon und dürfen diesen Vergleich nicht verdecken.
+- Ein Test ersetzt nie genau die Funktion, die er prüfen soll.
+- `fake-handle.js` verhält sich bei ungültigen Namen wie Chrome (`TypeError`) und legt keine Pfade mit `/` als einen Namen an. `tests/fake-fs.js` entfällt.
+- Gemeinsame Anzeige- und Vergleichsfunktionen der Testseiten liegen in `tests/helpers.js`.
 - Beim Vergleich wird nach dem Entfernen von Kommentaren `normalize()` aufgerufen. `&nbsp;` bleibt als eigenes Zeichen erhalten.
 
 ---
@@ -563,3 +595,11 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | Export: erst prüfen und rendern, dann `dist/` schreiben; `static/` für eigene Dateien | Review Schritt 4 (S1) – kein halber Export |
 | 2026-12-08 | Prüfregeln als Register in `lib/validators.js`, keine Abhängigkeit `lib` → `admin` | Review Schritt 4 (S17) – Backend und Export prüfen identisch |
 | 2026-12-08 | Bildformate: Transparenz → PNG, sonst JPG, SVG/GIF unverändert | Review Schritt 4 (S18) |
+| 2026-12-08 | Verweisprüfung nur für Ziele unter `assets/` und `media/` (blockierend); `static/`, Seiten und sonstige lokale Ziele nur Warnung | Nachprüfung 4b (K6, L1) |
+| 2026-12-08 | Vollständige Liste der Export-Blockaden; Entwürfe blockieren nur über Slug-Eindeutigkeit | Nachprüfung 4b (L2, S21, S22) |
+| 2026-12-08 | Beschädigte Dateien (ungültiges JSON, `fields` kein Objekt) nur lesend, nie umgebaut; 6.1b gilt auch für Seiteneigenschaften | Nachprüfung 4b (K3-Rest, L4) |
+| 2026-12-08 | „Wert ersetzen“ für unpassende Werte nur nach Rückfrage | Nachprüfung 4b (L3) |
+| 2026-12-08 | `static/`-Kollision nur bei exakt gleichem Namen; `static/` darf `assets/`, `media/`, `index.html` nicht enthalten | Nachprüfung 4b (S26, L5) |
+| 2026-12-08 | Prüfregister mit `matches` und `validate`; Formular entscheidet über `matches` | Nachprüfung 4b (S17, L10) |
+| 2026-12-08 | Bild-Upload: nur JPG/PNG verkleinern; WebP, AVIF, GIF unverändert; SVG bereinigt | Nachprüfung 4b (L12) |
+| 2026-12-08 | Prüfstand-Schutz: Ordner mit `erwartet/` nur lesend | Nachprüfung 4b (K8) – Prüfstand bleibt unverändert |

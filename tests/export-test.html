@@ -54,6 +54,7 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
+  <script src="helpers.js"></script>
   <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/paths.js"></script>
@@ -311,22 +312,14 @@
         assert('R4-S1 Export stoppt', s1.ok === false);
         assert('R4-S1 altes dist bleibt', /ALT/.test(oldStill), oldStill.slice(0, 80));
 
-        // K5: bei Abbruch bleibt content unverändert
+        // K5: fehlgeschlagener Export (ohne Mock) lässt content unverändert
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
-          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ORIGINAL' } })
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ORIGINAL' } }),
+          'content/pages/b.json': pg('b', { slug: 'index', order: 2, fields: { t: 'x' } })
         })));
         var before = await KBS.fs.readText('content/pages/a.json');
-        var realRun = KBS.export.run;
-        KBS.export.run = async function () {
-          throw new Error('absichtlich');
-        };
-        try {
-          await KBS.export.run();
-          assert('R4-K5 warf', false);
-        } catch (e) {
-          assert('R4-K5 wirft', /absichtlich/.test(String(e && e.message || e)));
-        }
-        KBS.export.run = realRun;
+        var failedExport = await KBS.export.run();
+        assert('R4-K5 Export stoppt', failedExport.ok === false);
         var after = await KBS.fs.readText('content/pages/a.json');
         assert('R4-K5 content unverändert', before === after);
 
@@ -404,11 +397,16 @@
         assert('entwurf nur Speicher', await KBS.fs.exists('content/pages/entwurf.json'));
       }
 
+      /** @type {FileSystemDirectoryHandle|null} */
+      var beispielSnapshot = null;
+
       async function attachMemoryCopyFromReal() {
         folderLabel.textContent = 'Kopiere Projekt in den Speicher …';
         var mem = await KBS.testFs.snapshotFromFs(KBS);
+        beispielSnapshot = mem;
         KBS.fs.attachRoot(mem);
         folderLabel.textContent = 'Speicher-Kopie aktiv (echtes Projekt unverändert)';
+        return mem;
       }
 
       document.getElementById('btnAuto').addEventListener('click', function () {
@@ -429,11 +427,12 @@
             folderLabel.textContent = 'Gelesen: ' + handle.name;
             return attachMemoryCopyFromReal();
           })
-          .then(function () {
-            return runMemoryCases();
-          })
-          .then(function () {
-            return runBeispielCompare();
+          .then(async function (beispielMem) {
+            // S20: Speicher-Fälle getrennt; danach beispiel-Kopie neu anbinden
+            await runMemoryCases();
+            KBS.fs.attachRoot(beispielMem || beispielSnapshot);
+            folderLabel.textContent = 'beispiel/-Kopie für erwartet/-Vergleich';
+            await runBeispielCompare();
           })
           .then(function () {
             addResult(failed === 0 ? ('Alle ' + passed + ' Tests grün.') : (failed + ' rot, ' + passed + ' grün.'), failed ? 'err' : 'ok');

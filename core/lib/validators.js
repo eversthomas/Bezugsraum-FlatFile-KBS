@@ -1,6 +1,6 @@
 /**
- * KBS.validators – Prüfregeln je Feldtyp in lib (SPEC 2a / Review S17).
- * Admin-Feldtypen rufen dieselben Regeln auf; content.js hängt nicht an fieldtypes.
+ * KBS.validators – Prüfregeln je Feldtyp (SPEC 2a / v0.10).
+ * register(type, { matches(field, value), validate(field, value) })
  */
 (function (KBS) {
   'use strict';
@@ -15,7 +15,18 @@
     return field.label || field.id;
   }
 
-  map.text = function (field, value) {
+  function isBlank(value) {
+    return value === undefined || value === null || KBS.isEmpty(value);
+  }
+
+  function matchesText(field, value) {
+    if (isBlank(value)) {
+      return true;
+    }
+    return typeof value === 'string';
+  }
+
+  function validateText(field, value) {
     var msgs = [];
     if (field.required && KBS.isEmpty(value)) {
       msgs.push('„' + labelOf(field) + '“ ist ein Pflichtfeld und fehlt noch.');
@@ -32,13 +43,31 @@
       );
     }
     return msgs;
-  };
+  }
 
-  map.textarea = function (field, value) {
-    return map.text(field, value);
-  };
+  function matchesImage(field, value) {
+    if (value === undefined || value === null) {
+      return true;
+    }
+    if (KBS.isEmpty(value)) {
+      // {src:'',alt:''} oder nur extras – Form ok für Anzeige-Entscheidung;
+      // unpassend nur bei falschem Typ
+      if (typeof value === 'object' && !Array.isArray(value)) {
+        return true;
+      }
+      return false;
+    }
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      return false;
+    }
+    // src muss String sein, wenn vorhanden und nicht leer
+    if (Object.prototype.hasOwnProperty.call(value, 'src') && value.src != null && value.src !== '') {
+      return typeof value.src === 'string';
+    }
+    return true;
+  }
 
-  map.image = function (field, value) {
+  function validateImage(field, value) {
     var msgs = [];
     if (field.required && KBS.isEmpty(value)) {
       msgs.push('„' + labelOf(field) + '“ braucht ein Bild.');
@@ -46,17 +75,103 @@
     if (value != null && !KBS.isEmpty(value)) {
       if (typeof value !== 'object' || Array.isArray(value)) {
         msgs.push('„' + labelOf(field) + '“ muss ein Bildobjekt mit src und alt sein.');
+      } else if (
+        Object.prototype.hasOwnProperty.call(value, 'src') &&
+        value.src != null &&
+        value.src !== '' &&
+        typeof value.src !== 'string'
+      ) {
+        msgs.push('„' + labelOf(field) + '“: Bildpfad (src) muss Text sein.');
       }
     }
     return msgs;
-  };
+  }
+
+  function matchesRepeater(field, value) {
+    if (isBlank(value)) {
+      return true;
+    }
+    return Array.isArray(value);
+  }
+
+  function validateRepeater(field, value) {
+    var msgs = [];
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + labelOf(field) + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (value != null && !KBS.isEmpty(value) && !Array.isArray(value)) {
+      msgs.push('„' + labelOf(field) + '“ muss eine Liste sein.');
+      return msgs;
+    }
+    if (!Array.isArray(value)) {
+      return msgs;
+    }
+    var subFields = field.fields || [];
+    value.forEach(function (item, index) {
+      if (item == null || typeof item !== 'object' || Array.isArray(item)) {
+        msgs.push('„' + labelOf(field) + '“ Eintrag ' + (index + 1) + ' muss ein Objekt sein.');
+        return;
+      }
+      subFields.forEach(function (sub) {
+        var subVal = item[sub.id];
+        var more = KBS.validators.validate(sub, subVal);
+        more.forEach(function (m) {
+          msgs.push('„' + labelOf(field) + '“ [' + (index + 1) + ']: ' + m);
+        });
+      });
+    });
+    return msgs;
+  }
+
+  function wrap(matchesFn, validateFn) {
+    return { matches: matchesFn, validate: validateFn };
+  }
+
+  map.text = wrap(matchesText, validateText);
+  map.textarea = wrap(matchesText, validateText);
+  map.image = wrap(matchesImage, validateImage);
+  map.repeater = wrap(matchesRepeater, validateRepeater);
+
+  function entryOf(type) {
+    var e = type ? map[type] : null;
+    if (!e) {
+      return null;
+    }
+    // Rückwärtskompatibilität: reine Funktion → nur validate
+    if (typeof e === 'function') {
+      return {
+        matches: function () {
+          return true;
+        },
+        validate: e
+      };
+    }
+    return e;
+  }
 
   KBS.validators = {
-    register: function (type, fn) {
-      if (!type || typeof fn !== 'function') {
-        throw new Error('KBS.validators.register: Typ und Funktion nötig');
+    register: function (type, impl) {
+      if (!type) {
+        throw new Error('KBS.validators.register: Typ fehlt');
       }
-      map[type] = fn;
+      if (typeof impl === 'function') {
+        map[type] = wrap(function () {
+          return true;
+        }, impl);
+        return;
+      }
+      if (!impl || typeof impl.validate !== 'function') {
+        throw new Error('KBS.validators.register: validate() nötig');
+      }
+      map[type] = {
+        matches:
+          typeof impl.matches === 'function'
+            ? impl.matches
+            : function () {
+                return true;
+              },
+        validate: impl.validate
+      };
     },
 
     unregister: function (type) {
@@ -64,19 +179,27 @@
     },
 
     get: function (type) {
-      return map[type] || null;
+      return entryOf(type);
     },
 
     list: function () {
       return Object.keys(map);
     },
 
+    matches: function (field, value) {
+      var e = field && field.type ? entryOf(field.type) : null;
+      if (!e) {
+        return true;
+      }
+      return !!e.matches(field, value);
+    },
+
     validate: function (field, value) {
-      var fn = field && field.type ? map[field.type] : null;
-      if (!fn) {
+      var e = field && field.type ? entryOf(field.type) : null;
+      if (!e) {
         return [];
       }
-      var out = fn(field, value);
+      var out = e.validate(field, value);
       return Array.isArray(out) ? out : [];
     }
   };

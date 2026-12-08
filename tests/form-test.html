@@ -27,6 +27,7 @@
   </main>
 
   <script src="../core/lib/kbs.js"></script>
+  <script src="helpers.js"></script>
   <script src="fake-handle.js"></script>
   <script src="../core/lib/fs.js"></script>
   <script src="../core/lib/schema.js"></script>
@@ -105,6 +106,55 @@
       // Unbekannter Status = kein Fehler mehr
       var drafty = KBS.content.validatePage(pg('a', { status: 'Draft', fields: { t: 'x' } }), schema);
       assert('v09 Status Draft kein Fehler', !drafty.errors.some(function (e) { return e.path === 'status'; }), JSON.stringify(drafty.errors));
+
+      // K3-Rest: global ohne fields wird nicht umgeschrieben
+      KBS.fs.attachRoot(KBS.testFs.createRoot({
+        'content/global.json': { footer: 'x' }
+      }));
+      var gDamaged = await KBS.content.loadGlobal();
+      assert('K3 global beschädigt', gDamaged._damaged === true);
+      await KBS.content.saveGlobal(gDamaged, { groups: [] });
+      var gRaw = await KBS.fs.readText('content/global.json');
+      assert('K3 global unverändert', /"footer"\s*:\s*"x"/.test(gRaw) && !/"fields"\s*:\s*\{\s*\}/.test(gRaw), gRaw);
+
+      // description Objekt bleibt
+      var rDesc = read(pg('a', { description: { de: 'x' }, fields: { t: 'hi' } }));
+      assert('K3 description Objekt', rDesc.description && rDesc.description.de === 'x', JSON.stringify(rDesc.description));
+
+      // image src Zahl → passthrough
+      var rImgNum = read(pg('a', { fields: { b: { src: 5, alt: 'a' } } }));
+      assert('K3 image src Zahl', rImgNum.fields.b && rImgNum.fields.b.src === 5, JSON.stringify(rImgNum.fields.b));
+
+      // leeres src + credit bleibt
+      KBS.fs.attachRoot(KBS.testFs.createRoot({
+        'content/pages/a.json': pg('a', { fields: { b: { src: '', alt: '', credit: 'Foto' } } })
+      }));
+      var pageCredit = await KBS.content.loadPage('a');
+      await KBS.content.savePage(pageCredit, schema);
+      var savedCredit = await KBS.fs.readJSON('content/pages/a.json');
+      assert(
+        'K3 credit bleibt',
+        savedCredit.fields.b && savedCredit.fields.b.credit === 'Foto' && savedCredit.fields.b.src == null,
+        JSON.stringify(savedCredit.fields.b)
+      );
+
+      // \r\n unverändert ohne Edit
+      mount.innerHTML = '';
+      var apiNl = KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: { type: 's', groups: [{ fields: [{ id: 'u', type: 'textarea', label: 'U' }] }] },
+        data: pg('a', { fields: { u: 'a\r\nb' } })
+      });
+      assert('K3 crlf erhalten', apiNl.read().fields.u === 'a\r\nb');
+
+      // text mit Umbruch → textarea-Steuerung
+      mount.innerHTML = '';
+      KBS.admin.form.render(mount, {
+        mode: 'page',
+        schema: schema,
+        data: pg('a', { fields: { t: 'zeile1\nzeile2' } })
+      });
+      assert('K3 text mit Umbruch als textarea', !!mount.querySelector('textarea'));
 
       // R4-S17: mit und ohne fieldtypes gleiche Fehler
       var pageBad = pg('a', { fields: { t: '' }, title: '' });

@@ -88,6 +88,18 @@
 
       getFileHandle: async function (entryName, opts) {
         opts = opts || {};
+        // Chrome: ungültige Namen → TypeError (kein Pfad mit „/“ als ein Name)
+        if (
+          typeof entryName !== 'string' ||
+          entryName === '' ||
+          entryName === '.' ||
+          entryName === '..' ||
+          entryName.indexOf('/') !== -1 ||
+          entryName.indexOf('\\') !== -1 ||
+          entryName.indexOf('\0') !== -1
+        ) {
+          throw new TypeError('Failed to execute \'getFileHandle\': Name is not allowed.');
+        }
         var child = node.children[entryName];
         if (!child) {
           if (opts.create) {
@@ -113,6 +125,19 @@
 
       getDirectoryHandle: async function (entryName, opts) {
         opts = opts || {};
+        if (
+          typeof entryName !== 'string' ||
+          entryName === '' ||
+          entryName === '.' ||
+          entryName === '..' ||
+          entryName.indexOf('/') !== -1 ||
+          entryName.indexOf('\\') !== -1 ||
+          entryName.indexOf('\0') !== -1
+        ) {
+          throw new TypeError(
+            'Failed to execute \'getDirectoryHandle\': Name is not allowed.'
+          );
+        }
         var child = node.children[entryName];
         if (!child) {
           if (opts.create) {

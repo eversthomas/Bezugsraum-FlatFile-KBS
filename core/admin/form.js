@@ -27,23 +27,14 @@
   }
 
   function valueMatchesType(field, value) {
-    if (value === undefined || value === null) {
-      return true;
-    }
-    if (field.type === 'text' || field.type === 'textarea') {
-      return typeof value === 'string';
-    }
-    if (field.type === 'image') {
-      if (typeof value !== 'object' || Array.isArray(value)) {
-        return false;
-      }
-      // leeres Bildobjekt ok; sonst src-Schlüssel erwarten
-      if (KBS.isEmpty(value)) {
-        return true;
-      }
-      return Object.prototype.hasOwnProperty.call(value, 'src');
+    if (KBS.validators && typeof KBS.validators.matches === 'function') {
+      return KBS.validators.matches(field, value);
     }
     return true;
+  }
+
+  function metaStringOk(value) {
+    return value == null || typeof value === 'string';
   }
 
   function render(root, opts) {
@@ -85,10 +76,17 @@
       sh.textContent = 'Titel, Adresse und Sichtbarkeit dieser Seite.';
       secMeta.appendChild(sh);
 
+      var titlePassthrough = !metaStringOk(data.title);
       var titleInput = document.createElement('input');
       titleInput.type = 'text';
-      titleInput.value = data.title || '';
-      titleInput.disabled = readOnly;
+      if (titlePassthrough) {
+        titleInput.value = '';
+        titleInput.disabled = true;
+        titleInput.placeholder = 'Wert passt nicht zum Feld und bleibt unverändert';
+      } else {
+        titleInput.value = data.title || '';
+        titleInput.disabled = readOnly;
+      }
       titleInput.addEventListener('input', onChange);
       var titleWrap = metaField(
         'title',
@@ -96,11 +94,20 @@
         'Erscheint in Navigation und Browser-Tab.',
         titleInput
       );
+      if (titlePassthrough) {
+        var titleNote = document.createElement('p');
+        titleNote.className = 'help';
+        titleNote.textContent = MISMATCH_TEXT;
+        titleWrap.root.appendChild(titleNote);
+      }
       metaReveal.push({
         id: 'title',
         wrap: titleWrap,
         reveal: function () {
           var msgs = [];
+          if (titlePassthrough) {
+            return msgs;
+          }
           if (!String(titleInput.value || '').trim()) {
             msgs.push('Der Titel fehlt noch.');
           }
@@ -110,6 +117,7 @@
       });
       secMeta.appendChild(titleWrap.root);
       meta.title = titleInput;
+      meta.titlePassthrough = titlePassthrough ? data.title : null;
 
       var slugInput = document.createElement('input');
       slugInput.type = 'text';
@@ -156,20 +164,33 @@
       secMeta.appendChild(slugWrap.root);
       meta.slug = slugInput;
 
+      var descPassthrough = !metaStringOk(data.description);
       var descInput = document.createElement('textarea');
       descInput.rows = 3;
-      descInput.value = data.description || '';
-      descInput.disabled = readOnly;
+      if (descPassthrough) {
+        descInput.value = '';
+        descInput.disabled = true;
+        descInput.placeholder = 'Wert passt nicht zum Feld und bleibt unverändert';
+      } else {
+        descInput.value = data.description || '';
+        descInput.disabled = readOnly;
+      }
       descInput.addEventListener('input', onChange);
-      secMeta.appendChild(
-        metaField(
-          'description',
-          'Kurztext für Suchmaschinen',
-          'Wird als Meta-Description ausgegeben. Kurz und verständlich halten.',
-          descInput
-        ).root
+      var descWrap = metaField(
+        'description',
+        'Kurztext für Suchmaschinen',
+        'Wird als Meta-Description ausgegeben. Kurz und verständlich halten.',
+        descInput
       );
+      if (descPassthrough) {
+        var descNote = document.createElement('p');
+        descNote.className = 'help';
+        descNote.textContent = MISMATCH_TEXT;
+        descWrap.root.appendChild(descNote);
+      }
+      secMeta.appendChild(descWrap.root);
       meta.description = descInput;
+      meta.descriptionPassthrough = descPassthrough ? data.description : null;
 
       var statusSelect = document.createElement('select');
       ;[
@@ -375,9 +396,16 @@
       }
 
       var page = Object.assign({}, data);
-      page.title = meta.title.value;
+      page.title =
+        meta.titlePassthrough !== null && meta.titlePassthrough !== undefined
+          ? meta.titlePassthrough
+          : meta.title.value;
       page.slug = meta.slug.value;
-      page.description = meta.description.value;
+      page.description =
+        meta.descriptionPassthrough !== null &&
+        meta.descriptionPassthrough !== undefined
+          ? meta.descriptionPassthrough
+          : meta.description.value;
       page.parent = data.parent == null ? null : data.parent;
       page.order = data.order || 0;
       page.inMenu = !!meta.inMenu.checked;

@@ -103,7 +103,24 @@
     return out;
   }
 
-  /** Leere optionale Bilder nicht als {src:'',alt:''} speichern. */
+  function isPlainFieldsObject(fields) {
+    return fields != null && typeof fields === 'object' && !Array.isArray(fields);
+  }
+
+  function markDamaged(obj, reason) {
+    if (!obj || typeof obj !== 'object') {
+      obj = { _damaged: true, _damageReason: reason || '' };
+      return obj;
+    }
+    obj._damaged = true;
+    obj._damageReason = reason || 'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.';
+    return obj;
+  }
+
+  /**
+   * Leere optionale Bilder nicht als {src:'',alt:''} speichern;
+   * Zusatzschlüssel (credit, focus, …) bleiben erhalten.
+   */
   function normalizeFieldsForSave(fields, schema) {
     fields = fields && typeof fields === 'object' ? fields : {};
     var map = schema ? KBS.schema.fieldMap(schema) : Object.create(null);
@@ -112,8 +129,21 @@
       var value = fields[id];
       var field = map[id];
       if (field && field.type === 'image') {
-        if (value == null || KBS.isEmpty(value)) {
-          return; // Schlüssel weglassen = kein Bild
+        if (value == null) {
+          return;
+        }
+        if (typeof value === 'object' && !Array.isArray(value) && KBS.isEmpty(value)) {
+          var extras = {};
+          Object.keys(value).forEach(function (k) {
+            if (k === 'src' || k === 'alt') {
+              return;
+            }
+            extras[k] = value[k];
+          });
+          if (Object.keys(extras).length) {
+            out[id] = extras;
+          }
+          return;
         }
       }
       out[id] = value;
@@ -169,25 +199,49 @@
     },
 
     loadGlobal: async function () {
-      return KBS.fs.readJSON('content/global.json');
+      var data;
+      try {
+        data = await KBS.fs.readJSON('content/global.json');
+      } catch (err) {
+        return markDamaged(
+          {},
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+      }
+      if (!data || typeof data !== 'object' || Array.isArray(data)) {
+        return markDamaged(
+          {},
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+      }
+      if (!isPlainFieldsObject(data.fields)) {
+        return markDamaged(
+          data,
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+      }
+      return data;
     },
 
     saveGlobal: async function (globalObj, schema) {
       var result = contentApi.validateGlobal(globalObj, schema);
-      var payload = {
-        fields: normalizeFieldsForSave(
-          globalObj && globalObj.fields,
-          schema
-        )
-      };
-      // unbekannte Top-Level-Schlüssel erhalten
-      if (globalObj && typeof globalObj === 'object') {
-        Object.keys(globalObj).forEach(function (k) {
-          if (k !== 'fields') {
-            payload[k] = globalObj[k];
-          }
-        });
+      // SPEC 6.1b: beschädigte Datei nie umbauen / fields-Hülle nie ergänzen
+      if (
+        !globalObj ||
+        globalObj._damaged ||
+        !isPlainFieldsObject(globalObj.fields)
+      ) {
+        return result;
       }
+      var payload = {
+        fields: normalizeFieldsForSave(globalObj.fields, schema)
+      };
+      Object.keys(globalObj).forEach(function (k) {
+        if (k === 'fields' || k.charAt(0) === '_') {
+          return;
+        }
+        payload[k] = globalObj[k];
+      });
       await KBS.fs.writeJSON('content/global.json', payload);
       return result;
     },
@@ -196,15 +250,39 @@
       if (!id) {
         throw new Error('KBS.content.loadPage: id fehlt');
       }
-      var page = await KBS.fs.readJSON('content/pages/' + id + '.json');
+      var page;
+      try {
+        page = await KBS.fs.readJSON('content/pages/' + id + '.json');
+      } catch (err) {
+        page = markDamaged(
+          { id: id },
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+        page._sourceId = id;
+        return page;
+      }
+      if (!page || typeof page !== 'object' || Array.isArray(page)) {
+        page = markDamaged(
+          { id: id },
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+        page._sourceId = id;
+        return page;
+      }
       page._sourceId = id;
       if (page.id && page.id !== id) {
         page._idMismatch = true;
       }
+      if (!isPlainFieldsObject(page.fields)) {
+        markDamaged(
+          page,
+          'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+        );
+      }
       try {
         var st = await KBS.fs.stat('content/pages/' + id + '.json');
         page._loadedMtime = st.lastModified;
-      } catch (err) {
+      } catch (err2) {
         page._loadedMtime = null;
       }
       return page;
@@ -215,6 +293,9 @@
         throw new Error('KBS.content.savePage: page.id fehlt');
       }
       var result = contentApi.validatePage(page, schema);
+      if (page._damaged || !isPlainFieldsObject(page.fields)) {
+        return result;
+      }
       var fileId = page._sourceId || page.id;
       var payload = stripInternal(page);
       payload.fields = normalizeFieldsForSave(page.fields, schema);
@@ -232,7 +313,21 @@
           continue;
         }
         var fileId = e.name.slice(0, -5);
-        var page = await KBS.fs.readJSON('content/pages/' + e.name);
+        var page;
+        try {
+          page = await KBS.fs.readJSON('content/pages/' + e.name);
+        } catch (readErr) {
+          page = markDamaged(
+            { id: fileId },
+            'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+          );
+        }
+        if (!page || typeof page !== 'object' || Array.isArray(page)) {
+          page = markDamaged(
+            { id: fileId },
+            'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+          );
+        }
         page._sourceId = fileId;
         if (page.id && page.id !== fileId) {
           page._idMismatch = true;
@@ -246,6 +341,12 @@
               fileId +
               '“ ab.'
           });
+        }
+        if (!page._damaged && !isPlainFieldsObject(page.fields)) {
+          markDamaged(
+            page,
+            'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.'
+          );
         }
         try {
           var st = await KBS.fs.stat('content/pages/' + e.name);

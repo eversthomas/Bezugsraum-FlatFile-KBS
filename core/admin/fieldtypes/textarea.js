@@ -1,10 +1,9 @@
 /**
- * Feldtyp textarea – Validierung über KBS.validators; reveal über Register.
+ * Feldtyp textarea – \r\n bleibt ohne Bearbeitung erhalten (SPEC 6.1b).
  */
 (function (KBS) {
   'use strict';
 
-  /** @type {WeakMap<HTMLElement, { reveal: Function }>} */
   var controllers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
   function validateField(field, value) {
@@ -12,6 +11,10 @@
       Object.assign({}, field, { type: 'textarea' }),
       value
     );
+  }
+
+  function normalizeNl(s) {
+    return String(s).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   }
 
   KBS.fieldtypes.register('textarea', {
@@ -27,14 +30,26 @@
         input.disabled = true;
       }
       ui.control.appendChild(input);
-      ui.setCount(input.value.length, field.maxLength);
+      ui.setCount(String(input.value).length, field.maxLength);
 
+      var dirty = false;
       KBS.fieldtypeUi.bindDeferredErrors(input, field, validateField, ui);
+      var origOnChange = ui.onChange;
+      ui.onChange = function (detail) {
+        dirty = true;
+        if (origOnChange) {
+          origOnChange(detail);
+        }
+      };
 
       if (controllers) {
         controllers.set(ui.root, {
           reveal: function () {
             return ui.revealErrors();
+          },
+          original: value,
+          isDirty: function () {
+            return dirty;
           }
         });
       }
@@ -43,8 +58,20 @@
     },
 
     read: function (element) {
+      var ctrl = controllers && controllers.get(element);
       var input = element.querySelector('textarea');
-      return input ? input.value : '';
+      if (!input) {
+        return '';
+      }
+      if (
+        ctrl &&
+        typeof ctrl.original === 'string' &&
+        !ctrl.isDirty() &&
+        normalizeNl(input.value) === normalizeNl(ctrl.original)
+      ) {
+        return ctrl.original;
+      }
+      return input.value;
     },
 
     validate: function (field, value) {

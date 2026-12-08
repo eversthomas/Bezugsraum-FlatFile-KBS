@@ -9,10 +9,10 @@
   "inMenu": true,
   "status": "published",
   "fields": {
-    "hero_headline": "Gut betreut, nah am Leben und auch danach",
+    "hero_headline": "Gut betreut, nah am Leben",
     "hero_intro": "Willkommen in der Beispielpraxis. Wir begleiten Sie und Ihre Familie mit Zeit, Klarheit und medizinischer Sorgfalt – mitten in Kamp-Lintfort.",
     "hero_bild": {
-      "src": "media/heinz-sw.png",
+      "src": "media/praxis.svg",
       "alt": "Heller Empfangsbereich der Beispielpraxis"
     },
     "leistungen": [

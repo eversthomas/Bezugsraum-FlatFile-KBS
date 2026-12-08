@@ -6,7 +6,7 @@
   'use strict';
 
   if (!KBS || !KBS.fs) {
-    throw new Error('KBS.schema: Bitte kbs.js und fs.js (oder fake-fs.js) zuerst laden');
+    throw new Error('KBS.schema: Bitte kbs.js und fs.js zuerst laden');
   }
 
   var ID_RE = /^[a-z0-9_]+$/;

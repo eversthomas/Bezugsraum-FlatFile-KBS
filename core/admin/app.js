@@ -141,8 +141,13 @@
           return KBS.admin.media.resolveUrl(src);
         }
       : null;
+    var itemDamaged =
+      selection === 'global'
+        ? !!(state.global && state.global._damaged)
+        : !!(findPage(selection) && findPage(selection)._damaged);
+
     var formOptsBase = {
-      readOnly: state.readOnly,
+      readOnly: state.readOnly || itemDamaged,
       pages: state.pages,
       reservedExtra: state.reservedExtra,
       uploadImage: uploadImage,
@@ -182,7 +187,17 @@
       );
     }
     setDirty(false);
-    if (state.formApi && state.formApi.revealAll) {
+    if (itemDamaged) {
+      var reason =
+        (selection === 'global'
+          ? state.global && state.global._damageReason
+          : findPage(selection) && findPage(selection)._damageReason) ||
+        'Diese Datei ist beschädigt und wird nicht verändert. Bitte von Hand oder mit der KI reparieren.';
+      KBS.admin.shell.setStatus(state.ui, reason, 'warn');
+      if (state.formApi && state.formApi.showSummary) {
+        state.formApi.showSummary([{ message: reason }]);
+      }
+    } else if (state.formApi && state.formApi.revealAll) {
       var openedErrors = state.formApi.revealAll();
       if (openedErrors && openedErrors.length) {
         state.hintIds[selection] = true;
@@ -536,7 +551,13 @@
       state.ui.previewDesktopBtn.classList.remove('is-active');
     });
 
-    if (state.readOnly) {
+    if (state.pruefstand) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Das ist der Prüfstand. Für Handtests bitte spielwiese/ öffnen.',
+        'warn'
+      );
+    } else if (state.readOnly) {
       KBS.admin.shell.setStatus(
         state.ui,
         'Projekt nur lesend geöffnet (specVersion weicht ab).',
@@ -565,6 +586,12 @@
       return;
     }
 
+    // SPEC 8a: Prüfstand-Schutz
+    state.pruefstand = await KBS.fs.exists('erwartet');
+    if (state.pruefstand) {
+      state.readOnly = true;
+    }
+
     var projectSpec = state.site.specVersion;
     if (projectSpec !== KBS.specVersion) {
       state.readOnly = true;
@@ -574,6 +601,20 @@
         'Dieses Projekt hat specVersion ' + projectSpec +
           ', der Core erwartet ' + KBS.specVersion +
           '. Migrationen folgen später. Sie können das Projekt vorerst nur lesen.',
+        [{
+          label: 'Nur lesen öffnen',
+          primary: true,
+          onClick: function () { enterApp(root); }
+        }]
+      );
+      return;
+    }
+
+    if (state.pruefstand) {
+      KBS.admin.shell.showGate(
+        root,
+        'Prüfstand',
+        'Das ist der Prüfstand. Für Handtests bitte spielwiese/ öffnen.',
         [{
           label: 'Nur lesen öffnen',
           primary: true,

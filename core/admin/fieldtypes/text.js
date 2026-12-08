@@ -1,10 +1,9 @@
 /**
- * Feldtyp text – Validierung über KBS.validators; reveal über Register (SPEC 2a).
+ * Feldtyp text – bei Zeilenumbrüchen als textarea (SPEC 6.1b).
  */
 (function (KBS) {
   'use strict';
 
-  /** @type {WeakMap<HTMLElement, { reveal: Function, original: * }>} */
   var controllers = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
   function validateField(field, value) {
@@ -14,22 +13,24 @@
     );
   }
 
+  function normalizeNl(s) {
+    return String(s).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+  }
+
   KBS.fieldtypes.register('text', {
     render: function (field, value, ctx) {
       var ui = KBS.fieldtypeUi.wrapField(field, { counter: field.maxLength != null });
       ui.onChange = ctx && ctx.onChange;
 
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.id = ui.controlId;
-      // Zeilenumbrüche nicht still entfernen: bei Original mit \n Platzhalter (SPEC 6.1b)
       var hasBreaks = typeof value === 'string' && /[\r\n]/.test(value);
-      if (hasBreaks) {
-        input.value = String(value).replace(/[\r\n]+/g, ' ');
-        input.dataset.kbsOriginalBreaks = '1';
+      var input = document.createElement(hasBreaks ? 'textarea' : 'input');
+      if (!hasBreaks) {
+        input.type = 'text';
       } else {
-        input.value = value == null ? '' : String(value);
+        input.rows = field.rows || 3;
       }
+      input.id = ui.controlId;
+      input.value = value == null ? '' : String(value);
       if (field.placeholder) {
         input.placeholder = field.placeholder;
       }
@@ -37,16 +38,32 @@
         input.disabled = true;
       }
       ui.control.appendChild(input);
-      ui.setCount(input.value.length, field.maxLength);
+      ui.setCount(String(input.value).length, field.maxLength);
 
+      var dirty = false;
       KBS.fieldtypeUi.bindDeferredErrors(input, field, validateField, ui);
+
+      var origOnChange = ui.onChange;
+      input.addEventListener('input', function () {
+        dirty = true;
+      });
+      // bindDeferredErrors ruft onChange bereits – dirty setzen zusätzlich
+      ui.onChange = function (detail) {
+        dirty = true;
+        if (origOnChange) {
+          origOnChange(detail);
+        }
+      };
 
       if (controllers) {
         controllers.set(ui.root, {
           reveal: function () {
             return ui.revealErrors();
           },
-          original: value
+          original: value,
+          isDirty: function () {
+            return dirty;
+          }
         });
       }
 
@@ -55,21 +72,17 @@
 
     read: function (element) {
       var ctrl = controllers && controllers.get(element);
-      var input = element.querySelector('input');
+      var input = element.querySelector('input, textarea');
       if (!input) {
         return '';
       }
-      // Unveränderte Zeilenumbrüche aus dem Original erhalten
       if (
         ctrl &&
         typeof ctrl.original === 'string' &&
-        /[\r\n]/.test(ctrl.original) &&
-        input.dataset.kbsOriginalBreaks === '1'
+        !ctrl.isDirty() &&
+        normalizeNl(input.value) === normalizeNl(ctrl.original)
       ) {
-        var normalizedOrig = String(ctrl.original).replace(/[\r\n]+/g, ' ');
-        if (input.value === normalizedOrig) {
-          return ctrl.original;
-        }
+        return ctrl.original;
       }
       return input.value;
     },
