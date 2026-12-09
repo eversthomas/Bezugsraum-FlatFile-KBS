@@ -34,18 +34,13 @@ echo "  Ziel:   $OUT"
 mkdir -p "$OUT"
 
 # --- Stammdateien ---
-for f in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md; do
+for f in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md LICENSE; do
   if [[ ! -f "$ROOT/$f" ]]; then
     echo "FEHLER: Fehlt in der Quelle: $f" >&2
     exit 1
   fi
   cp "$ROOT/$f" "$OUT/$f"
 done
-if [[ -f "$ROOT/LICENSE" ]]; then
-  cp "$ROOT/LICENSE" "$OUT/LICENSE"
-else
-  echo "HINWEIS: LICENSE fehlt in der Quelle – Paket ohne Lizenzdatei." >&2
-fi
 
 mkdir -p "$OUT/.cursor/rules"
 cp "$ROOT/.cursor/rules/kbs.mdc" "$OUT/.cursor/rules/kbs.mdc"
@@ -130,7 +125,7 @@ if [[ "$FAIL" -ne 0 ]]; then
 fi
 
 # Pflichtinhalt kurz prüfen
-for need in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md \
+for need in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md LICENSE \
   .cursor/rules/kbs.mdc core/lib/kbs.js ki/SKILL.md config/site.json \
   schemas/_global.json content/global.json \
   _prototype/LIESMICH.txt templates/partials/LIESMICH.txt; do
