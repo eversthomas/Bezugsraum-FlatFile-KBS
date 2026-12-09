@@ -37,7 +37,16 @@
     }
     if (key.indexOf('page.') === 0) {
       var pk = key.slice(5);
-      return Object.prototype.hasOwnProperty.call(ctx.page, pk) ? ctx.page[pk] : undefined;
+      if (Object.prototype.hasOwnProperty.call(ctx.page, pk)) {
+        return ctx.page[pk];
+      }
+      if (
+        ctx.pageFields &&
+        Object.prototype.hasOwnProperty.call(ctx.pageFields, pk)
+      ) {
+        return ctx.pageFields[pk];
+      }
+      return undefined;
     }
     if (key.indexOf('site.') === 0) {
       var sk = key.slice(5);
@@ -80,6 +89,245 @@
         current: p.id === page.id ? 'page' : ''
       };
     });
+  }
+
+  var SOFT_MAX = 500;
+
+  /** Listen-Eintrag aus Seite (SPEC 7.2 pages). */
+  function pageEntry(page, fromPage) {
+    var entry = {};
+    var fields = (page && page.fields) || {};
+    Object.keys(fields).forEach(function (k) {
+      entry[k] = fields[k];
+    });
+    entry.id = page.id;
+    entry.title = page.title;
+    entry.slug = page.slug;
+    entry.description = page.description;
+    entry.url = fromPage ? KBS.paths.pageUrl(fromPage, page) : KBS.paths.pageUrl(page, page);
+    entry.current = fromPage && page.id === fromPage.id ? 'page' : '';
+    return entry;
+  }
+
+  function fieldValueOnPage(page, name) {
+    if (!page || !name) {
+      return undefined;
+    }
+    if (
+      name === 'id' ||
+      name === 'title' ||
+      name === 'slug' ||
+      name === 'description' ||
+      name === 'type' ||
+      name === 'status' ||
+      name === 'order'
+    ) {
+      return page[name];
+    }
+    var fields = page.fields || {};
+    if (Object.prototype.hasOwnProperty.call(fields, name)) {
+      return fields[name];
+    }
+    return undefined;
+  }
+
+  function whereContains(left, right) {
+    if (Array.isArray(left)) {
+      return left.some(function (v) {
+        return String(v) === String(right);
+      });
+    }
+    if (left == null || left === '') {
+      return false;
+    }
+    return String(left) === String(right);
+  }
+
+  function matchWhere(page, whereStr, lookupFn) {
+    var m = String(whereStr || '').match(
+      /^\s*([A-Za-z0-9_.-]+)\s*(~=|!=|=)\s*(.+?)\s*$/
+    );
+    if (!m) {
+      return false;
+    }
+    var leftName = m[1];
+    var op = m[2];
+    var rightExpr = m[3];
+    var left = fieldValueOnPage(page, leftName);
+    var right = typeof lookupFn === 'function' ? lookupFn(rightExpr) : rightExpr;
+    if (op === '=') {
+      if (left == null || left === '') {
+        return false;
+      }
+      return String(left) === String(right);
+    }
+    if (op === '!=') {
+      if (left == null || left === '') {
+        return true;
+      }
+      return String(left) !== String(right);
+    }
+    // ~=
+    if (left == null || left === '') {
+      return false;
+    }
+    return whereContains(left, right);
+  }
+
+  function compareSortValues(a, b, descending) {
+    var aMissing = a == null || a === '' || (typeof a === 'number' && isNaN(a));
+    var bMissing = b == null || b === '' || (typeof b === 'number' && isNaN(b));
+    if (aMissing && bMissing) {
+      return 0;
+    }
+    if (aMissing) {
+      return 1;
+    }
+    if (bMissing) {
+      return -1;
+    }
+    var av = a;
+    var bv = b;
+    if (typeof a === 'string' && typeof b === 'string') {
+      var cmp = a < b ? -1 : a > b ? 1 : 0;
+      return descending ? -cmp : cmp;
+    }
+    if (typeof a === 'number' && typeof b === 'number') {
+      return descending ? bv - av : av - bv;
+    }
+    av = String(a);
+    bv = String(b);
+    var c = av < bv ? -1 : av > bv ? 1 : 0;
+    return descending ? -c : c;
+  }
+
+  /**
+   * Einheitliche Seitenabfrage für data-repeat="pages" / data-count (SPEC 7.2).
+   * @returns {{ items: object[], count: number }}
+   */
+  function queryPages(opts) {
+    opts = opts || {};
+    var pages = opts.pages || [];
+    var fromPage = opts.fromPage || null;
+    var warnings = opts.warnings || [];
+    var lookupFn = opts.lookup;
+
+    var list = pages.filter(function (p) {
+      return p && p.status === 'published';
+    });
+
+    if (opts.type) {
+      list = list.filter(function (p) {
+        return p.type === opts.type;
+      });
+    }
+
+    if (opts.exclude === 'self' && fromPage && fromPage.id) {
+      list = list.filter(function (p) {
+        return p.id !== fromPage.id;
+      });
+    }
+
+    if (opts.where) {
+      list = list.filter(function (p) {
+        return matchWhere(p, opts.where, lookupFn);
+      });
+    }
+
+    if (opts.sort) {
+      var keys = String(opts.sort)
+        .split(',')
+        .map(function (s) {
+          return s.trim();
+        })
+        .filter(Boolean);
+      list.sort(function (pa, pb) {
+        for (var i = 0; i < keys.length; i++) {
+          var raw = keys[i];
+          var desc = raw.charAt(0) === '-';
+          var name = desc ? raw.slice(1) : raw;
+          var cmp = compareSortValues(
+            fieldValueOnPage(pa, name),
+            fieldValueOnPage(pb, name),
+            desc
+          );
+          if (cmp !== 0) {
+            return cmp;
+          }
+        }
+        return 0;
+      });
+    }
+
+    if (list.length > SOFT_MAX) {
+      warnings.push(
+        'Seitenliste: mehr als ' + SOFT_MAX + ' Treffer – Liste gekürzt.'
+      );
+      list = list.slice(0, SOFT_MAX);
+    }
+
+    var count = list.length;
+    var offset = opts.offset != null ? Number(opts.offset) : 0;
+    if (!isFinite(offset) || offset < 0) {
+      offset = 0;
+    }
+    var sliced = list.slice(offset);
+    if (opts.limit != null && opts.limit !== '') {
+      var lim = Number(opts.limit);
+      if (isFinite(lim) && lim >= 0) {
+        sliced = sliced.slice(0, lim);
+      }
+    }
+
+    return {
+      items: sliced.map(function (p) {
+        return pageEntry(p, fromPage);
+      }),
+      count: count
+    };
+  }
+
+  /**
+   * Mehrfach-reference / ID-Liste → Einträge veröffentlichter Seiten.
+   * Entwürfe entfallen mit gebündelter Warnung je Ziel.
+   */
+  function resolvePageIdList(ids, pages, fromPage, warnings) {
+    var byId = Object.create(null);
+    (pages || []).forEach(function (p) {
+      if (p && p.id) {
+        byId[p.id] = p;
+      }
+    });
+    var items = [];
+    var warned = Object.create(null);
+    (ids || []).forEach(function (id) {
+      if (typeof id !== 'string' || !id) {
+        return;
+      }
+      var p = byId[id];
+      if (!p) {
+        if (!warned[id]) {
+          warned[id] = true;
+          warnings.push(
+            'Verweisziel „' + id + '“ fehlt (keine Seite mit dieser ID).'
+          );
+        }
+        return;
+      }
+      if (p.status !== 'published') {
+        if (!warned[id]) {
+          warned[id] = true;
+          warnings.push(
+            'Verweisziel „' +
+              (p.title || id) +
+              '“ ist Entwurf und fehlt in der Ausgabe.'
+          );
+        }
+        return;
+      }
+      items.push(pageEntry(p, fromPage));
+    });
+    return items;
   }
 
   function depth(el) {
@@ -307,6 +555,7 @@
         description: pageData.description,
         slug: pageData.slug
       },
+      pageFields: pageData.fields || {},
       site: site,
       global: gFields,
       partials: partials,
@@ -314,6 +563,7 @@
       templatePath: templatePath,
       outputPath: outputPath,
       pages: pages,
+      fromPage: pageData,
       scopes: [pageData.fields || {}],
       warnings: warnings,
       repeatDepth: 0,
@@ -455,6 +705,9 @@
     page: page,
     lookup: lookup,
     buildNav: buildNav,
+    pageEntry: pageEntry,
+    queryPages: queryPages,
+    resolvePageIdList: resolvePageIdList,
     loadPartials: loadPartials,
     collectPartialNames: collectPartialNames,
     missingPartialRefs: missingPartialRefs

@@ -48,6 +48,7 @@
   <script src="../core/lib/directives/link.js"></script>
   <script src="../core/lib/directives/class.js"></script>
   <script src="../core/lib/render.js"></script>
+  <script src="../core/lib/directives/count.js"></script>
   <script src="../core/admin/theme.js"></script>
 
   <script>
@@ -635,6 +636,139 @@
             return /mindestens/.test(m);
           }),
           missingKey.join('; ')
+        );
+      })();
+
+      // Paket 3: pages-Query, data-repeat=pages, data-count, Mehrfach-reference
+      (function () {
+        function pg(id, extra) {
+          return Object.assign(
+            {
+              id: id,
+              type: 'beitrag',
+              title: id,
+              slug: id,
+              description: '',
+              status: 'published',
+              order: 1,
+              inMenu: false,
+              fields: {}
+            },
+            extra || {}
+          );
+        }
+        var pages = [
+          pg('b1', { fields: { datum: '2026-11-28', kategorie: 'politik' }, order: 1 }),
+          pg('b2', { fields: { datum: '2026-12-01', kategorie: 'politik' }, order: 2 }),
+          pg('b3', { fields: { datum: '2026-10-01', kategorie: 'ki' }, order: 3 }),
+          pg('draft', { status: 'draft', fields: { datum: '2026-12-02', kategorie: 'politik' } }),
+          pg('politik', { type: 'kategorie', title: 'Politik', fields: { farbe: '#2F5FFF' } })
+        ];
+        var from = pages[0];
+        var q = KBS.render.queryPages({
+          pages: pages,
+          fromPage: from,
+          type: 'beitrag',
+          sort: '-datum',
+          lookup: function () {}
+        });
+        assert(
+          'query sort',
+          q.items.map(function (i) { return i.id; }).join(',') === 'b2,b1,b3',
+          q.items.map(function (i) { return i.id; }).join(',')
+        );
+        assert('query count ohne draft', q.count === 3, String(q.count));
+
+        var qWhere = KBS.render.queryPages({
+          pages: pages,
+          fromPage: from,
+          type: 'beitrag',
+          where: 'kategorie=page.id',
+          lookup: function (k) {
+            return k === 'page.id' ? 'politik' : undefined;
+          }
+        });
+        // where kategorie=page.id with lookup returning politik
+        assert(
+          'query where =',
+          qWhere.count === 2 && qWhere.items.every(function (i) { return i.kategorie === 'politik'; }),
+          String(qWhere.count)
+        );
+
+        var qLim = KBS.render.queryPages({
+          pages: pages,
+          fromPage: from,
+          type: 'beitrag',
+          sort: '-datum',
+          limit: 1,
+          lookup: function () {}
+        });
+        assert('query limit items', qLim.items.length === 1 && qLim.items[0].id === 'b2');
+        assert('query count vor limit', qLim.count === 3, String(qLim.count));
+
+        var qEx = KBS.render.queryPages({
+          pages: pages,
+          fromPage: from,
+          type: 'beitrag',
+          exclude: 'self',
+          lookup: function () {}
+        });
+        assert(
+          'query exclude self',
+          qEx.items.every(function (i) { return i.id !== 'b1'; }) && qEx.count === 2,
+          String(qEx.count)
+        );
+
+        var whereMulti = KBS.render.queryPages({
+          pages: pages.concat([
+            pg('b4', { fields: { kategorie: ['politik', 'ki'] } })
+          ]),
+          fromPage: { id: 'politik' },
+          type: 'beitrag',
+          where: 'kategorie~=page.id',
+          lookup: function (k) {
+            return k === 'page.id' ? 'politik' : undefined;
+          }
+        });
+        assert(
+          'query where ~=',
+          whereMulti.items.some(function (i) { return i.id === 'b4'; }) &&
+            whereMulti.items.some(function (i) { return i.id === 'b1'; }),
+          whereMulti.items.map(function (i) { return i.id; }).join(',')
+        );
+
+        var htmlPages =
+          '<div data-repeat="pages" data-type="beitrag" data-sort="-datum" data-limit="2">' +
+          '<a data-field="title" data-attr="href:url">x</a></div>' +
+          '<span data-count="pages" data-type="beitrag"></span>';
+        var res = r(htmlPages, {}, { pages: pages, slug: 'start' });
+        var links = res.doc.querySelectorAll('a');
+        assert('repeat pages Anzahl', links.length === 2, String(links.length));
+        assert(
+          'repeat pages Reihenfolge',
+          links[0].textContent === 'b2' && links[1].textContent === 'b1',
+          links[0] && links[0].textContent + ',' + (links[1] && links[1].textContent)
+        );
+        var countEl = res.doc.querySelector('span');
+        assert('data-count', countEl && countEl.textContent === '3', countEl && countEl.textContent);
+
+        var refHtml =
+          '<div data-repeat="kats"><span data-field="title">x</span></div>';
+        var refRes = r(
+          refHtml,
+          { kats: ['politik', 'draft'] },
+          { pages: pages }
+        );
+        var titles = refRes.doc.querySelectorAll('span');
+        assert(
+          'ref-repeat nur published',
+          titles.length === 1 && titles[0].textContent === 'Politik',
+          titles.length + ':' + (titles[0] && titles[0].textContent)
+        );
+        assert(
+          'ref-repeat Entwurf-Warnung',
+          refRes.w.some(function (w) { return /Entwurf/.test(w); }),
+          refRes.w.join('|')
         );
       })();
 

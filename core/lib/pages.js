@@ -662,6 +662,13 @@
     moveSibling: moveSibling,
     renumberSiblings: renumberSiblings,
     descendantIds: descendantIds,
+    /** Dieselbe Abfrage wie Renderer/Export (SPEC 7.2). */
+    query: function (opts) {
+      if (!KBS.render || typeof KBS.render.queryPages !== 'function') {
+        throw new Error('KBS.pages.query: render.js zuerst laden');
+      }
+      return KBS.render.queryPages(opts);
+    },
     _nextOrder: nextOrder,
     _allocateSlug: allocateSlug,
     _allocateFileId: allocateFileId
