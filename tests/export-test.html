@@ -256,6 +256,21 @@
           JSON.stringify(emptyExp)
         );
 
+        // S10: LIESMICH.txt wird nicht nach dist/ kopiert
+        KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
+          'content/pages/a.json': pg('a', { slug: 'index', fields: { t: 'ok' } }),
+          'assets/LIESMICH.txt': 'nicht exportieren',
+          'content/media/LIESMICH.txt': 'nicht exportieren',
+          'static/LIESMICH.txt': 'nicht exportieren',
+          'static/robots.txt': 'User-agent: *'
+        })));
+        var lies = await KBS.export.run();
+        assert('Export mit LIESMICH ok', lies.ok === true, JSON.stringify(lies.errors));
+        assert('kein assets/LIESMICH', (await KBS.fs.exists('dist/assets/LIESMICH.txt')) === false);
+        assert('kein media/LIESMICH', (await KBS.fs.exists('dist/media/LIESMICH.txt')) === false);
+        assert('kein static/LIESMICH', (await KBS.fs.exists('dist/LIESMICH.txt')) === false);
+        assert('robots bleibt', (await KBS.fs.exists('dist/robots.txt')) === true);
+
         // K1: exists auf Ordner
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
           'content/pages/a.json': pg('a')

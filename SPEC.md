@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.13 (nach Backend-Meilenstein – Korrekturen K11/K12)
+Stand: v0.14 (Prüfmonitor, Teilstände, data-link/data-class, Paket)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -169,6 +169,7 @@ Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an u
 | `formatVersion` | Version dieses Formats (`1`) |
 | `station` | aktuelle Station `0`–`5` |
 | `stationName` | `ankommen`, `verstehen`, `markieren`, `bauen`, `ausprobieren`, `uebergeben` |
+| `schritt` | `null` oder `1`–`8`: in Station 3 der zuletzt abgeschlossene Bauschritt; sonst `null` (siehe `ki/vorlagen/status-erklaerung.md`) |
 | `haltepunkt` | `null` oder `seitenarten` / `bereiche` / `abnahme` |
 | `wartetAufMensch` | KI wartet auf eine Entscheidung |
 | `abgeschlossen` | Einrichtung beendet |
@@ -214,6 +215,7 @@ Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `
   "type": "seite",
   "label": "Unterseite",
   "template": "seite.html",
+  "creatable": true,
   "help": "Für alle normalen Inhaltsseiten.",
   "groups": [
     {
@@ -230,6 +232,8 @@ Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `
 }
 ```
 
+`creatable` (optional, Standard `true`): Wenn `false`, erscheint dieser Seitentyp nicht unter „Neue Seite“ und lässt sich nicht duplizieren. Typisch für die Startseite.
+
 ### 5.2 Globales Schema – `schemas/_global.json`
 
 Gleicher Aufbau, aber ohne `type` und `template`. Beschreibt Felder, die auf allen Seiten gelten (z. B. Footer-Adresse).
@@ -244,6 +248,8 @@ Gleicher Aufbau, aber ohne `type` und `template`. Beschreibt Felder, die auf all
 - `help` ist bei jedem Feld erwünscht. Das ist der Hilfetext für die Redaktion.
 
 ### 5.4 Feldtypen
+
+Schema-Optionen auf Seitentyp-Ebene: `creatable` (siehe 5.1).
 
 | Typ | Wert in content | Optionen | Ab Schritt |
 |---|---|---|---|
@@ -486,8 +492,9 @@ Fehler und Warnungen erscheinen **vollständig** und **alle auf einmal** (alle S
 - **URL-Form:** Jede veröffentlichte Seite wird zu `dist/<slug>/index.html` und ist online unter `/<slug>/` erreichbar. Startseite: `dist/index.html`.
 - **URLs sind flach:** Die Position im Seitenbaum (`parent`) beeinflusst die URL nicht. Wird eine Seite verschoben, bleibt ihre Adresse gleich.
 - Interne Links zeigen auf den Ordner (`../ueber-uns/`), nicht auf `index.html`.
-- `assets/` wird nach `dist/assets/` kopiert, `content/media/` nach `dist/media/`, jeweils ohne versteckte Dateien (Name beginnt mit `.`).
-- `static/` wird unverändert in den Stamm von `dist/` kopiert, **einschließlich** versteckter Dateien wie `.htaccess` – nur `.DS_Store` wird ausgelassen.
+- `assets/` wird nach `dist/assets/` kopiert, `content/media/` nach `dist/media/`, jeweils ohne versteckte Dateien (Name beginnt mit `.`) und ohne `LIESMICH.txt`.
+- `static/` wird unverändert in den Stamm von `dist/` kopiert, **einschließlich** versteckter Dateien wie `.htaccess` – `.DS_Store` und `LIESMICH.txt` werden ausgelassen.
+- `config/pruefbericht.md` wird nicht exportiert.
 - Alle Pfade relativ. `dist/` funktioniert auf jedem Webspace ohne Server-Konfiguration.
 - Hinweis: Lokal per Doppelklick in `dist/` zeigen Links auf Ordner statt Seiten. Zum lokalen Ansehen dient die Vorschau im Backend.
 - Vorschau im Backend und Export nutzen denselben Renderer (`core/lib/render.js`).
@@ -517,7 +524,7 @@ Drei Bereiche:
 2. **Formular** in der Mitte: zuerst die Seiteneigenschaften (`title`, `slug`, `description`, `status`, `inMenu`), dann die Gruppen aus dem Schema mit ihren Feldern.
 3. **Vorschau** rechts: die gerenderte Seite, umschaltbar auf Handy-Breite.
 
-Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt, Hilfetexte direkt am Feld.
+Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Skill/`, nicht Teil des Nutzerpakets): ruhig, aufgeräumt, Hilfetexte direkt am Feld.
 
 ### Formular und Feldtypen
 - Jeder Feldtyp ist ein Baustein in `core/admin/fieldtypes/` mit `render(field, value, ctx)` → Element, `read(element)` → Wert, `validate(field, value)` → Liste von Meldungen.
@@ -714,3 +721,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | SPEC v0.13: Speichern frisch lesen; Sortieren erneuert Merker nur bei unveränderter Datei; beschädigte Ebene sperrt Sortieren; Schema fehlt darf order; Schreibfehler bricht ab; Duplizieren respektiert creatable und kopiert alle Schlüssel; reservierte IDs `global`/`_…`; neue Eltern → Ende der Geschwister; Wiederherstellen ohne Eltern → oberste Ebene | Review Backend (K11, K12, S5–S7, S13–S15) |
 | 2026-12-08 | „Wert ersetzen“ (6.1b) gilt auch für Pflicht-Unterfelder im Repeater | Review-Widerspruch geklärt |
 | 2026-12-09 | `pruefen.html` + `check.js`; Einstieg über `ki/SKILL.md` statt `START.md`; `status.json` / `PROJEKT.md` / `REDAKTION.md` in der Ordnerstruktur | KI-Einrichtungsdokumente |
+| 2026-12-09 | Prüfmonitor → `config/pruefbericht.md`; Teilstände ohne Seiten prüfbar; `data-link` / `data-class`; `schritt` in `status.json`; Paket ohne LIESMICH in assets/media/static | Review KI-Dokumente (K1–K4, S9/S10/S13, N8) |

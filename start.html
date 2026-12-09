@@ -115,16 +115,6 @@
       box-shadow: 0 1px 0 rgba(26, 31, 28, 0.04);
     }
 
-    .prompt-label {
-      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
-      font-size: 0.72rem;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin: 0 0 0.5rem;
-    }
-
     .prompt-text {
       font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       font-size: 0.9rem;
@@ -169,12 +159,6 @@
       min-height: 1.2em;
     }
 
-    .note {
-      font-size: 0.92rem;
-      color: var(--muted);
-      margin: 0.35rem 0 0;
-    }
-
     .links {
       list-style: none;
       margin: 0;
@@ -215,7 +199,10 @@
       border-radius: var(--radius);
       padding: 1.1rem 1.15rem 1rem;
       margin-top: 2.5rem;
+      display: none;
     }
+
+    .dev.is-on { display: block; }
 
     .dev h2 {
       border-top: none;
@@ -242,18 +229,18 @@
       Backend und Website aus HTML, CSS und Vanilla-JS, Inhalte als Dateien im Projektordner.
     </p>
 
-    <h2>So starten Sie</h2>
+    <h2>So startest du</h2>
     <ol class="steps">
       <li>
-        Legen Sie Ihren Design-Prototyp in den Ordner <code>_prototype/</code>
+        Lege deinen Design-Prototyp in den Ordner <code>_prototype/</code>
         (eine HTML-Datei oder ein Ordner mit HTML/CSS/JS).
       </li>
       <li>
-        Öffnen bzw. geben Sie diesen Projektordner
+        Öffne bzw. gib diesen Projektordner
         (den, in dem <code>start.html</code> liegt) in Cursor oder Claude Code frei.
       </li>
       <li>
-        Kopieren Sie den Startprompt unten und fügen Sie ihn dort ein.
+        Kopiere den Startprompt unten und füge ihn dort ein.
       </li>
     </ol>
 
@@ -268,14 +255,14 @@
 
     <h2>Wichtige Links</h2>
     <ul class="links">
-      <li><a href="pruefen.html">Projekt prüfen</a> (<code>pruefen.html</code>)</li>
+      <li><a href="pruefen.html">Projekt prüfen</a> (<code>pruefen.html</code>) – Tab offen lassen, damit der Prüfmonitor <code>config/pruefbericht.md</code> schreibt</li>
       <li><a href="admin.html">Backend</a> (<code>admin.html</code>)</li>
       <li>
         <a href="dist/index.html">Website-Export</a> (<code>dist/index.html</code>) –
-        zum lokalen Ansehen die Vorschau im Backend nutzen; Links funktionieren erst auf einem Webspace.
+        erst nach dem Export im Backend vorhanden; zum lokalen Ansehen die Vorschau im Backend nutzen.
       </li>
       <li><a href="SPEC.md">SPEC.md</a> – verbindlicher Vertrag</li>
-      <li><a href="README.md">README.md</a> – Überblick für Mensch und KI</li>
+      <li id="readme-link"><a href="README.md">README.md</a> – Überblick für Mensch und KI</li>
     </ul>
 
     <p class="browser-note">
@@ -283,7 +270,7 @@
       Das Backend braucht die File System Access API; andere Browser werden abgewiesen.
     </p>
 
-    <section class="dev" aria-labelledby="dev-heading">
+    <section class="dev" id="dev-section" aria-labelledby="dev-heading">
       <h2 id="dev-heading">Für die Entwicklung</h2>
       <p>
         <code>spielwiese/</code> ist für Handtests gedacht.
@@ -296,6 +283,7 @@
         <li><a href="tests/form-test.html">tests/form-test.html</a></li>
         <li><a href="tests/export-test.html">tests/export-test.html</a></li>
         <li><a href="tests/render-test.html">tests/render-test.html</a></li>
+        <li><a href="tests/check-test.html">tests/check-test.html</a></li>
       </ul>
     </section>
   </main>
@@ -305,37 +293,58 @@
       var btn = document.getElementById('copy-prompt');
       var textEl = document.getElementById('start-prompt');
       var status = document.getElementById('copy-status');
-      if (!btn || !textEl) {
-        return;
-      }
-      btn.addEventListener('click', function () {
-        var text = textEl.textContent || '';
-        function ok() {
-          status.textContent = 'Kopiert.';
-          window.setTimeout(function () {
-            status.textContent = '';
-          }, 2000);
-        }
-        function fail() {
-          status.textContent = 'Kopieren nicht möglich – Text markieren.';
-        }
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(ok).catch(fail);
-        } else {
-          try {
-            var range = document.createRange();
-            range.selectNodeContents(textEl);
-            var sel = window.getSelection();
-            sel.removeAllRanges();
-            sel.addRange(range);
-            document.execCommand('copy');
-            sel.removeAllRanges();
-            ok();
-          } catch (e) {
-            fail();
+      if (btn && textEl) {
+        btn.addEventListener('click', function () {
+          var text = textEl.textContent || '';
+          function ok() {
+            status.textContent = 'Kopiert.';
+            window.setTimeout(function () {
+              status.textContent = '';
+            }, 2000);
           }
-        }
-      });
+          function fail() {
+            status.textContent = 'Kopieren nicht möglich – Text markieren.';
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(ok).catch(fail);
+          } else {
+            try {
+              var range = document.createRange();
+              range.selectNodeContents(textEl);
+              var sel = window.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(range);
+              document.execCommand('copy');
+              sel.removeAllRanges();
+              ok();
+            } catch (e) {
+              fail();
+            }
+          }
+        });
+      }
+
+      // Entwicklungsblock und README nur, wenn tests/ existiert (Repository, nicht Nutzerpaket)
+      fetch('tests/unit-test.html', { method: 'HEAD' })
+        .then(function (res) {
+          if (res && res.ok) {
+            var dev = document.getElementById('dev-section');
+            if (dev) {
+              dev.classList.add('is-on');
+            }
+          } else {
+            var readme = document.getElementById('readme-link');
+            if (readme) {
+              readme.style.display = 'none';
+            }
+          }
+        })
+        .catch(function () {
+          var readme = document.getElementById('readme-link');
+          if (readme) {
+            readme.style.display = 'none';
+          }
+        });
     })();
   </script>
 </body>

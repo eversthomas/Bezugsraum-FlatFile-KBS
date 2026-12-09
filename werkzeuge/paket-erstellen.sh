@@ -24,7 +24,7 @@ cp "$ROOT/.cursor/rules/kbs.mdc" "$OUT/.cursor/rules/kbs.mdc"
 cp -R "$ROOT/core" "$OUT/core"
 cp -R "$ROOT/ki" "$OUT/ki"
 
-# --- leere Projektordner ---
+# --- Projektordner (LIESMICH nur wo sinnvoll; nicht in assets/media/static) ---
 write_liesmich() {
   local dir="$1"
   local text="$2"
@@ -32,11 +32,10 @@ write_liesmich() {
   printf '%s\n' "$text" > "$OUT/$dir/LIESMICH.txt"
 }
 
-write_liesmich "_prototype" \
-  "Legen Sie hier Ihren Design-Prototyp ab (eine HTML-Datei oder ein Ordner mit HTML/CSS/JS). Dieser Ordner wird von der KI nicht verändert."
+mkdir -p "$OUT/assets" "$OUT/content/media" "$OUT/static"
 
-write_liesmich "assets" \
-  "Hier landen Stylesheets, Skripte, Schriften und Designbilder aus dem Prototyp. Die KI übernimmt sie bei der Einrichtung."
+write_liesmich "_prototype" \
+  "Lege hier deinen Design-Prototyp ab (eine HTML-Datei oder ein Ordner mit HTML/CSS/JS). Dieser Ordner wird von der KI nicht verändert."
 
 write_liesmich "templates/partials" \
   "Wiederkehrende Teile (z. B. header.html, footer.html). Die KI legt sie bei der Einrichtung an."
@@ -46,12 +45,6 @@ write_liesmich "schemas" \
 
 write_liesmich "content/pages" \
   "Eine JSON-Datei pro Seite. Die KI befüllt sie nur bei der Erstbefüllung; danach pflegt die Redaktion."
-
-write_liesmich "content/media" \
-  "Hochgeladene Inhaltsbilder. Die KI kopiert hierher bei der Erstbefüllung; danach das Backend."
-
-write_liesmich "static" \
-  "Dateien, die unverändert in den Stamm der fertigen Website kommen (.htaccess, robots.txt, Favicon)."
 
 # Minimales gültiges Gerüst (leeres Projekt ist lesbar, aber „noch nicht eingerichtet“)
 cat > "$OUT/schemas/_global.json" << 'EOF'
@@ -97,6 +90,9 @@ check_absent "Editorial-UX-Skill"
 check_absent ".git"
 check_absent "werkzeuge"
 check_absent "build"
+check_absent "assets/LIESMICH.txt"
+check_absent "content/media/LIESMICH.txt"
+check_absent "static/LIESMICH.txt"
 
 if [[ "$FAIL" -ne 0 ]]; then
   echo "Paket ungültig – Abbruch." >&2

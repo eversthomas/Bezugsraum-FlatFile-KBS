@@ -634,13 +634,20 @@
     await clearDist();
 
     progress(onProgress, 'assets/, media/ und static/ werden kopiert …', 0.85);
+    var skipExportNames = ['.DS_Store', 'LIESMICH.txt'];
     if (await KBS.fs.exists('assets')) {
-      await KBS.fs.copyDir('assets', 'dist/assets', { skipHidden: true });
+      await KBS.fs.copyDir('assets', 'dist/assets', {
+        skipHidden: true,
+        skipNames: skipExportNames
+      });
       assertUnderDist('dist/assets');
       filesWritten.push('dist/assets/');
     }
     if (await KBS.fs.exists('content/media')) {
-      await KBS.fs.copyDir('content/media', 'dist/media', { skipHidden: true });
+      await KBS.fs.copyDir('content/media', 'dist/media', {
+        skipHidden: true,
+        skipNames: skipExportNames
+      });
       assertUnderDist('dist/media');
       filesWritten.push('dist/media/');
     }
@@ -648,14 +655,14 @@
       var staticEntries = await KBS.fs.list('static');
       for (var si = 0; si < staticEntries.length; si++) {
         var se = staticEntries[si];
-        if (se.name === '.DS_Store') {
+        if (skipExportNames.indexOf(se.name) !== -1) {
           continue;
         }
         var ssrc = 'static/' + se.name;
         var sdst = 'dist/' + se.name;
         assertUnderDist(sdst);
         if (se.kind === 'directory') {
-          await KBS.fs.copyDir(ssrc, sdst, { skipNames: ['.DS_Store'] });
+          await KBS.fs.copyDir(ssrc, sdst, { skipNames: skipExportNames });
         } else {
           var blob = await KBS.fs.readBlob(ssrc);
           await KBS.fs.writeBlob(sdst, blob);
