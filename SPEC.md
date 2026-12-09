@@ -531,6 +531,8 @@ Drei Bereiche:
 
 **Feste Kopfzeile:** Ordnername, Titel und Status der geöffneten Seite (Entwurf/veröffentlicht), Markierung „ungespeichert“, Speichern und Exportieren bleiben beim Scrollen sichtbar. Nur Formular-, Seitenlisten- und Vorschau-Bereiche scrollen.
 
+**Verschiebbare Spalten:** Trennbalken zwischen Seitenliste | Formular | Vorschau (Maus ziehen, Tastatur mit `role="separator"` und Pfeiltasten, Doppelklick setzt die Standardbreite). Mindestbreiten gelten. Die Breiten werden pro Projektordner in `localStorage` gemerkt (Schlüssel analog zum IndexedDB-Handle der Seite).
+
 Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Skill/`, nicht Teil des Nutzerpakets): ruhig, aufgeräumt, Hilfetexte direkt am Feld.
 
 ### Formular und Feldtypen
@@ -736,3 +738,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Prüfmonitor: Ordner/Zeit sichtbar, Fokus-Refresh, Zwangsprüfung 45 s; Ursache „kein Bericht“ = oft falscher Ordner | Testbericht 1 (Monitor) |
 | 2026-12-09 | SPEC v0.15: Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht | Testbericht 1 |
 | 2026-12-09 | Backend: feste Kopfzeile mit Ordner, Seitentitel, Status, Speichern/Export | Testbericht 1 (D10.1) |
+| 2026-12-09 | Backend: verschiebbare Spalten mit Tastatur und localStorage je Projekt | Testbericht 1 (D10.2) |

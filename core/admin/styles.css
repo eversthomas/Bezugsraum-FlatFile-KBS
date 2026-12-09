@@ -364,13 +364,57 @@ a:focus-visible {
   grid-template-columns: var(--sidebar) minmax(360px, 1fr);
 }
 
+.kbs-main-resizable {
+  grid-template-columns: var(--sidebar, 240px) 6px minmax(360px, 1fr) 6px var(--preview, 380px);
+}
+
+.kbs-main-resizable.preview-hidden {
+  grid-template-columns: var(--sidebar, 240px) 6px minmax(360px, 1fr);
+}
+
+.kbs-col-sep {
+  width: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: var(--line);
+  cursor: col-resize;
+  position: relative;
+  z-index: 2;
+}
+
+.kbs-col-sep::after {
+  content: '';
+  position: absolute;
+  inset: 0 -3px;
+}
+
+.kbs-col-sep:hover,
+.kbs-col-sep:focus-visible {
+  background: var(--accent);
+  outline: none;
+}
+
+.kbs-col-sep[hidden] {
+  display: none;
+}
+
+body.kbs-col-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.kbs-col-resizing iframe {
+  pointer-events: none;
+}
+
 .kbs-pane {
   min-height: 0;
   overflow: auto;
   background: var(--paper);
 }
 
-.kbs-pane + .kbs-pane {
+.kbs-main:not(.kbs-main-resizable) .kbs-pane + .kbs-pane {
   border-left: 1px solid var(--line);
 }
 

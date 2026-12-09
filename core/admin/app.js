@@ -1267,6 +1267,10 @@
       ? folderName + (state.site.name ? ' · ' + state.site.name : '')
       : state.site.name || 'Projekt';
     state.ui.app.classList.add('is-ready');
+    state.layoutApi =
+      KBS.admin.layout && KBS.admin.layout.init
+        ? KBS.admin.layout.init(state.ui)
+        : null;
 
     // S24: UI-Listener nur einmal; globale Tastatur/Fenster-Listener ebenfalls
     if (!state.listenersBound) {
@@ -1345,6 +1349,9 @@
     state.ui.togglePreviewBtn.addEventListener('click', function () {
       var hidden = state.ui.mainEl.classList.toggle('preview-hidden');
       state.ui.togglePreviewBtn.textContent = hidden ? 'Vorschau ein' : 'Vorschau aus';
+      if (state.layoutApi && state.layoutApi.refresh) {
+        state.layoutApi.refresh();
+      }
     });
 
     state.ui.previewDesktopBtn.addEventListener('click', function () {
