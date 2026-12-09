@@ -365,6 +365,57 @@
 
     idMismatchesFrom: function (pages) {
       return (pages && pages._idMismatches) || [];
+    },
+
+    /**
+     * Leeres / unfertiges Projekt: keine Seitenart-Schemas oder keine Seiten.
+     * @returns {Promise<{
+     *   notSetup: boolean,
+     *   hasPrototype: boolean,
+     *   typeCount: number,
+     *   pageCount: number,
+     *   message: string
+     * }>}
+     */
+    assessSetup: async function () {
+      var types = [];
+      try {
+        types = await KBS.schema.listTypes();
+      } catch (errTypes) {
+        types = [];
+      }
+      var pages = [];
+      try {
+        pages = await contentApi.listPages();
+      } catch (errPages) {
+        pages = [];
+      }
+      var notSetup = types.length === 0 || pages.length === 0;
+      var hasPrototype = false;
+      try {
+        if (await KBS.fs.exists('_prototype')) {
+          var entries = await KBS.fs.list('_prototype');
+          hasPrototype = entries.some(function (e) {
+            var n = e.name || '';
+            return n !== 'LIESMICH.txt' && n !== '.DS_Store' && n.charAt(0) !== '.';
+          });
+        }
+      } catch (errProto) {
+        hasPrototype = false;
+      }
+      var message = '';
+      if (notSetup) {
+        message = hasPrototype
+          ? 'Dieses Projekt ist noch nicht eingerichtet. In _prototype/ liegt schon ein Prototyp. Starte die Einrichtung mit deiner KI – siehe start.html.'
+          : 'Dieses Projekt ist noch nicht eingerichtet. Lege deinen Prototyp in _prototype/ und starte die Einrichtung mit deiner KI – siehe start.html.';
+      }
+      return {
+        notSetup: notSetup,
+        hasPrototype: hasPrototype,
+        typeCount: types.length,
+        pageCount: pages.length,
+        message: message
+      };
     }
   };
 

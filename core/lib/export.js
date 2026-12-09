@@ -198,6 +198,26 @@
 
     progress(onProgress, 'Inhalte werden geprüft …', 0.05);
 
+    if (KBS.content && KBS.content.assessSetup) {
+      var setup = await KBS.content.assessSetup();
+      if (setup.notSetup) {
+        return {
+          ok: false,
+          notSetup: true,
+          hasPrototype: setup.hasPrototype,
+          errors: [{
+            where: 'Projekt',
+            path: '',
+            message: setup.message
+          }],
+          warnings: [],
+          pages: [],
+          files: [],
+          skippedDrafts: []
+        };
+      }
+    }
+
     var site = await KBS.content.loadSite();
     var globalData = await KBS.content.loadGlobal();
     var globalSchema = await KBS.schema.loadGlobal();

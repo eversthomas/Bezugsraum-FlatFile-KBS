@@ -225,6 +225,21 @@
       findings.push(finding(level, code, message, where));
     }
 
+    // Leeres / unfertiges Projekt: ruhig melden, nicht rot
+    if (KBS.content && KBS.content.assessSetup) {
+      var setup = await KBS.content.assessSetup();
+      if (setup.notSetup) {
+        add('ok', 'not-setup', setup.message, 'Projekt');
+        return {
+          findings: findings,
+          summary: { ok: 1, warn: 0, err: 0 },
+          exportProbe: null,
+          notSetup: true,
+          hasPrototype: setup.hasPrototype
+        };
+      }
+    }
+
     // --- Schemas ---
     var types = [];
     var schemas = Object.create(null);

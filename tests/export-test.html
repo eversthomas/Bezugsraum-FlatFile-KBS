@@ -235,6 +235,25 @@
       async function runMemoryCases() {
         addResult('— Speicher-Fälle (K1/K4/K5/S1/S8) —', 'info');
 
+        // Leeres Paket-Gerüst: freundlich „noch nicht eingerichtet“
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: '', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { label: 'Globale Inhalte', groups: [] },
+          'content/global.json': { fields: {} },
+          'content/pages/LIESMICH.txt': 'noch leer',
+          '_prototype/LIESMICH.txt': 'hinweis'
+        }));
+        var emptyExp = await KBS.export.run({ dryRun: true });
+        assert(
+          'leeres Projekt Export notSetup',
+          emptyExp.ok === false &&
+            emptyExp.notSetup === true &&
+            emptyExp.errors &&
+            emptyExp.errors[0] &&
+            /noch nicht eingerichtet/.test(emptyExp.errors[0].message),
+          JSON.stringify(emptyExp)
+        );
+
         // K1: exists auf Ordner
         KBS.fs.attachRoot(KBS.testFs.createRoot(baseProject({
           'content/pages/a.json': pg('a')

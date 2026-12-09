@@ -79,6 +79,27 @@
   }
 
   /**
+   * NotFoundError → deutsche Meldung mit Pfad; Rohtext als detail.
+   * @param {string} path
+   * @param {*} err
+   * @returns {*}
+   */
+  function wrapNotFound(path, err) {
+    if (err && err.name === 'NotFoundError') {
+      if (err.path) {
+        return err;
+      }
+      var friendly = new Error('Datei fehlt: „' + path + '“.');
+      friendly.name = 'NotFoundError';
+      friendly.path = path;
+      friendly.detail = err.message || String(err);
+      friendly.cause = err;
+      return friendly;
+    }
+    return err;
+  }
+
+  /**
    * Liefert Directory-Handle für einen Ordnerpfad.
    * @param {string} dirPath
    * @param {boolean} create
@@ -86,10 +107,14 @@
   async function getDirectory(dirPath, create) {
     var dir = requireRoot();
     var parts = splitPath(dirPath);
-    for (var i = 0; i < parts.length; i++) {
-      dir = await dir.getDirectoryHandle(parts[i], { create: !!create });
+    try {
+      for (var i = 0; i < parts.length; i++) {
+        dir = await dir.getDirectoryHandle(parts[i], { create: !!create });
+      }
+      return dir;
+    } catch (err) {
+      throw wrapNotFound(dirPath, err);
     }
-    return dir;
   }
 
   /**
@@ -102,10 +127,14 @@
     }
     var fileName = parts[parts.length - 1];
     var dirParts = parts.slice(0, -1);
-    var dir = dirParts.length
-      ? await getDirectory(dirParts.join('/'), !!create)
-      : requireRoot();
-    return dir.getFileHandle(fileName, { create: !!create });
+    try {
+      var dir = dirParts.length
+        ? await getDirectory(dirParts.join('/'), !!create)
+        : requireRoot();
+      return await dir.getFileHandle(fileName, { create: !!create });
+    } catch (err) {
+      throw wrapNotFound(filePath, err);
+    }
   }
 
   // ---- Öffentliche API ----------------------------------------------------

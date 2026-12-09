@@ -1144,6 +1144,13 @@
       });
 
       if (!result.ok) {
+        if (result.notSetup) {
+          var setupMsg =
+            (result.errors && result.errors[0] && result.errors[0].message) ||
+            'Dieses Projekt ist noch nicht eingerichtet.';
+          KBS.admin.shell.setStatus(state.ui, setupMsg, 'warn');
+          return;
+        }
         var lines = (result.errors || []).map(function (e) {
           var head = e.where ? e.where + ' – ' : '';
           return '• ' + head + (e.message || String(e));
@@ -1339,6 +1346,19 @@
     await openForm(first);
   }
 
+  function errorDetail(err) {
+    if (!err) {
+      return '';
+    }
+    if (err.detail && err.detail !== err.message) {
+      return err.detail;
+    }
+    if (err.cause && err.cause.message && err.cause.message !== err.message) {
+      return err.cause.message;
+    }
+    return '';
+  }
+
   async function afterFolderReady(root) {
     try {
       await loadProjectData();
@@ -1347,7 +1367,8 @@
         root,
         'Projekt konnte nicht gelesen werden',
         err && err.message ? err.message : String(err),
-        [{ label: 'Erneut Ordner wählen', primary: true, onClick: function () { startPick(root); } }]
+        [{ label: 'Erneut Ordner wählen', primary: true, onClick: function () { startPick(root); } }],
+        errorDetail(err)
       );
       return;
     }
@@ -1388,6 +1409,30 @@
         }]
       );
       return;
+    }
+
+    // Keine Seitenarten oder keine Seiten → ruhiger Hinweis statt Backend
+    if (KBS.content.assessSetup) {
+      var setup = await KBS.content.assessSetup();
+      if (setup.notSetup) {
+        KBS.admin.shell.showGate(
+          root,
+          'Noch nicht eingerichtet',
+          setup.message,
+          [
+            {
+              label: 'start.html öffnen',
+              primary: true,
+              onClick: function () { window.location.href = 'start.html'; }
+            },
+            {
+              label: 'Ordner wechseln',
+              onClick: function () { startPick(root); }
+            }
+          ]
+        );
+        return;
+      }
     }
 
     await enterApp(root);

@@ -155,7 +155,7 @@ Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklu
 
 Das **Git-Repository** ist die Werkstatt: neben dem auslieferbaren Kern liegen hier `tests/`, `beispiel/`, `spielwiese/`, `_spike/`, `docs/`, `werkzeuge/`, Reviews und dieses Entwicklungs-`README.md`.
 
-Das **Nutzerpaket** (erzeugt mit `werkzeuge/paket-erstellen.sh` nach `build/kbs-paket/`) enthält nur, was ein Mensch für die Einrichtung braucht: `admin.html`, `start.html`, `pruefen.html`, `SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `core/`, `ki/` sowie leere Projektordner (`_prototype/`, `assets/`, `templates/partials/`, `schemas/`, `content/…`, `static/`, `config/site.json`). Nicht enthalten: Tests, Prüfstand, Spike, Docs, Repository-README, `Editorial-UX-Skill/`, `.git`.
+Das **Nutzerpaket** (erzeugt mit `werkzeuge/paket-erstellen.sh` nach `build/kbs-paket/`) enthält nur, was ein Mensch für die Einrichtung braucht: `admin.html`, `start.html`, `pruefen.html`, `SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `core/`, `ki/` sowie Projektordner mit minimalem Gerüst (`_prototype/`, `assets/`, `templates/partials/`, `schemas/` inkl. `_global.json` mit leeren `groups`, `content/global.json` mit leeren `fields`, `content/pages/`, `content/media/`, `static/`, `config/site.json`). Nicht enthalten: Tests, Prüfstand, Spike, Docs, Repository-README, `Editorial-UX-Skill/`, `.git`.
 
 ### config/status.json
 
@@ -491,8 +491,9 @@ Fehler und Warnungen erscheinen **vollständig** und **alle auf einmal** (alle S
 - Die Kopfzeile zeigt den Namen des geöffneten Ordners und bietet „Ordner wechseln“.
 - **Ordnerwechsel** setzt den Zustand vollständig zurück (Formular, Nur-Lesen-Modus, Vorschau- und Bild-Cache). Tastatur- und Fenster-Ereignisse werden nur einmal angemeldet. Offene Änderungen und laufende Uploads werden wie beim Seitenwechsel behandelt.
 - **Prüfstand-Schutz:** Enthält der gewählte Ordner einen Unterordner `erwartet/`, öffnet das Backend ihn nur lesend mit dem Hinweis „Das ist der Prüfstand. Für Handtests bitte spielwiese/ öffnen.“
+- **Noch nicht eingerichtet:** Fehlen Seitenart-Schemas (`schemas/*.json` außer `_global.json`) oder Seiten (`content/pages/*.json`), öffnet das Backend keine Redaktionsoberfläche. Stattdessen eine ruhige Seite: „Dieses Projekt ist noch nicht eingerichtet …“ mit Verweis auf `start.html`. Liegt in `_prototype/` schon Inhalt (außer `LIESMICH.txt`), nennt die Meldung den vorhandenen Prototyp. `pruefen.html` und der Export melden denselben Zustand freundlich (nicht als harter Dateifehler).
 - Beim Öffnen werden alle Seiten einmal geprüft, damit die Markierung „Hinweise“ in der Seitenliste von Anfang an stimmt.
-- Jeder Schritt mit klarer, deutschsprachiger Meldung, falls er scheitert.
+- Jeder Schritt mit klarer, deutschsprachiger Meldung, falls er scheitert. Fehlt eine Datei beim Laden, nennt die Meldung den Pfad auf Deutsch (z. B. „Datei fehlt: „schemas/_global.json“.“); ein roher Browser-Fehlertext darf nur als Detail darunter stehen.
 
 ### Aufbau der Oberfläche
 Drei Bereiche:

@@ -167,9 +167,13 @@
         resultsEl.innerHTML = '';
         KBS.check.runProject().then(function (report) {
           var s = report.summary || { ok: 0, warn: 0, err: 0 };
-          summaryEl.textContent =
-            s.err + ' rot, ' + s.warn + ' gelb, ' + s.ok + ' grün.' +
-            (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '');
+          if (report.notSetup) {
+            summaryEl.textContent = 'Noch nicht eingerichtet.';
+          } else {
+            summaryEl.textContent =
+              s.err + ' rot, ' + s.warn + ' gelb, ' + s.ok + ' grün.' +
+              (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '');
+          }
           (report.findings || []).forEach(function (f) {
             var div = document.createElement('div');
             div.className = 'finding ' + (f.level === 'ok' ? 'ok' : f.level === 'warn' ? 'warn' : 'err');
@@ -188,7 +192,14 @@
           summaryEl.textContent = 'Prüfung abgebrochen.';
           var div = document.createElement('div');
           div.className = 'finding err';
-          div.textContent = 'ROT [crash] ' + (err && err.message ? err.message : err);
+          var msg = err && err.message ? err.message : String(err);
+          div.textContent = 'ROT [crash] ' + msg;
+          if (err && err.detail && err.detail !== msg) {
+            var meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.textContent = err.detail;
+            div.appendChild(meta);
+          }
           resultsEl.appendChild(div);
           btnRun.disabled = false;
         });

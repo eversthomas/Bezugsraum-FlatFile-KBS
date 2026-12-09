@@ -102,7 +102,7 @@
     };
   }
 
-  function showGate(root, title, message, actions) {
+  function showGate(root, title, message, actions, detail) {
     root.innerHTML = '';
     document.body.classList.add('kbs-boot');
     var gate = document.createElement('div');
@@ -111,6 +111,14 @@
     h.textContent = title;
     var p = document.createElement('p');
     p.textContent = message;
+    gate.appendChild(h);
+    gate.appendChild(p);
+    if (detail) {
+      var det = document.createElement('p');
+      det.className = 'kbs-gate-detail';
+      det.textContent = detail;
+      gate.appendChild(det);
+    }
     var acts = document.createElement('div');
     acts.className = 'actions';
     (actions || []).forEach(function (a) {
@@ -123,8 +131,6 @@
       btn.addEventListener('click', a.onClick);
       acts.appendChild(btn);
     });
-    gate.appendChild(h);
-    gate.appendChild(p);
     gate.appendChild(acts);
     root.appendChild(gate);
   }

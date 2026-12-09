@@ -338,6 +338,32 @@
         assert('S17 TypeMismatch durchgereicht', threw);
       })();
 
+      // Datei fehlt: deutsche Meldung mit Pfad (+ Detail)
+      await (async function () {
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: '', language: 'de', baseUrl: '' },
+          'schemas/LIESMICH.txt': 'ohne _global.json'
+        }));
+        var msg = '';
+        var detail = '';
+        try {
+          await KBS.fs.readJSON('schemas/_global.json');
+        } catch (err) {
+          msg = err && err.message ? err.message : String(err);
+          detail = err && err.detail ? err.detail : '';
+        }
+        assert(
+          'Datei fehlt nennt Pfad',
+          /Datei fehlt/.test(msg) && /schemas\/_global\.json/.test(msg),
+          'msg=' + msg
+        );
+        assert(
+          'Datei fehlt Detail roh',
+          !!detail && detail !== msg,
+          'detail=' + detail
+        );
+      })();
+
       // S18
       (function () {
         var diff = compareHtml('<p>a <!--c--> b</p>', '<p>a b</p>');

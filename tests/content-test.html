@@ -612,6 +612,32 @@
 
         assert('echtes fs.js', typeof KBS.fs.attachRoot === 'function' && typeof KBS.fs.pickProject === 'function');
 
+        // Leeres Paket-Gerüst: ladbar + „noch nicht eingerichtet“ (Backend-Start-Voraussetzung)
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: '', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { label: 'Globale Inhalte', groups: [] },
+          'content/global.json': { fields: {} },
+          'content/pages/LIESMICH.txt': 'x',
+          '_prototype/LIESMICH.txt': 'x'
+        }));
+        var emptySite = await KBS.content.loadSite();
+        var emptyGSchema = await KBS.schema.loadGlobal();
+        var emptyGData = await KBS.content.loadGlobal();
+        var emptyPages = await KBS.content.listPages();
+        var emptySetup = await KBS.content.assessSetup();
+        assert(
+          'leeres Gerüst ladbar (Backend-Start)',
+          emptySite.specVersion === 1 &&
+            Array.isArray(emptyGSchema.groups) &&
+            emptyGSchema.groups.length === 0 &&
+            emptyGData.fields &&
+            Object.keys(emptyGData.fields).length === 0 &&
+            emptyPages.length === 0 &&
+            emptySetup.notSetup === true &&
+            /noch nicht eingerichtet/.test(emptySetup.message),
+          JSON.stringify(emptySetup)
+        );
+
         summaryEl.textContent = failed === 0
           ? 'Alle ' + passed + ' Tests grün.'
           : failed + ' rot, ' + passed + ' grün.';

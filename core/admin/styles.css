@@ -56,6 +56,14 @@ body.kbs-boot {
 
 .kbs-gate p { margin: 0 0 1rem; color: var(--muted); }
 
+.kbs-gate .kbs-gate-detail {
+  margin: -0.4rem 0 1rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+  word-break: break-word;
+}
+
 .kbs-gate .actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
 
 button, .kbs-btn {

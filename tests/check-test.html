@@ -189,6 +189,53 @@
           }),
           (noIf.findings || []).filter(function (f) { return f.code === 'optional-no-if'; }).map(function (f) { return f.message; }).join(' | ')
         );
+
+        // Leeres Paket-Gerüst: noch nicht eingerichtet (grün, nicht rot)
+        function emptySkeleton(extra) {
+          var files = {
+            'config/site.json': { specVersion: 1, name: '', language: 'de', baseUrl: '' },
+            'schemas/_global.json': { label: 'Globale Inhalte', groups: [] },
+            'content/global.json': { fields: {} },
+            'content/pages/LIESMICH.txt': 'Seiten kommen bei der Einrichtung.',
+            '_prototype/LIESMICH.txt': 'Prototyp hier ablegen.'
+          };
+          Object.keys(extra || {}).forEach(function (k) { files[k] = extra[k]; });
+          return files;
+        }
+
+        KBS.fs.attachRoot(KBS.testFs.createRoot(emptySkeleton()));
+        var emptyReport = await KBS.check.runProject();
+        assert(
+          'leeres Projekt notSetup',
+          emptyReport.notSetup === true &&
+            emptyReport.summary &&
+            emptyReport.summary.err === 0 &&
+            (emptyReport.findings || []).some(function (f) {
+              return f.level === 'ok' && f.code === 'not-setup' && /noch nicht eingerichtet/.test(f.message);
+            }),
+          JSON.stringify(emptyReport.summary) + ' | ' +
+            (emptyReport.findings || []).map(function (f) { return f.code + ':' + f.message; }).join(' | ')
+        );
+        assert(
+          'leeres Projekt ohne Prototyp-Hinweis',
+          (emptyReport.findings || []).some(function (f) {
+            return f.code === 'not-setup' && /Lege deinen Prototyp/.test(f.message);
+          })
+        );
+
+        KBS.fs.attachRoot(KBS.testFs.createRoot(emptySkeleton({
+          '_prototype/index.html': '<!DOCTYPE html><html><body>Demo</body></html>'
+        })));
+        var protoReport = await KBS.check.runProject();
+        assert(
+          'leeres Projekt mit Prototyp',
+          protoReport.notSetup === true &&
+            protoReport.hasPrototype === true &&
+            (protoReport.findings || []).some(function (f) {
+              return f.code === 'not-setup' && /liegt schon ein Prototyp/.test(f.message);
+            }),
+          (protoReport.findings || []).map(function (f) { return f.message; }).join(' | ')
+        );
       } catch (err) {
         assert('Lauf', false, String(err && err.stack || err));
       }

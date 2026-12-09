@@ -42,7 +42,7 @@ write_liesmich "templates/partials" \
   "Wiederkehrende Teile (z. B. header.html, footer.html). Die KI legt sie bei der Einrichtung an."
 
 write_liesmich "schemas" \
-  "Baupläne der Seitentypen (JSON) und _global.json. Die KI legt sie bei der Einrichtung an."
+  "Baupläne der Seitentypen (JSON) und _global.json. Die KI legt Seitentypen bei der Einrichtung an."
 
 write_liesmich "content/pages" \
   "Eine JSON-Datei pro Seite. Die KI befüllt sie nur bei der Erstbefüllung; danach pflegt die Redaktion."
@@ -52,6 +52,20 @@ write_liesmich "content/media" \
 
 write_liesmich "static" \
   "Dateien, die unverändert in den Stamm der fertigen Website kommen (.htaccess, robots.txt, Favicon)."
+
+# Minimales gültiges Gerüst (leeres Projekt ist lesbar, aber „noch nicht eingerichtet“)
+cat > "$OUT/schemas/_global.json" << 'EOF'
+{
+  "label": "Globale Inhalte",
+  "groups": []
+}
+EOF
+
+cat > "$OUT/content/global.json" << 'EOF'
+{
+  "fields": {}
+}
+EOF
 
 mkdir -p "$OUT/config"
 cat > "$OUT/config/site.json" << 'EOF'
@@ -92,6 +106,7 @@ fi
 # Pflichtinhalt kurz prüfen
 for need in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md \
   .cursor/rules/kbs.mdc core/lib/kbs.js ki/SKILL.md config/site.json \
+  schemas/_global.json content/global.json \
   _prototype/LIESMICH.txt templates/partials/LIESMICH.txt; do
   if [[ ! -e "$OUT/$need" ]]; then
     echo "FEHLER: Fehlt im Paket: $need" >&2
