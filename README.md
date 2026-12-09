@@ -2,7 +2,7 @@
 
 Ein flat-file Content-System ohne Server: Backend und Website sind HTML, CSS und Vanilla-JS. Redaktion läuft im Browser (Chrome/Edge) über die File System Access API; Inhalte und Konfiguration liegen als JSON und Templates im Projektordner.
 
-Der verbindliche Vertrag für Verhalten, Datenformat und Module ist **[SPEC.md](SPEC.md)** (Stand v0.14). Dieses README fasst Orientierung und Einstieg zusammen.
+Der verbindliche Vertrag für Verhalten, Datenformat und Module ist **[SPEC.md](SPEC.md)** (Stand v0.15). Dieses README fasst Orientierung und Einstieg zusammen.
 
 ## Ein Website-Projekt beginnen
 
@@ -46,7 +46,8 @@ Details: SPEC Abschnitte 1 und 2.
 |---|---|
 | `core/` | Motor (lib + admin) – von der Projekts-KI nicht verändern |
 | `admin.html` | Einstieg Backend (Doppelklick) |
-| `pruefen.html` | Projektprüfung / Prüfmonitor → schreibt `config/pruefbericht.md` |
+| `pruefen.html` | Projektprüfung / Prüfmonitor → schreibt `config/pruefbericht.md` und `.json` |
+| `beispiel-blog/` | zweiter Prüfstand (Blog aus Testlauf 1), nur lesend |
 | `start.html` | Einstieg für die Einrichtung (Prompt + Links) |
 | `tests/` | Testseiten (unit, content, form, export, render, check) |
 | `beispiel/` | fester **Prüfstand** inkl. `erwartet/`; Backend öffnet ihn nur lesend |
@@ -68,7 +69,7 @@ Gibt es in diesem Ordner `tests/` und `beispiel/`, ist das die **Werkstatt** zur
 - Einstieg: `ki/SKILL.md` (Stationen 0–5, Haltepunkte, harte Regeln).
 - Details: `ki/1-system.md` … `ki/4-qualitaet.md`, Vorlagen unter `ki/vorlagen/`.
 - Fortschritt: `config/status.json` (inkl. Feld `schritt` in Station 3) und `PROJEKT.md`.
-- Prüfung: Mensch öffnet `pruefen.html` (Chrome/Edge); der **Prüfmonitor** prüft bei Dateiänderungen erneut und schreibt `config/pruefbericht.md` für die KI.
+- Prüfung: Mensch öffnet `pruefen.html` (Chrome/Edge) und wählt denselben Projektordner wie im Backend; der **Prüfmonitor** prüft bei Dateiänderungen erneut und schreibt `config/pruefbericht.md` / `.json` für die KI.
 
 ## Schnellstart (Werkstatt)
 
@@ -95,6 +96,7 @@ Erledigt (laut Commits und SPEC):
 - **3b** Repeater, **3c** Seitenverwaltung
 - Meilenstein **„Backend fertig“** (SPEC v0.13)
 - KI-Paket und Prüfmonitor (SPEC v0.14): `pruefen.html` → `config/pruefbericht.md`, Teilstände ohne Seiten, Direktiven `data-link` / `data-class`
+- Nach Testlauf 1 (SPEC v0.15): IndexedDB-Handle je Seitenordner, Prüfung ohne `data-link`-Fehlalarme, gebündelter Bericht (`report.js`), Export-Hinweise einklappbar
 - Release-ZIP und Einstiegsanleitung (ab `KBS.version` 0.1.0)
 
 Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`.

@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.14 (Prüfmonitor, Teilstände, data-link/data-class, Paket)
+Stand: v0.15 (Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -732,3 +732,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Prüfung: data-link nicht als Feld-ID; Partials nur eingebunden; Platzhalter-Marker ignoriert; data-if ohne undefined-Warnung; Entwurf-Links entfernen | Testbericht 1 (B3–B5) |
 | 2026-12-09 | `report.js`: gebündelter Prüfbericht (md+json), Export-Meldungen mit `<details>` | Testbericht 1 (B6, D10.4) |
 | 2026-12-09 | Prüfmonitor: Ordner/Zeit sichtbar, Fokus-Refresh, Zwangsprüfung 45 s; Ursache „kein Bericht“ = oft falscher Ordner | Testbericht 1 (Monitor) |
+| 2026-12-09 | SPEC v0.15: Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht | Testbericht 1 |
