@@ -175,7 +175,7 @@ Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/sta
 
 ### Schritt 5 – Baupläne schreiben
 
-Nach `ki/3-redaktion.md`. Jede Feld-ID in einer Vorlage braucht ein Feld im Bauplan des Seitentyps (bzw. in `schemas/_global.json` für `global.*`). Dazu `config/site.json`: `name` (Markenname), `language` aus `<html lang>`, `baseUrl` nur, wenn die Domain bekannt ist, `specVersion` wie in `SPEC.md`.
+Nach `ki/3-redaktion.md`. Jede Feld-ID in einer Vorlage braucht ein Feld im Bauplan des Seitentyps (bzw. in `schemas/_global.json` für `global.*`). Dazu `config/site.json`: `name` (Markenname), `language` aus `<html lang>`, `baseUrl` nur, wenn die Domain bekannt ist, `specVersion` wie in `SPEC.md`. Trage außerdem die Hauptfarbe des Prototyps als Akzentfarbe des Backends ein: `"admin": { "accent": "#2F5FFF" }` – meist die Farbe von Knöpfen oder Links. So fühlt sich das Backend nach der eigenen Website an; ist die Farbe zu hell, gleicht das Backend den Kontrast selbst aus.
 
 **Prüfpunkt 1:** Lies `config/pruefbericht.md`. Jetzt werden Vorlagen und Baupläne gegeneinander geprüft (Markierung ohne Feld, Feld ohne Markierung, optionales Feld ohne `data-if`).
 

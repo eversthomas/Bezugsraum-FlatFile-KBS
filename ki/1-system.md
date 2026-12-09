@@ -98,7 +98,13 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 - **Ampel:** rot = muss behoben werden; gelb = beheben oder bewusst akzeptieren und in `PROJEKT.md` begründen; grün = in Ordnung.
 - **Aktualität:** Ist der Zeitstempel älter als deine letzte Änderung, warte kurz und lies erneut. Bleibt er alt, läuft der Monitor nicht – arbeite mit der Selbstprüfung aus `ki/2-umwandlung.md` weiter und bitte am Ende von Station 3 einmal darum, ihn zu öffnen.
 - **Backend-Vorschau** (`admin.html`): öffnet der Mensch in Station 4. Bitte ihn dabei, in der Kopfzeile zu prüfen, ob der richtige Projektordner geöffnet ist.
-- `config/pruefbericht.md` wird nie exportiert.
+- Neben `config/pruefbericht.md` gibt es `config/pruefbericht.json` mit denselben Befunden maschinenlesbar (Code, Ebene, Ort, Anzahl, Abhilfe). Lies bevorzugt die JSON-Datei, wenn du Befunde abarbeitest.
+- Gleichartige Befunde sind gebündelt („betrifft alle 15 Seiten“). Rot sind nur Befunde, die den Export blockieren würden.
+- Beide Berichtsdateien werden nie exportiert.
+
+## Neue Versionen des Systems
+
+Das System (`core/`, `ki/`, `admin.html`, `pruefen.html`, `start.html`, `SPEC.md` und die Einstiegsdateien) wird bei einer neuen Version vom Menschen ausgetauscht – wie, steht in der `README.md` des Systems bzw. in den Release-Hinweisen. Du tauschst diese Dateien nie selbst aus. Projektdaten bleiben dabei unberührt.
 
 ## Zustand
 

@@ -112,7 +112,7 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 
 ### Station 5 – Übergeben
 - Schreibe `REDAKTION.md`: eine kurze Anleitung für die Menschen, die die Website pflegen.
-- Erkläre, wie die fertige Website entsteht: im Backend oben auf **„Exportieren“** klicken; das Ergebnis liegt im Ordner `dist/` dieses Projekts; den **Inhalt** von `dist/` per FTP oder über die Oberfläche des Hosters auf den Webspace laden. Nach jeder Änderung: speichern, exportieren, hochladen.
+- Erkläre, wie die fertige Website entsteht: im Backend oben auf **„Exportieren“** klicken; das Ergebnis liegt im Ordner `dist/` dieses Projekts; den **Inhalt** von `dist/` per FTP oder über die Oberfläche des Hosters auf den Webspace laden. Nach jeder Änderung: speichern, exportieren, hochladen. Erwähne den Schalter „Nach dem Speichern automatisch exportieren“ – er hält `dist/` aktuell, solange keine Fehler vorliegen.
 - Schließe `PROJEKT.md` ab und setze in `status.json` `abgeschlossen: true`.
 
 ### Änderungsbesuch
