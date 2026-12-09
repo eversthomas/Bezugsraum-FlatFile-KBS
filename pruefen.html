@@ -93,11 +93,12 @@
   <main>
     <h1>Projekt prüfen</h1>
     <p class="lead">
-      Wähle einen Projektordner. Die Prüfung läuft danach automatisch und schreibt
-      <code>config/pruefbericht.md</code> – für dich und für die KI. Tab bitte offen lassen.
-      Nur Chrome oder Edge.
+      Wähle denselben Projektordner wie im Backend. Die Prüfung läuft danach automatisch und schreibt
+      <code>config/pruefbericht.md</code> sowie <code>config/pruefbericht.json</code> – für dich und für die KI.
+      Tab bitte offen lassen. Nur Chrome oder Edge.
     </p>
     <p class="monitor" id="monitorHint" role="status">Prüfmonitor aktiv – Tab bitte offen lassen</p>
+    <p class="status" id="monitorMeta" hidden></p>
     <div class="gate" id="gate">
       <div class="row">
         <button type="button" id="btnPick">Projektordner wählen</button>
@@ -143,12 +144,72 @@
       var resultsEl = document.getElementById('results');
       var summaryEl = document.getElementById('summary');
       var monitorHint = document.getElementById('monitorHint');
+      var monitorMeta = document.getElementById('monitorMeta');
       var ready = false;
       var running = false;
       var lastFingerprint = '';
+      var lastReportAt = null;
       var monitorTimer = null;
       var POLL_MS = 3000;
+      var FORCE_MS = 45000;
+      var lastForcedAt = 0;
       var pendingMismatch = null;
+      var activeFolderLabel = '';
+
+      function updateMonitorMeta() {
+        if (!ready) {
+          monitorMeta.hidden = true;
+          return;
+        }
+        var parts = [];
+        if (activeFolderLabel) {
+          parts.push('Ordner „' + activeFolderLabel + '“');
+        }
+        if (lastReportAt) {
+          try {
+            parts.push(
+              'letzter Bericht ' +
+                lastReportAt.toLocaleString('de-DE', {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  second: '2-digit'
+                })
+            );
+          } catch (errTime) {
+            parts.push('letzter Bericht ' + lastReportAt.toISOString());
+          }
+        }
+        monitorMeta.textContent = parts.join(' · ');
+        monitorMeta.hidden = !parts.length;
+        monitorHint.textContent =
+          'Prüfmonitor aktiv – Tab bitte offen lassen' +
+          (activeFolderLabel ? ' (wacht über „' + activeFolderLabel + '“)' : '');
+      }
+
+      function pollFingerprint(force) {
+        if (!ready || running) {
+          return;
+        }
+        KBS.check
+          .projectFingerprint()
+          .then(function (fp) {
+            var now = Date.now();
+            var changed = fp && fp !== lastFingerprint;
+            var due = force || (now - lastForcedAt >= FORCE_MS);
+            if (changed || due) {
+              if (due && !changed) {
+                lastForcedAt = now;
+              }
+              runCheck();
+            }
+          })
+          .catch(function (err) {
+            monitorHint.textContent =
+              'Prüfmonitor: Ordner nicht lesbar – ' +
+              (err && err.message ? err.message : String(err));
+            monitorHint.classList.add('is-on');
+          });
+      }
 
       function hideMismatchUi() {
         pendingMismatch = null;
@@ -278,10 +339,13 @@
             });
           })
           .then(function (report) {
+            lastReportAt = new Date();
+            lastForcedAt = Date.now();
+            updateMonitorMeta();
             renderReport(report);
           })
           .catch(function (err) {
-            summaryEl.textContent = 'Prüfung abgebrochen.';
+            summaryEl.textContent = 'Prüfung abgebrochen – Bericht nicht geschrieben.';
             resultsEl.innerHTML = '';
             var div = document.createElement('div');
             div.className = 'finding err';
@@ -294,6 +358,9 @@
               div.appendChild(meta);
             }
             resultsEl.appendChild(div);
+            monitorHint.textContent =
+              'Prüfmonitor: Schreiben fehlgeschlagen – Ordnerzugriff prüfen oder Ordner neu wählen.';
+            monitorHint.classList.add('is-on');
           })
           .then(function () {
             running = false;
@@ -304,25 +371,38 @@
           });
       }
 
+      function onVisibility() {
+        if (document.visibilityState === 'visible') {
+          pollFingerprint(true);
+        }
+      }
+
+      function onFocus() {
+        pollFingerprint(true);
+      }
+
+      var monitorListenersBound = false;
+
       function startMonitor() {
         if (monitorTimer) {
           window.clearInterval(monitorTimer);
         }
+        lastForcedAt = Date.now();
         monitorTimer = window.setInterval(function () {
-          if (!ready || running) {
-            return;
-          }
-          KBS.check.projectFingerprint().then(function (fp) {
-            if (fp && fp !== lastFingerprint) {
-              runCheck();
-            }
-          }).catch(function () { /* ignore */ });
+          pollFingerprint(false);
         }, POLL_MS);
+        if (!monitorListenersBound) {
+          monitorListenersBound = true;
+          document.addEventListener('visibilitychange', onVisibility);
+          window.addEventListener('focus', onFocus);
+        }
       }
 
       function afterFolderReady(label) {
         hideMismatchUi();
+        activeFolderLabel = label || '';
         setReady(true, label);
+        updateMonitorMeta();
         summaryEl.textContent = 'Ordner gewählt – erste Prüfung …';
         resultsEl.innerHTML = '';
         startMonitor();

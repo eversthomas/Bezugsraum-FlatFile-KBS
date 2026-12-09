@@ -520,7 +520,7 @@ Fehler und Warnungen erscheinen **vollständig** und **alle auf einmal** (alle S
 
 ### Projektprüfung (`pruefen.html`)
 - Nach der Ordnerwahl prüft `pruefen.html` automatisch und schreibt `config/pruefbericht.md` (Zeitstempel, Status rot/gelb/grün, Befunde mit Datei, Problem und Abhilfe).
-- **Prüfmonitor:** Solange der Tab offen bleibt, prüft die Seite alle 3 Sekunden, ob sich Projektdateien geändert haben, und schreibt den Bericht bei Bedarf erneut. Sichtbarer Hinweis: „Prüfmonitor aktiv – Tab bitte offen lassen“.
+- **Prüfmonitor:** Solange der Tab offen bleibt, prüft die Seite alle 3 Sekunden, ob sich Projektdateien geändert haben, und schreibt den Bericht bei Bedarf erneut (zusätzlich spätestens alle 45 Sekunden und beim Zurückkehren in den Tab). Sichtbarer Hinweis mit Ordnernamen und Uhrzeit des letzten Berichts. Häufigste Ursache für „kein Bericht“: falscher gemerkter Ordner (siehe Gemerkter Projektordner) – dann landet der Bericht woanders oder die Beobachtung trifft die KI-Änderungen nicht.
 - `config/pruefbericht.md` wird vom Export ignoriert (liegt nicht unter `dist/`).
 
 ### Aufbau der Oberfläche
@@ -731,3 +731,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | IndexedDB-Handle je Seitenordner; Plausibilität nach restore; Ordnername in UI | Testbericht 1 (D9) |
 | 2026-12-09 | Prüfung: data-link nicht als Feld-ID; Partials nur eingebunden; Platzhalter-Marker ignoriert; data-if ohne undefined-Warnung; Entwurf-Links entfernen | Testbericht 1 (B3–B5) |
 | 2026-12-09 | `report.js`: gebündelter Prüfbericht (md+json), Export-Meldungen mit `<details>` | Testbericht 1 (B6, D10.4) |
+| 2026-12-09 | Prüfmonitor: Ordner/Zeit sichtbar, Fokus-Refresh, Zwangsprüfung 45 s; Ursache „kein Bericht“ = oft falscher Ordner | Testbericht 1 (Monitor) |
