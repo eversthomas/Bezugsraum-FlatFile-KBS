@@ -215,6 +215,31 @@ a:focus-visible {
 
 .kbs-dirty[hidden] { display: none; }
 
+.kbs-auto-export {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.kbs-auto-export input {
+  margin: 0;
+}
+
+.kbs-last-export {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.kbs-last-export[hidden] {
+  display: none;
+}
+
 .kbs-status {
   padding: 0.35rem 1rem;
   font-size: 0.9rem;

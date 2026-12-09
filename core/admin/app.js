@@ -27,11 +27,83 @@
     reservedExtra: [],
     uploading: 0,
     exporting: false,
+    autoExport: false,
+    autoExportTimer: null,
+    lastExportAt: null,
+    layoutApi: null,
     bootRoot: null,
     listenersBound: false,
     pageActionBusy: false,
     restoreChain: Promise.resolve()
   };
+
+  var AUTO_EXPORT_MS = 1500;
+
+  function prefsKey(suffix) {
+    try {
+      if (KBS.fs && typeof KBS.fs.idbKeyForPage === 'function') {
+        return String(KBS.fs.idbKeyForPage()).replace(/^projectDir/, 'kbs-' + suffix);
+      }
+      return 'kbs-' + suffix + ':' + String(location.href).replace(/[^/]*$/, '');
+    } catch (err) {
+      return 'kbs-' + suffix;
+    }
+  }
+
+  function loadAutoExportPref() {
+    try {
+      return localStorage.getItem(prefsKey('auto-export')) === '1';
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function saveAutoExportPref(on) {
+    try {
+      localStorage.setItem(prefsKey('auto-export'), on ? '1' : '0');
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function loadLastExportAt() {
+    try {
+      var raw = localStorage.getItem(prefsKey('last-export'));
+      return raw ? new Date(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveLastExportAt(date) {
+    try {
+      localStorage.setItem(prefsKey('last-export'), date.toISOString());
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function updateLastExportLabel() {
+    if (!state.ui || !state.ui.lastExportEl) {
+      return;
+    }
+    if (!state.lastExportAt) {
+      state.ui.lastExportEl.hidden = true;
+      state.ui.lastExportEl.textContent = '';
+      return;
+    }
+    var t;
+    try {
+      t = state.lastExportAt.toLocaleTimeString('de-DE', {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    } catch (err) {
+      t = state.lastExportAt.toISOString().slice(11, 16);
+    }
+    state.ui.lastExportEl.textContent = 'zuletzt exportiert: ' + t;
+    state.ui.lastExportEl.hidden = false;
+  }
 
   function pageKey(page) {
     return (page && (page._sourceId || page.id)) || null;
@@ -982,6 +1054,9 @@
       setDirty(after !== snapBefore);
       refreshPagesList();
       schedulePreview(true);
+      if (state.autoExport && !state.readOnly && !state.pruefstand) {
+        scheduleAutoExport();
+      }
       return true;
     } catch (err) {
       // N15: außen gelöschte Datei verständlich melden
@@ -1112,6 +1187,78 @@
     }
   }
 
+  function scheduleAutoExport() {
+    if (state.autoExportTimer) {
+      clearTimeout(state.autoExportTimer);
+    }
+    state.autoExportTimer = setTimeout(function () {
+      state.autoExportTimer = null;
+      runAutoExport();
+    }, AUTO_EXPORT_MS);
+  }
+
+  async function runAutoExport() {
+    if (state.exporting || state.readOnly || state.pruefstand || !state.autoExport) {
+      return;
+    }
+    if (state.dirty || state.uploading > 0) {
+      scheduleAutoExport();
+      return;
+    }
+    setExporting(true);
+    KBS.admin.shell.setStatus(state.ui, 'Auto-Export prüft …', 'warn');
+    try {
+      var probe = await KBS.export.run({ dryRun: true });
+      if (!probe.ok) {
+        KBS.admin.shell.setStatus(
+          state.ui,
+          'Auto-Export übersprungen – Export hätte Fehler. dist/ unverändert.',
+          'warn'
+        );
+        return;
+      }
+      var result = await KBS.export.run({
+        onProgress: function (info) {
+          var msg = info.message || 'Auto-Export …';
+          if (info.ratio != null) {
+            msg += ' (' + Math.round(info.ratio * 100) + ' %)';
+          }
+          KBS.admin.shell.setStatus(state.ui, msg, 'warn');
+        }
+      });
+      if (!result.ok) {
+        KBS.admin.shell.setStatus(
+          state.ui,
+          'Auto-Export abgebrochen – dist/ unverändert.',
+          'err'
+        );
+        return;
+      }
+      state.lastExportAt = new Date();
+      saveLastExportAt(state.lastExportAt);
+      updateLastExportLabel();
+      if (KBS.report && KBS.report.exportUiSummary) {
+        var uiSum = KBS.report.exportUiSummary(result);
+        KBS.admin.shell.setStatus(
+          state.ui,
+          'Auto-Export: ' + uiSum.headline,
+          uiSum.kind,
+          { groups: uiSum.groups }
+        );
+      } else {
+        KBS.admin.shell.setStatus(state.ui, 'Auto-Export fertig.', 'ok');
+      }
+    } catch (err) {
+      KBS.admin.shell.setStatus(
+        state.ui,
+        'Auto-Export fehlgeschlagen: ' + (err && err.message ? err.message : err),
+        'err'
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function runExport() {
     if (state.readOnly) {
       KBS.admin.shell.setStatus(state.ui, 'Nur Lesen: Export ist deaktiviert.', 'warn');
@@ -1178,6 +1325,10 @@
         KBS.admin.shell.setStatus(state.ui, setupMsg, 'warn');
         return;
       }
+
+      state.lastExportAt = new Date();
+      saveLastExportAt(state.lastExportAt);
+      updateLastExportLabel();
 
       if (KBS.report && KBS.report.exportUiSummary) {
         var uiSum = KBS.report.exportUiSummary(result);
@@ -1274,6 +1425,17 @@
       KBS.admin.layout && KBS.admin.layout.init
         ? KBS.admin.layout.init(state.ui)
         : null;
+    state.autoExport = loadAutoExportPref();
+    state.lastExportAt = loadLastExportAt();
+    if (state.ui.autoExportEl) {
+      state.ui.autoExportEl.checked = !!state.autoExport;
+      state.ui.autoExportEl.disabled = !!(state.readOnly || state.pruefstand);
+      state.ui.autoExportEl.addEventListener('change', function () {
+        state.autoExport = !!state.ui.autoExportEl.checked;
+        saveAutoExportPref(state.autoExport);
+      });
+    }
+    updateLastExportLabel();
 
     // S24: UI-Listener nur einmal; globale Tastatur/Fenster-Listener ebenfalls
     if (!state.listenersBound) {

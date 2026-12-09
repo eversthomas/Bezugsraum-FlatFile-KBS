@@ -539,6 +539,8 @@ Drei Bereiche:
 
 **Formular-Gliederung:** Seiteneigenschaften sind ein kompakter erster Abschnitt. Schema-Gruppen sind einklappbare Karten mit Titel, Hilfetext und Zähler für offene Pflichtfelder/Fehler. Bis drei Gruppen starten alle offen, sonst nur die erste; Gruppen mit Fehlern öffnen sich. Zustand je Seitentyp gemerkt. Oben im Formular bleibt eine Sprungleiste zu allen Abschnitten sichtbar. Repeater-Karten zeigen eingeklappt Kurzbeschriftung und ggf. Vorschaubild.
 
+**Auto-Export (optional):** Schalter „Auto-Export“ in der Kopfzeile, Standard aus, Merker pro Projektordner. Nach dem Speichern, entprellt (1,5 s): Probeexport; nur wenn fehlerfrei wird `dist/` geschrieben, sonst kurze Meldung und `dist/` unangetastet. Anzeige „zuletzt exportiert: HH:MM“.
+
 Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Skill/`, nicht Teil des Nutzerpakets): ruhig, aufgeräumt, Hilfetexte direkt am Feld.
 
 ### Formular und Feldtypen
@@ -748,3 +750,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Backend: einklappbare Formulargruppen, Sprungleiste, kompakte Repeater | Testbericht 1 (D10.3) |
 | 2026-12-09 | Backend: modernes CSS über Variablen; optional `admin.accent` in site.json mit Kontrastkorrektur | Testbericht 1 (D10) |
 | 2026-12-09 | Bericht: gebündelte Hinweiszahl, Partial „alle N Seiten“, mehrere Entwurf-Ziele als ein Befund | Testbericht 1 |
+| 2026-12-09 | Optionaler Auto-Export nach Speichern (Probe zuerst, dist/ nur ohne Fehler) | Testbericht 1 (D10.5) |

@@ -31,6 +31,10 @@
       '</div>' +
       '<div class="kbs-header-actions">' +
       '<span class="kbs-dirty" id="kbs-dirty" hidden>● Ungespeichert</span>' +
+      '<label class="kbs-auto-export" title="Nach dem Speichern automatisch exportieren">' +
+      '<input type="checkbox" id="kbs-auto-export">' +
+      '<span>Auto-Export</span></label>' +
+      '<span class="kbs-last-export" id="kbs-last-export" hidden></span>' +
       '<button type="button" id="kbs-switch-folder" class="kbs-btn">Ordner wechseln</button>' +
       '<button type="button" id="kbs-toggle-preview" class="kbs-btn">Vorschau aus</button>' +
       '<button type="button" id="kbs-export" class="kbs-btn">Exportieren</button>' +
@@ -99,6 +103,8 @@
       contextStatusEl: document.getElementById('kbs-context-status'),
       saveBtn: document.getElementById('kbs-save'),
       exportBtn: document.getElementById('kbs-export'),
+      autoExportEl: document.getElementById('kbs-auto-export'),
+      lastExportEl: document.getElementById('kbs-last-export'),
       switchFolderBtn: document.getElementById('kbs-switch-folder'),
       togglePreviewBtn: document.getElementById('kbs-toggle-preview'),
       pagesRoot: document.getElementById('kbs-pages-root'),
