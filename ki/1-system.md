@@ -71,7 +71,7 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 
 **Kann (noch) nicht (Grenzen dieses Systems):**
 - Dropdown-Menüs und mehrere Menüs – es gibt genau eine, flache Navigation (`nav`).
-- Listen in Listen (eingeschränkt, siehe SPEC 7.2).
+- Listen in Listen – mit einer Ausnahme: In einem Listeneintrag darf ein Mehrfach-Verweis dieses Eintrags durchlaufen werden (siehe `ki/5-listen-und-verweise.md`).
 - Seitenzählung („Seite 2 von 5“) bei langen Listen.
 - Formatierten Text (Absätze, Fettungen, Links im Fließtext).
 - Einen eigenen, längeren Titel für die Startseite (sie heißt im Browser-Tab wie die Website).

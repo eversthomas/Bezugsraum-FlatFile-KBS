@@ -74,7 +74,7 @@ Ein Element, das Text **und** einen Link oder eine Hervorhebung enthält (`<p>Mo
 Farben, Hintergrundbilder oder Breiten stehen oft direkt am Element (`style="background:#2F5FFF"`). `data-attr` kann einen `style` nicht teilweise setzen. Entscheidungsliste mit dieser Empfehlung:
 
 1. **Fest lassen**, wenn sich der Wert selten ändert (Normalfall).
-2. Soll eine **Farbe** pflegbar sein (z. B. je Kategorie): Feldtyp `color` und Markierung `data-style`, am besten über eine CSS-Variable (`data-style="--akzent:farbe"`, im CSS `var(--akzent)`). Andere Werte (Bilder, Breiten) bleiben fest; vermerke den Wunsch in „Offene Punkte – Core“.
+2. Soll eine **Farbe** pflegbar sein (z. B. je Kategorie): Feldtyp `color` und Markierung `data-style` – direkt am Element (`data-style="background:farbe"`, keine Designänderung) oder über eine CSS-Variable, wenn die Farbe an mehreren Stellen gebraucht wird (siehe `ki/5-listen-und-verweise.md`). Andere Werte (Bilder, Breiten) bleiben fest; vermerke den Wunsch in „Offene Punkte – Core“.
 
 ### 9. Was nicht abbildbar ist
 
@@ -89,7 +89,7 @@ Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Ver
 
 ### 11. Reservierte Namen prüfen
 
-Verwendet der Prototyp selbst `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link` oder `data-class`? Dann melde es – diese Namen gehören dem System.
+Verwendet der Prototyp selbst `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link`, `data-class`, `data-style`, `data-format`, `data-count` oder die Listenangaben `data-type`, `data-where`, `data-sort`, `data-limit`, `data-offset`, `data-exclude`? Dann melde es – diese Namen gehören dem System (Filter- und Sortierskripte nutzen sie oft).
 
 ### Ergebnis von Station 1
 
@@ -143,19 +143,19 @@ Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/sta
 | globaler Wert | `global.<feld>` | `<p data-field="global.footer_adresse">…</p>` |
 | Seitenwerte | `page.title`, `page.description` | `<h1 data-field="page.title">` |
 | Website-Name | `site.name` | `<a class="brand" data-field="site.name">` |
-| Datum formatiert | `data-format` | `<time data-field="datum" data-format="d. MMMM yyyy" data-attr="datetime:datum">` |
+| Datum formatiert | `data-format` | `<time data-field="datum" data-format="d. MMMM yyyy" data-attr="datetime:datum">` – Platzhalter: `d dd M MM MMM MMMM yy yyyy` |
 | Farbe aus Wert | `data-style` | `<a data-style="--kat-farbe:hauptkategorie.farbe">` |
 | Wert einer verwiesenen Seite | Punktnotation | `<span data-field="hauptkategorie.title">` |
 | Liste aus Seiten | `data-repeat="pages"` | siehe `ki/5-listen-und-verweise.md` |
 | Anzahl passender Seiten | `data-count="pages"` | siehe `ki/5-listen-und-verweise.md` |
-| pflegbarer Link (Feldtyp `link`) | siehe `SPEC.md` 7.3 | Ziel ist eine Seite oder eine Adresse |
+| pflegbarer Link (Feldtyp `link`) | Punktnotation | `<a data-attr="href:mehr.url; target:mehr.target" data-field="mehr.label">` |
 | Link zur Startseite | `home` | `<a class="brand" data-attr="href:home">` |
 
 - `<title>`, `<meta name="description">`, `lang` und Canonical setzt der Renderer selbst. Nicht markieren.
 - **Jedes optionale Feld** braucht `data-if` – auf dem Element selbst oder auf dem umschließenden Element, damit nichts Leeres stehen bleibt.
 - **Links auf andere Seiten** immer mit `data-link="<slug>"` (Startseite: `data-link="index"`). Den Dummy-`href` des Prototyps darfst du stehen lassen; er wird ersetzt.
 
-**Erweiterbare Liste:** `data-repeat` steht auf dem **direkten Elternelement** der Einträge. Das **erste Kind** ist die Vorlage für jeden Eintrag; weitere Dummy-Kopien dürfen stehen bleiben und werden entfernt. Innerhalb gelten **nur** die IDs der Unterfelder sowie `page.*`, `global.*`, `site.*`, `home` – nicht die übrigen Felder der Seite.
+**Erweiterbare Liste:** `data-repeat` steht auf dem **direkten Elternelement** der Einträge. Das **erste Kind** ist die Vorlage für jeden Eintrag; weitere Dummy-Kopien dürfen stehen bleiben und werden entfernt. Innerhalb gelten **nur** die IDs der Unterfelder sowie `page.*`, `global.*`, `site.*`, `home` – nicht die übrigen Felder der Seite. (Bei Listen aus Seiten – `data-repeat="pages"` – gelten andere Regeln, siehe `ki/5-listen-und-verweise.md`.)
 
 ```html
 <div class="leistungen-list" data-repeat="leistungen">
