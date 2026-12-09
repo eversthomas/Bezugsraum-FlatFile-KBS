@@ -751,3 +751,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Backend: modernes CSS über Variablen; optional `admin.accent` in site.json mit Kontrastkorrektur | Testbericht 1 (D10) |
 | 2026-12-09 | Bericht: gebündelte Hinweiszahl, Partial „alle N Seiten“, mehrere Entwurf-Ziele als ein Befund | Testbericht 1 |
 | 2026-12-09 | Optionaler Auto-Export nach Speichern (Probe zuerst, dist/ nur ohne Fehler) | Testbericht 1 (D10.5) |
+| 2026-12-09 | `werkzeuge/projekt-aktualisieren.sh`; README Update-Pfad; Version auf start.html | Testbericht 1 |

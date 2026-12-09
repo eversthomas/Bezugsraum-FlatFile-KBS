@@ -68,7 +68,14 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--accent);
-      margin: 0 0 0.75rem;
+      margin: 0 0 0.35rem;
+    }
+
+    .version {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0 0 0.85rem;
     }
 
     h1 {
@@ -279,6 +286,7 @@
     </div>
 
     <p class="brand">Bezugsraum FlatFile-KBS</p>
+    <p class="version">Systemversion <span class="kbs-version-label">…</span></p>
     <h1>Einstieg</h1>
 
     <div class="project-line">
@@ -369,7 +377,7 @@
     </section>
 
     <footer class="site-foot">
-      <p>Version <span id="kbs-version">…</span> · <a href="LICENSE">MIT-Lizenz</a></p>
+      <p>Version <span class="kbs-version-label">…</span> · <a href="LICENSE">MIT-Lizenz</a></p>
       <p>
         Nutzung auf eigenes Risiko; Details zu Haftung und Verantwortung stehen in der
         <a href="README.md">README</a> und der <a href="LICENSE">LICENSE</a>.
@@ -430,9 +438,11 @@
       }
 
       // Version
-      var verEl = document.getElementById('kbs-version');
-      if (verEl && window.KBS && KBS.version) {
-        verEl.textContent = KBS.version;
+      if (window.KBS && KBS.version) {
+        var verNodes = document.querySelectorAll('.kbs-version-label');
+        for (var vi = 0; vi < verNodes.length; vi++) {
+          verNodes[vi].textContent = KBS.version;
+        }
       } else if (verEl) {
         verEl.textContent = '?';
       }

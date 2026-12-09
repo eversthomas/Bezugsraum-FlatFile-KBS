@@ -126,6 +126,35 @@ Entwicklung / Handtest ohne GitHub-Release:
 
 Ergebnis ohne Argument: `build/kbs-paket/` (`build/` steht in `.gitignore`). Enthalten u. a. `admin.html`, `start.html`, `pruefen.html`, `LICENSE`, `core/`, `ki/`, minimales Gerüst. Details: SPEC Abschnitt 3.
 
+## Projekt auf eine neue Version bringen
+
+### Für Nutzer (Release-ZIP)
+
+1. Neuestes Release-ZIP herunterladen und entpacken.
+2. Im **bestehenden** Website-Projekt nur diese Systemdateien und Ordner ersetzen (Projektdaten bleiben):
+   - `core/`
+   - `ki/`
+   - `.cursor/`
+   - `admin.html`
+   - `pruefen.html`
+   - `start.html`
+   - `SPEC.md`
+   - `LICENSE`
+   - `CLAUDE.md`
+   - `AGENTS.md`
+3. Nicht überschreiben: `config/`, `schemas/`, `templates/`, `assets/`, `content/`, `static/`, `_prototype/`, `dist/`, `PROJEKT.md`, `REDAKTION.md`.
+4. `start.html` öffnen – dort steht die Systemversion (`KBS.version`).
+
+### Für die Entwicklung (Skript)
+
+Aus der Werkstatt heraus ein bestehendes Testprojekt aktualisieren:
+
+```bash
+./werkzeuge/projekt-aktualisieren.sh ~/Sites/mein-website-projekt
+```
+
+Das Skript erzeugt zuerst ein frisches Paket und ersetzt nur die Systemdateien oben. Es bricht ab, wenn das Ziel kein Projekt ist (`config/site.json` fehlt), die Werkstatt ist (`tests/` + `beispiel/`) oder ein Prüfstand (`erwartet/`).
+
 ## Neue Version veröffentlichen
 
 Voraussetzung: Arbeitsbaum sauber, `KBS.version` in `core/lib/kbs.js` ist die neue Version (z. B. `0.1.1`).
