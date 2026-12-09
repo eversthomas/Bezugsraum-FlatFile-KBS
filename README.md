@@ -22,7 +22,8 @@ Details: SPEC Abschnitte 1 und 2.
 |---|---|
 | `core/` | Motor (lib + admin) – von der Projekts-KI nicht verändern |
 | `admin.html` | Einstieg Backend (Doppelklick) |
-| `tests/` | Testseiten (unit, content, form, export, render) |
+| `pruefen.html` | Projektprüfung (Doppelklick) |
+| `tests/` | Testseiten (unit, content, form, export, render, check) |
 | `beispiel/` | fester **Prüfstand** inkl. `erwartet/`; Backend öffnet ihn nur lesend |
 | `spielwiese/` | Ordner für **Handtests** (wie ein echtes Projekt) |
 | `_spike/` | frühe Machbarkeitstests / Spike |

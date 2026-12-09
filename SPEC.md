@@ -53,7 +53,8 @@ core/
 │   │   ├── repeat.js      # data-repeat
 │   │   └── partial.js     # data-partial
 │   ├── paths.js           # Umrechnung relativer Pfade
-│   ├── export.js          # Export nach dist/
+│   ├── export.js          # Export nach dist/ (inkl. dryRun für pruefen.html)
+│   ├── check.js           # Projektprüfung Templates ↔ Schemas ↔ Inhalt
 │   └── migrate.js         # Migrationen zwischen specVersions
 └── admin/
     ├── app.js             # Start und Orchestrierung
@@ -113,17 +114,23 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 /projekt-root
 ├── start.html          # Einstieg für Menschen (Doppelklick, ohne Server)
 ├── admin.html          # Einstieg Backend (Doppelklick)
-├── START.md            # Einstieg für die KI (Schritt 5)
+├── pruefen.html        # Projektprüfung (Doppelklick; Probeexport ohne dist/)
 ├── SPEC.md             # dieses Dokument
 ├── README.md           # Orientierung für Mensch und übernehmende KI
+├── CLAUDE.md           # Kurzregeln für Claude; verweist auf ki/SKILL.md
+├── AGENTS.md           # Kurzregeln für Agents; verweist auf ki/SKILL.md
+├── .cursor/rules/      # Cursor-Regeln (kbs.mdc)
+├── PROJEKT.md          # Protokoll der Einrichtung (KI + Mensch)
+├── REDAKTION.md        # Anleitung für die Redaktion (nach Übergabe)
 ├── docs/               # Entwicklungsdokumentation (Reviews u. a.) – nicht Teil eines Nutzerprojekts
 ├── ki/                 # Anleitung für die KI – Teil des Pakets
 ├── core/               # Motor – wird von der KI nie verändert
 │   ├── admin/          # Oberfläche (CSS, JS)
-│   └── lib/            # fs.js, schema.js, render.js, export.js
+│   └── lib/            # fs.js, schema.js, check.js, render.js, export.js, …
 ├── _prototype/         # Design-Prototyp, unverändert (Input)
 ├── config/
-│   └── site.json       # globale Einstellungen
+│   ├── site.json       # globale Einstellungen
+│   └── status.json     # Stand der KI-Einrichtung (siehe unten)
 ├── schemas/            # Baupläne der Seitentypen
 ├── templates/          # HTML-Templates (eine Datei pro Seitentyp)
 │   └── partials/       # wiederverwendbare Teile (header, footer)
@@ -136,13 +143,31 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 └── dist/               # Export-Ergebnis – gehört allein dem Export, wird bei jedem Export vollständig neu erzeugt
 ```
 
-**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `START.md`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
+**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
 
 Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklungsartefakt mit von Hand geschriebenen Soll-Ausgaben. Er gehört nicht zur Projektstruktur, wird nie exportiert und vom Backend ignoriert.
 
 `beispiel/` ist ein fester Prüfstand und wird nur zusammen mit `erwartet/` geändert. Für manuelle Tests dient `spielwiese/`.
 
-`docs/` (inkl. `docs/reviews/`) ist Entwicklungsdokumentation und gehört nicht zu einem Nutzerprojekt. `ki/` ist Anleitung für die KI und Teil des ausgelieferten Pakets.
+`docs/` (inkl. `docs/reviews/`) ist Entwicklungsdokumentation und gehört nicht zu einem Nutzerprojekt. `ki/` ist Anleitung für die KI und Teil des ausgelieferten Pakets. Einstieg für die KI: `ki/SKILL.md` (Kurzverweise: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/kbs.mdc`).
+
+### config/status.json
+
+Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an und aktualisiert sie nach jeder Station und an jedem Haltepunkt. Feldbedeutung und Beispiel: `ki/status-erklaerung.md`. Kurz:
+
+| Feld | Bedeutung |
+|---|---|
+| `formatVersion` | Version dieses Formats (`1`) |
+| `station` | aktuelle Station `0`–`5` |
+| `stationName` | `ankommen`, `verstehen`, `markieren`, `bauen`, `ausprobieren`, `uebergeben` |
+| `haltepunkt` | `null` oder `seitenarten` / `bereiche` / `abnahme` |
+| `wartetAufMensch` | KI wartet auf eine Entscheidung |
+| `abgeschlossen` | Einrichtung beendet |
+| `aenderungsbesuch` | spätere Änderung läuft |
+| `aktualisiert` | ISO-Zeitpunkt |
+| `hinweis` | ein Satz für Menschen |
+
+Vorlage für den Inhalt: `ki/status.json`. Vorlage für `PROJEKT.md`: `ki/PROJEKT.md`.
 
 ---
 
@@ -569,7 +594,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill im Projektordner: ruhig, aufgeräumt
 - Ungespeicherte Änderungen vor Anlegen, Duplizieren, Löschen oder Wiederherstellen werden mit dem bekannten Dialog behandelt.
 
 ### Später (nicht Teil des Backend-Meilensteins)
-Einrichtungsmodus und Hilfe-Panel (Schritt 5) · Migrationen.
+Hilfe-Panel im Backend · Migrationen. Die KI-Einrichtung läuft über `ki/SKILL.md`, `pruefen.html`, `PROJEKT.md` und `config/status.json`.
 
 ---
 
@@ -620,8 +645,7 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 
 ## 10. Reserviert für später
 
-- `PROJEKT.md` – Projektprotokoll (Entscheidungen, für Mensch und KI)
-- `config/status.json` – aktueller Stand des KI-Prozesses, vom Backend gelesen (Einrichtungsmodus)
+- Hilfe-Panel im Backend zum Lesen von `config/status.json` / Einrichtungsfortschritt
 - Sitemap, Open-Graph-Felder, optionaler SEO-Titel pro Seite
 - Weiterleitungen bei geänderten Slugs
 - Mehrsprachigkeit
@@ -666,3 +690,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | Sortieren schreibt sofort nur `order`, frisch gelesen; offene Formulare bleiben unberührt | keine Konflikte mit ungespeicherten Änderungen |
 | 2026-12-08 | SPEC v0.13: Speichern frisch lesen; Sortieren erneuert Merker nur bei unveränderter Datei; beschädigte Ebene sperrt Sortieren; Schema fehlt darf order; Schreibfehler bricht ab; Duplizieren respektiert creatable und kopiert alle Schlüssel; reservierte IDs `global`/`_…`; neue Eltern → Ende der Geschwister; Wiederherstellen ohne Eltern → oberste Ebene | Review Backend (K11, K12, S5–S7, S13–S15) |
 | 2026-12-08 | „Wert ersetzen“ (6.1b) gilt auch für Pflicht-Unterfelder im Repeater | Review-Widerspruch geklärt |
+| 2026-12-09 | `pruefen.html` + `check.js`; Einstieg über `ki/SKILL.md` statt `START.md`; `status.json` / `PROJEKT.md` / `REDAKTION.md` in der Ordnerstruktur | KI-Einrichtungsdokumente |
