@@ -772,6 +772,102 @@
         );
       })();
 
+      // Paket 3: Punktnotation über Verweise
+      (function () {
+        function pg(id, extra) {
+          return Object.assign(
+            {
+              id: id,
+              type: 'beitrag',
+              title: id,
+              slug: id,
+              description: '',
+              status: 'published',
+              order: 1,
+              inMenu: false,
+              fields: {}
+            },
+            extra || {}
+          );
+        }
+        var pages = [
+          pg('beitrag-1', {
+            title: 'Beitrag Eins',
+            fields: { kategorie: 'politik', auszug: 'A' }
+          }),
+          pg('politik', {
+            type: 'kategorie',
+            title: 'Politik',
+            fields: { farbe: '#2F5FFF', textfarbe: '#111' }
+          }),
+          pg('entwurf-kat', {
+            type: 'kategorie',
+            title: 'EntwurfKat',
+            status: 'draft',
+            fields: { farbe: '#000' }
+          })
+        ];
+        var res = r(
+          '<p data-field="kategorie.title"></p>' +
+            '<i data-field="kategorie.farbe"></i>' +
+            '<b data-if="kategorie.farbe">x</b>' +
+            '<em data-field="kategorie.url"></em>',
+          { kategorie: 'politik' },
+          { pages: pages }
+        );
+        assert(
+          'ref dot title',
+          res.doc.querySelector('p').textContent === 'Politik'
+        );
+        assert(
+          'ref dot farbe',
+          res.doc.querySelector('i').textContent === '#2F5FFF'
+        );
+        assert('ref dot if', !!res.doc.querySelector('b'));
+        assert(
+          'ref dot url',
+          /politik/.test(res.doc.querySelector('em').textContent),
+          res.doc.querySelector('em').textContent
+        );
+
+        var draft = r(
+          '<p data-field="kategorie.title"></p><b data-if="kategorie.title">x</b>',
+          { kategorie: 'entwurf-kat' },
+          { pages: pages }
+        );
+        assert('ref draft leer', draft.doc.querySelector('p').textContent === '');
+        assert('ref draft if weg', !draft.doc.querySelector('b'));
+        assert(
+          'ref draft Warnung gebündelt',
+          draft.w.filter(function (w) { return /Entwurf/.test(w); }).length === 1,
+          draft.w.join('|')
+        );
+
+        var missing = r(
+          '<p data-field="kategorie.title"></p>',
+          { kategorie: 'gibt-es-nicht' },
+          { pages: pages }
+        );
+        assert('ref missing leer', missing.doc.querySelector('p').textContent === '');
+        assert(
+          'ref missing Warnung',
+          missing.w.some(function (w) { return /fehlt/.test(w); })
+        );
+
+        var inList = r(
+          '<div data-repeat="pages" data-type="beitrag">' +
+            '<span data-field="kategorie.title"></span></div>',
+          {},
+          { pages: pages, slug: 'start' }
+        );
+        var spans = inList.doc.querySelectorAll('span');
+        assert(
+          'ref dot in pages-Liste',
+          spans.length === 1 && spans[0].textContent === 'Politik',
+          spans.length + ':' + (spans[0] && spans[0].textContent)
+        );
+      })();
+
       // Paket 3: Blog-Feldtypen validators
       (function () {
         var dateF = { id: 'datum', type: 'date', label: 'Datum', required: true };

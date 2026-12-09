@@ -21,9 +21,100 @@
     return globalObj;
   }
 
+  function getFromScopes(key, ctx) {
+    // Repeater: nur oberster Scope (kein Rückgriff auf Seitenfelder)
+    if (ctx.scopes.length > 1) {
+      var top = ctx.scopes[ctx.scopes.length - 1];
+      if (top && Object.prototype.hasOwnProperty.call(top, key)) {
+        return top[key];
+      }
+      return undefined;
+    }
+    for (var i = ctx.scopes.length - 1; i >= 0; i--) {
+      var scope = ctx.scopes[i];
+      if (scope && Object.prototype.hasOwnProperty.call(scope, key)) {
+        return scope[key];
+      }
+    }
+    return undefined;
+  }
+
+  function findPageById(pages, id) {
+    for (var i = 0; i < (pages || []).length; i++) {
+      if (pages[i] && pages[i].id === id) {
+        return pages[i];
+      }
+    }
+    return null;
+  }
+
+  function warnRefOnce(ctx, id, message) {
+    if (!ctx.refWarn) {
+      ctx.refWarn = Object.create(null);
+    }
+    if (ctx.refWarn[id]) {
+      return;
+    }
+    ctx.refWarn[id] = true;
+    ctx.warnings.push(message);
+  }
+
+  /**
+   * Eine Ebene: reference-ID → Meta/Feld der Zielseite (SPEC 7.3).
+   * Entwurf → leer + Warnung; fehlend → leer + Warnung (Export blockiert später).
+   */
+  function resolveReferenceProp(baseVal, prop, ctx) {
+    if (Array.isArray(baseVal)) {
+      return undefined;
+    }
+    if (typeof baseVal !== 'string' || !baseVal.trim()) {
+      return undefined;
+    }
+    var id = baseVal.trim();
+    var page = findPageById(ctx.pages, id);
+    if (!page) {
+      warnRefOnce(
+        ctx,
+        id,
+        'Verweisziel „' + id + '“ fehlt (keine Seite mit dieser ID).'
+      );
+      return undefined;
+    }
+    if (page.status !== 'published') {
+      warnRefOnce(
+        ctx,
+        id,
+        'Verweisziel „' +
+          (page.title || id) +
+          '“ ist Entwurf und fehlt in der Ausgabe.'
+      );
+      return undefined;
+    }
+    if (
+      prop === 'title' ||
+      prop === 'slug' ||
+      prop === 'description' ||
+      prop === 'id' ||
+      prop === 'type'
+    ) {
+      return page[prop];
+    }
+    if (prop === 'url') {
+      return ctx.fromPage
+        ? KBS.paths.pageUrl(ctx.fromPage, page)
+        : KBS.paths.pageUrl(page, page);
+    }
+    var fields = page.fields || {};
+    if (Object.prototype.hasOwnProperty.call(fields, prop)) {
+      return fields[prop];
+    }
+    return undefined;
+  }
+
   /**
    * Wert auflösen. In Repeatern (scopes.length > 1) kein Rückgriff auf Seitenfelder.
    * Prefixe global./site./page.: nur eigene Schlüssel (kein Prototype).
+   * Punktnotation über reference: eine Ebene (auch in Listen-Einträgen).
    */
   function lookup(key, ctx) {
     if (!key) {
@@ -57,22 +148,19 @@
       return Object.prototype.hasOwnProperty.call(ctx.global, gk) ? ctx.global[gk] : undefined;
     }
 
-    // Repeater: nur oberster Scope
-    if (ctx.scopes.length > 1) {
-      var top = ctx.scopes[ctx.scopes.length - 1];
-      if (top && Object.prototype.hasOwnProperty.call(top, key)) {
-        return top[key];
+    // Punktnotation über Verweis (eine Ebene), auch innerhalb von Listen
+    var dot = key.indexOf('.');
+    if (dot > 0) {
+      var base = key.slice(0, dot);
+      var prop = key.slice(dot + 1);
+      if (prop.indexOf('.') !== -1) {
+        return undefined;
       }
-      return undefined;
+      var baseVal = getFromScopes(base, ctx);
+      return resolveReferenceProp(baseVal, prop, ctx);
     }
 
-    for (var i = ctx.scopes.length - 1; i >= 0; i--) {
-      var scope = ctx.scopes[i];
-      if (scope && Object.prototype.hasOwnProperty.call(scope, key)) {
-        return scope[key];
-      }
-    }
-    return undefined;
+    return getFromScopes(key, ctx);
   }
 
   function buildNav(page, pages) {
