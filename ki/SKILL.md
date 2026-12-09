@@ -82,7 +82,7 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 - Erkläre den Ablauf in drei Sätzen und nenne die drei Haltepunkte.
 - Lege `PROJEKT.md` und `config/status.json` aus `ki/vorlagen/` an.
 
-### Station 1 – Verstehen · Wissen: `ki/2-umwandlung.md`
+### Station 1 – Verstehen · Wissen: `ki/2-umwandlung.md` (bei Beiträgen, Kategorien, Terminen zusätzlich `ki/5-listen-und-verweise.md`)
 - Analysiere den Prototyp nach `ki/2-umwandlung.md`, Teil „Station 1“.
 - Berichte in Alltagssprache: „Ich sehe drei Arten von Seiten …“
 - Sammle **alle** offenen Entscheidungen in einer nummerierten **Entscheidungsliste**, jeweils mit deiner Empfehlung (z. B. fehlende Seiten, auf die Links zeigen; fehlende Bilder; Inhalte im JavaScript; Text mit Link im selben Absatz; Dinge, die das System nicht kann; nötige Downloads wie Schriften).
@@ -142,5 +142,6 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 | `ki/2-umwandlung.md` | Prototyp → Vorlagen | Station 1, 3 |
 | `ki/3-redaktion.md` | Baupläne für eine gute Redaktion | Station 2, 3 |
 | `ki/4-qualitaet.md` | Sicherheit, Barrierefreiheit, SEO, KI-SEO | Station 4, auf Wunsch jederzeit |
+| `ki/5-listen-und-verweise.md` | Blog, Magazin, News, Termine: Zuordnungen und automatische Listen | Station 1–3, wenn der Prototyp Listen aus Einzelseiten zeigt |
 | `ki/vorlagen/` | `PROJEKT.md`, `status.json`, `status-erklaerung.md` | Station 0 |
 | `SPEC.md` | technischer Vertrag | bei Detailfragen |

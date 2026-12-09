@@ -59,7 +59,8 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 
 **Kann:**
 - beliebiges Design übernehmen, solange es HTML, CSS und JavaScript ist,
-- Texte, mehrzeilige Texte, Bilder und erweiterbare Listen pflegbar machen,
+- Texte, mehrzeilige Texte, Bilder, erweiterbare Listen, Datumsangaben, Farben, Auswahlfelder und Links pflegbar machen,
+- Seiten einander zuordnen (Beitrag → Kategorie, auch mehrfach) und Listen automatisch aus Seiten erzeugen (neueste Beiträge, Beiträge einer Kategorie, verwandte Beiträge) – siehe `ki/5-listen-und-verweise.md`,
 - Seiten anlegen, sortieren, im Backend unterordnen (nur zur Ordnung der Seitenliste – die Navigation bleibt flach), als Entwurf führen, in den Papierkorb legen,
 - Links zwischen Seiten automatisch richtig setzen (`data-link`) und die aktuelle Seite in der Navigation markieren (`data-class`),
 - JavaScript des Prototyps (Slider, Menüs) unverändert weiterlaufen lassen.
@@ -70,15 +71,15 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 
 **Kann (noch) nicht (Grenzen dieses Systems):**
 - Dropdown-Menüs und mehrere Menüs – es gibt genau eine, flache Navigation (`nav`).
-- Listen in Listen.
-- Listen, die sich automatisch aus anderen Seiten füllen (neueste Beiträge, Beiträge einer Kategorie), und Zuordnungen zwischen Seiten (Beitrag → Kategorie). Bis der Core das kann, sind solche Listen von Hand gepflegte Kopien – das muss der Mensch vorher wissen.
-- Formatierten Text (Absätze, Fettungen, Links im Fließtext) und Links als pflegbare Felder.
+- Listen in Listen (eingeschränkt, siehe SPEC 7.2).
+- Seitenzählung („Seite 2 von 5“) bei langen Listen.
+- Formatierten Text (Absätze, Fettungen, Links im Fließtext).
 - Einen eigenen, längeren Titel für die Startseite (sie heißt im Browser-Tab wie die Website).
   → In Station 1 auf die Entscheidungsliste, ggf. in `PROJEKT.md` unter „Offene Punkte – Core“.
 - Inhalte von selbst aktualisieren. Jede Änderung wird erst nach einem neuen Export und Upload sichtbar.
 
-**Noch nicht verfügbar** (siehe `SPEC.md`, „später“): Feldtypen `link`, `richtext`, `select`, `boolean`, `date`, `reference`; Sitemap; Mehrsprachigkeit.
-→ Plane mit den vorhandenen Feldtypen (`text`, `textarea`, `image`, `repeater`). Wo ein fehlender Typ wirklich nötig wäre, halte es in `PROJEKT.md` als offenen Punkt fest.
+**Noch nicht verfügbar** (siehe `SPEC.md`, „später“): Feldtypen `richtext`, `boolean`; Sitemap; Mehrsprachigkeit.
+→ Plane mit den vorhandenen Feldtypen (`text`, `textarea`, `image`, `repeater`, `date`, `reference`, `color`, `select`, `link`). Wo ein fehlender Typ wirklich nötig wäre, halte es in `PROJEKT.md` als offenen Punkt fest.
 
 ## Grundbegriffe für dich
 
@@ -88,6 +89,7 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 - **Globale Inhalte:** Felder, die auf allen Seiten gelten (Footer, Kontaktdaten) – Bauplan `schemas/_global.json`, Werte `content/global.json`.
 - **Partial:** wiederkehrender Teil wie Kopf oder Fuß, `templates/partials/<name>.html`.
 - **Slug:** Teil der Adresse. Die Startseite hat immer den Slug `index`.
+- **Verweis:** Feld vom Typ `reference`, speichert die **ID** einer anderen Seite. Über Punktnotation (`hauptkategorie.title`) erreichst du deren Werte.
 - **Entwurf / veröffentlicht:** Nur Seiten mit Status `published` kommen in die fertige Website.
 
 ## Deine Werkzeuge zum Prüfen

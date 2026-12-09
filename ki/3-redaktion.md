@@ -34,22 +34,14 @@ Im Zweifel: Vorschlag machen und in Station 2 fragen. Lieber ein Feld zu wenig a
 | `text` | Überschriften, kurze Zeilen, Beschriftungen | Absätze |
 | `textarea` | Absätze, Adressen, mehrzeilige Angaben (nur Zeilenumbrüche) | fett, kursiv, Links im Text |
 | `image` | Inhaltsbilder mit Alt-Text | Logo, Hintergründe aus CSS |
-| `repeater` | gleich aufgebaute, erweiterbare Einträge | einen einzelnen Block |
+| `repeater` | gleich aufgebaute, erweiterbare Einträge **innerhalb dieser Seite** | Listen, die aus anderen Seiten bestehen (dafür `data-repeat="pages"`) |
+| `date` | jedes Datum, nach dem sortiert oder das angezeigt wird | – |
+| `reference` | Zuordnung zu einer anderen Seite, einzeln oder mehrfach | freie Texte für Kategorien |
+| `color` | Farben, die die Redaktion wählen soll | Designfarben, die fest bleiben |
+| `select` | Auswahl aus wenigen festen Werten | lange oder offene Listen |
+| `link` | Knopf oder Link mit Text und Ziel (Seite oder Adresse) | Links im Fließtext |
 
-Weitere Typen (Link, Richtext, Auswahl, Datum) gibt es noch nicht. Braucht ein Bereich sie wirklich, vermerke das in `PROJEKT.md` als offenen Punkt.
-
-## Fehlende Feldtypen – Übergangsmuster
-
-Solange es die Typen noch nicht gibt (siehe `ki/1-system.md`), gelten diese Übergänge. Vermerke jeden davon in `PROJEKT.md` unter „Offene Punkte – Core“, damit er später umgestellt werden kann.
-
-| Gebraucht | Übergang | Hilfetext-Beispiel |
-|---|---|---|
-| Datum | `text` | „Datum wie es angezeigt wird, z. B. 9. Nov 2026.“ |
-| Farbe | `text` | „Farbcode mit #, z. B. #2F5FFF.“ |
-| Link auf eine Seite | `text` + `data-attr="href:<feld>"` | „Adresse der Zielseite, z. B. ueber-mich/ – so wie sie in der Seitenliste steht.“ |
-| Auswahl aus festen Werten | `text` | „Eine dieser Möglichkeiten: …“ |
-
-Achtung: Diese Übergänge prüft niemand automatisch (Tippfehler, nicht vorhandene Seiten). Sag das dem Menschen.
+Richtext und Ja/Nein-Felder gibt es noch nicht. Braucht ein Bereich sie wirklich, vermerke das in `PROJEKT.md` als offenen Punkt.
 
 ## Feld-IDs
 

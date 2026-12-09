@@ -74,11 +74,13 @@ Ein Element, das Text **und** einen Link oder eine Hervorhebung enthält (`<p>Mo
 Farben, Hintergrundbilder oder Breiten stehen oft direkt am Element (`style="background:#2F5FFF"`). `data-attr` kann einen `style` nicht teilweise setzen. Entscheidungsliste mit dieser Empfehlung:
 
 1. **Fest lassen**, wenn sich der Wert selten ändert (Normalfall).
-2. Soll er pflegbar sein (z. B. Farbe je Kategorie): in `PROJEKT.md` unter „Offene Punkte – Core“ vermerken. Ein eigenes Skript als Übergang nur mit ausdrücklicher Zustimmung – ohne JavaScript bleibt dann die Dummy-Farbe stehen.
+2. Soll eine **Farbe** pflegbar sein (z. B. je Kategorie): Feldtyp `color` und Markierung `data-style`, am besten über eine CSS-Variable (`data-style="--akzent:farbe"`, im CSS `var(--akzent)`). Andere Werte (Bilder, Breiten) bleiben fest; vermerke den Wunsch in „Offene Punkte – Core“.
 
 ### 9. Was nicht abbildbar ist
 
-Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Versand, Suche, Logins, Kommentare, **Dropdown-Menüs**, **mehrere Menüs** (z. B. Haupt- und Fußmenü), **Listen in Listen**, **Listen, die sich aus anderen Seiten speisen** (neueste Beiträge, Beiträge einer Kategorie, verwandte Artikel) und **Zuordnungen zwischen Seiten** (Beitrag → Kategorie). Jeder Fund kommt mit einem Lösungsweg auf die Entscheidungsliste.
+Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Versand, Suche, Logins, Kommentare, **Dropdown-Menüs**, **mehrere Menüs** (z. B. Haupt- und Fußmenü), **Listen in Listen**.
+
+**Listen aus anderen Seiten** (neueste Beiträge, Kategorien, verwandte Artikel, Termine) und **Zuordnungen zwischen Seiten** kann das System – lies dafür `ki/5-listen-und-verweise.md`. Jeder Fund kommt mit einem Lösungsweg auf die Entscheidungsliste.
 
 ### 10. Seitentitel und Name
 
@@ -141,6 +143,12 @@ Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/sta
 | globaler Wert | `global.<feld>` | `<p data-field="global.footer_adresse">…</p>` |
 | Seitenwerte | `page.title`, `page.description` | `<h1 data-field="page.title">` |
 | Website-Name | `site.name` | `<a class="brand" data-field="site.name">` |
+| Datum formatiert | `data-format` | `<time data-field="datum" data-format="d. MMMM yyyy" data-attr="datetime:datum">` |
+| Farbe aus Wert | `data-style` | `<a data-style="--kat-farbe:hauptkategorie.farbe">` |
+| Wert einer verwiesenen Seite | Punktnotation | `<span data-field="hauptkategorie.title">` |
+| Liste aus Seiten | `data-repeat="pages"` | siehe `ki/5-listen-und-verweise.md` |
+| Anzahl passender Seiten | `data-count="pages"` | siehe `ki/5-listen-und-verweise.md` |
+| pflegbarer Link (Feldtyp `link`) | siehe `SPEC.md` 7.3 | Ziel ist eine Seite oder eine Adresse |
 | Link zur Startseite | `home` | `<a class="brand" data-attr="href:home">` |
 
 - `<title>`, `<meta name="description">`, `lang` und Canonical setzt der Renderer selbst. Nicht markieren.
@@ -256,6 +264,6 @@ Bitte den Menschen erst in Station 4, die Vorschau im Backend anzusehen. Verglei
 ## Bekannte Grenzen
 
 - **Navigation:** eine Ebene, ein Menü. `parent` ordnet nur die Seitenliste im Backend. Dropdowns und ein zweites Menü (z. B. im Fuß) gibt es noch nicht – Fußlinks mit `data-link` einzeln setzen.
-- **Links als pflegbare Felder** (Text plus Ziel) gibt es noch nicht. Links bleiben fest, Ziele werden über `data-link` gebunden.
+- **Feste Links** auf bestimmte Seiten: `data-link`. **Links, die die Redaktion ändern soll** (Knopftext und Ziel): Feldtyp `link`.
 - **Formatierte Texte** (Absätze, Fettungen, Links im Fließtext) gibt es noch nicht. `textarea` erzeugt nur Zeilenumbrüche.
 - **Startseitentitel:** nur der Website-Name.
