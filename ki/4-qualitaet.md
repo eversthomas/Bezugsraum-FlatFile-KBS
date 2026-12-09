@@ -42,7 +42,8 @@ Eine statische Website hat wenig Angriffsfläche: keine Datenbank, kein Login, k
 
 | Punkt | Art | Prüfung / Vorschlag |
 |---|---|---|
-| Impressum und Datenschutzerklärung | B | Gibt es beide Seiten, von jeder Seite erreichbar (meist im Fuß)? Wenn nicht: Stufe 1. Inhalte schreibt nicht die KI – Hinweis auf Generatoren oder Fachleute |
+| Impressum und Datenschutzerklärung | B | Gibt es beide Seiten, **veröffentlicht** und von jeder Seite erreichbar (meist im Fuß)? Wenn nicht: Stufe 1. Inhalte schreibt nicht die KI – Hinweis auf Generatoren oder Fachleute |
+| Links auf Entwürfe | B | Verweist eine veröffentlichte Seite auf einen Entwurf, fehlt das Ziel online. Stufe 1: Zielseite veröffentlichen oder Link entfernen |
 | Externe Schriften (z. B. Google Fonts) | B | Laden Schriften von fremden Servern, Vorschlag: lokal in `assets/fonts/` ablegen. Stufe 1 |
 | Tracking, Cookies | B | Auflisten. Ohne Einwilligungslösung: Stufe 1, Vorschlag weglassen |
 
@@ -57,10 +58,12 @@ Maßstab ist WCAG 2.2, Stufe AA.
 | Alt-Texte | B | Inhaltsbilder: aussagekräftiger Alt-Text (Redaktion, das Backend weist darauf hin). Rein dekorative Bilder im Template: `alt=""` |
 | Genau eine `h1` je Seite, Überschriften ohne Sprünge | B | Reihenfolge `h1 → h2 → h3` prüfen |
 | Bereiche (Landmarks) | B | `header`, `nav`, `main`, `footer` vorhanden? |
-| Farbkontraste | B | Text zu Hintergrund mindestens 4,5 : 1, große Schrift 3 : 1. Abweichungen mit konkretem Farbvorschlag nennen – Designänderung, also fragen |
+| Farbkontraste | B | Text zu Hintergrund mindestens 4,5 : 1, große Schrift 3 : 1. Abweichungen mit konkretem Farbvorschlag nennen – Designänderung, also fragen. Häufiger Fall: hellgraue Nebentexte (z. B. `#9a9a9a` auf Weiß); Vorschlag `#767676` |
 | Sichtbarer Fokus | B | Ist bei Tastaturbedienung erkennbar, wo man ist? `outline: none` ohne Ersatz ist ein Befund |
 | Sprunglink „Zum Inhalt“ | B | empfohlen |
 | Verständliche Linktexte | B | „Mehr erfahren“ nur mit Zusammenhang; sonst ergänzen |
+| Karten als Links | B | Ist eine ganze Karte anklickbar, soll sie ein `<a>` sein – kein `div` mit Klick-Skript |
+| Symbol-Knöpfe | B | Knöpfe nur mit Symbol (Menü, Suche, Schließen) brauchen einen zugänglichen Namen (`aria-label`) |
 | Knöpfe sind `<button>`, Links sind `<a>` | B | Klick-Elemente ohne passendes Element melden |
 | Bewegung | B | Animationen respektieren `prefers-reduced-motion` |
 | Zoom | B | `user-scalable=no` oder `maximum-scale=1` im Viewport entfernen |

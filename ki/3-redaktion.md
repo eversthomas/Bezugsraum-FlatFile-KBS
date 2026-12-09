@@ -38,6 +38,19 @@ Im Zweifel: Vorschlag machen und in Station 2 fragen. Lieber ein Feld zu wenig a
 
 Weitere Typen (Link, Richtext, Auswahl, Datum) gibt es noch nicht. Braucht ein Bereich sie wirklich, vermerke das in `PROJEKT.md` als offenen Punkt.
 
+## Fehlende Feldtypen – Übergangsmuster
+
+Solange es die Typen noch nicht gibt (siehe `ki/1-system.md`), gelten diese Übergänge. Vermerke jeden davon in `PROJEKT.md` unter „Offene Punkte – Core“, damit er später umgestellt werden kann.
+
+| Gebraucht | Übergang | Hilfetext-Beispiel |
+|---|---|---|
+| Datum | `text` | „Datum wie es angezeigt wird, z. B. 9. Nov 2026.“ |
+| Farbe | `text` | „Farbcode mit #, z. B. #2F5FFF.“ |
+| Link auf eine Seite | `text` + `data-attr="href:<feld>"` | „Adresse der Zielseite, z. B. ueber-mich/ – so wie sie in der Seitenliste steht.“ |
+| Auswahl aus festen Werten | `text` | „Eine dieser Möglichkeiten: …“ |
+
+Achtung: Diese Übergänge prüft niemand automatisch (Tippfehler, nicht vorhandene Seiten). Sag das dem Menschen.
+
 ## Feld-IDs
 
 - Kleinbuchstaben, Ziffern, Unterstrich: `hero_headline`, `kontakt_telefon`.
@@ -97,6 +110,8 @@ Auch jede **Gruppe** bekommt einen kurzen Hilfetext: welcher Teil der Seite geme
 - `itemName`: wie ein Eintrag heißt („Leistung“, „Teammitglied“).
 - `itemLabel`: welches Unterfeld als Kurzbeschriftung dient (meist der Titel).
 - `min` und `max` aus dem Design ableiten: Ein Raster mit drei Spalten verträgt vielleicht 3 bis 9 Einträge.
+- Höchstens etwa sieben Unterfelder je Eintrag. Mehr wird im Backend unübersichtlich – prüfe, ob einige fest bleiben können.
+- Mehrere Listen auf einer Seite: jede in eine eigene Gruppe, in der Reihenfolge der Seite.
 - Unterfelder wie normale Felder: Beschriftung, Hilfetext, Pflicht nur wenn nötig.
 
 ## Beispiel: Bauplan einer Startseite

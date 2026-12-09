@@ -71,6 +71,7 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 **Kann (noch) nicht (Grenzen dieses Systems):**
 - Dropdown-Menüs und mehrere Menüs – es gibt genau eine, flache Navigation (`nav`).
 - Listen in Listen.
+- Listen, die sich automatisch aus anderen Seiten füllen (neueste Beiträge, Beiträge einer Kategorie), und Zuordnungen zwischen Seiten (Beitrag → Kategorie). Bis der Core das kann, sind solche Listen von Hand gepflegte Kopien – das muss der Mensch vorher wissen.
 - Formatierten Text (Absätze, Fettungen, Links im Fließtext) und Links als pflegbare Felder.
 - Einen eigenen, längeren Titel für die Startseite (sie heißt im Browser-Tab wie die Website).
   → In Station 1 auf die Entscheidungsliste, ggf. in `PROJEKT.md` unter „Offene Punkte – Core“.
@@ -96,7 +97,7 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 - **Prüfmonitor:** Der Mensch öffnet `pruefen.html` einmal (Ende von Station 2), wählt den Projektordner und lässt den Tab offen. Der Monitor prüft bei jeder Dateiänderung neu und schreibt das Ergebnis nach **`config/pruefbericht.md`**: Zeitstempel, Gesamtstatus, Befunde mit Datei und Abhilfe. Du liest diese Datei.
 - **Ampel:** rot = muss behoben werden; gelb = beheben oder bewusst akzeptieren und in `PROJEKT.md` begründen; grün = in Ordnung.
 - **Aktualität:** Ist der Zeitstempel älter als deine letzte Änderung, warte kurz und lies erneut. Bleibt er alt, läuft der Monitor nicht – arbeite mit der Selbstprüfung aus `ki/2-umwandlung.md` weiter und bitte am Ende von Station 3 einmal darum, ihn zu öffnen.
-- **Backend-Vorschau** (`admin.html`): öffnet der Mensch in Station 4.
+- **Backend-Vorschau** (`admin.html`): öffnet der Mensch in Station 4. Bitte ihn dabei, in der Kopfzeile zu prüfen, ob der richtige Projektordner geöffnet ist.
 - `config/pruefbericht.md` wird nie exportiert.
 
 ## Zustand

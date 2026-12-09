@@ -10,6 +10,17 @@ Dieses Dokument brauchst du in Station 1 (Verstehen) und Station 3 (Bauen).
 
 Alles, was eine Entscheidung des Menschen braucht, kommt auf die **Entscheidungsliste** (siehe `ki/SKILL.md`, Station 1) – nummeriert, mit deiner Empfehlung.
 
+### 0. Format des Prototyps
+
+Prototypen kommen nicht immer als schlichtes HTML. Erkenne zuerst das Format:
+
+- **Schlichtes HTML/CSS/JS:** der Normalfall, weiter mit Abschnitt 1.
+- **Komponenten- oder Werkzeugformat** (z. B. Dateien wie `*.dc.html`, eigene Elemente wie `<x-…>`, Platzhalter wie `{{ … }}`, Schleifen-/Bedingungselemente wie `<sc-for>`/`<sc-if>`, Zustände in einem `<script>`): Es muss erst in **statisches HTML** überführt werden. Jede Ansicht, die das Werkzeug per Zustand umschaltet, wird zu einer eigenen Seite bzw. einem Seitentyp; Schleifen werden zu ausgeschriebenen Dummy-Einträgen (später `data-repeat`); Bedingungen zu festen Varianten oder `data-if`.
+- **Laufzeitdateien des Werkzeugs** (Hilfsskripte, Komponentenbibliotheken, Ordner wie `_ds/`, `uploads/`) übernimmst du nicht. Melde sie in der Bestandsaufnahme.
+- **Responsives Verhalten per JavaScript** (ein Skript setzt je nach Fensterbreite Inline-Styles): übersetze es in CSS-Media-Queries in einem eigenen Stylesheet unter `assets/css/`, mit dem Umbruchpunkt aus dem Skript. Kleine Menü-Skripte (Klasse umschalten) bleiben.
+
+Diese Überführung ist eine Änderung an der Form, nicht am Aussehen: Kündige sie auf der Entscheidungsliste an, das Ergebnis muss genauso aussehen wie der Prototyp.
+
 ### 1. Bestandsaufnahme
 
 Liste alles auf, was in `_prototype/` liegt (eine `LIESMICH.txt` ignorierst du):
@@ -18,7 +29,7 @@ Liste alles auf, was in `_prototype/` liegt (eine `LIESMICH.txt` ignorierst du):
 - Stylesheets (eigene Dateien und `<style>`-Blöcke),
 - Skripte (eigene Dateien und Inline-Skripte),
 - Bilder, Schriften, Icons,
-- externe Ressourcen (Google Fonts, CDNs, eingebettete Karten oder Videos),
+- externe Ressourcen (Google Fonts, CDNs, eingebettete Karten oder Videos) – Schriften sollen lokal werden; der Download kommt auf die Entscheidungsliste,
 - Verweise auf Dateien, die **fehlen** (Bilder, Seiten).
 
 ### 2. Seitentypen erkennen
@@ -58,9 +69,16 @@ Gleich aufgebaute Geschwister-Elemente (Karten, Leistungen, Teammitglieder, FAQ)
 
 Ein Element, das Text **und** einen Link oder eine Hervorhebung enthält (`<p>Mo–Fr 9–18 Uhr · <a href="tel:…">0284 …</a></p>`), kann nicht als Ganzes pflegbar werden, ohne den Link zu verlieren. → Entscheidungsliste. Empfehlung: als festen Text lassen und in „Offene Punkte – Core“ „Richtext“ vermerken. Alternative: den Textteil in ein eigenes `<span>` fassen (Strukturänderung, nur mit Zustimmung).
 
+### 8a. Werte in Inline-Styles
+
+Farben, Hintergrundbilder oder Breiten stehen oft direkt am Element (`style="background:#2F5FFF"`). `data-attr` kann einen `style` nicht teilweise setzen. Entscheidungsliste mit dieser Empfehlung:
+
+1. **Fest lassen**, wenn sich der Wert selten ändert (Normalfall).
+2. Soll er pflegbar sein (z. B. Farbe je Kategorie): in `PROJEKT.md` unter „Offene Punkte – Core“ vermerken. Ein eigenes Skript als Übergang nur mit ausdrücklicher Zustimmung – ohne JavaScript bleibt dann die Dummy-Farbe stehen.
+
 ### 9. Was nicht abbildbar ist
 
-Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Versand, Suche, Logins, **Dropdown-Menüs**, **mehrere Menüs** (z. B. Haupt- und Fußmenü), **Listen in Listen**. Jeder Fund kommt mit einem Lösungsweg auf die Entscheidungsliste.
+Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Versand, Suche, Logins, Kommentare, **Dropdown-Menüs**, **mehrere Menüs** (z. B. Haupt- und Fußmenü), **Listen in Listen**, **Listen, die sich aus anderen Seiten speisen** (neueste Beiträge, Beiträge einer Kategorie, verwandte Artikel) und **Zuordnungen zwischen Seiten** (Beitrag → Kategorie). Jeder Fund kommt mit einem Lösungsweg auf die Entscheidungsliste.
 
 ### 10. Seitentitel und Name
 
@@ -85,6 +103,7 @@ Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/sta
 ### Schritt 1 – Dateien übernehmen
 
 - Stylesheets, Skripte, Schriften und Designbilder nach `assets/`. Unterordner beibehalten (`_prototype/css/main.css` → `assets/css/main.css`).
+- **Schriften** von externen Diensten (z. B. Google Fonts) nach Zustimmung aus Haltepunkt 1 herunterladen und nach `assets/fonts/` legen, mit eigener `@font-face`-Regel in einem eigenen Stylesheet; den externen Verweis entfernen.
 - **Inhaltsbilder** nach `content/media/`, Dateinamen bereinigt (Kleinbuchstaben, Bindestriche, keine Umlaute).
 - Dateien **nicht verändern**. Einzige Ausnahme: Pfade in CSS (`url(…)`), falls sich die Ordnerstruktur geändert hat.
 - Bilder größer als etwa 500 KB oder breiter als 2000 px: in `PROJEKT.md` unter „Qualität“ vermerken (der Core verkleinert nur Bilder, die im Backend hochgeladen werden).
@@ -104,7 +123,8 @@ Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/sta
     … Original-Kopf aus dem Prototyp als Dummy …
   </header>
   ```
-  Beim Zusammensetzen wird das ganze Element durch das Partial ersetzt. Die Vorlage sieht im Browser weiter aus wie der Prototyp.
+  Beim Zusammensetzen wird das ganze Element durch das Partial ersetzt. Die Vorlage sieht im Browser weiter aus wie der Prototyp. Markierungen **innerhalb** des Platzhalters werden weder ausgewertet noch geprüft – sie dürfen als Teil des Dummys stehen bleiben.
+- **Kopf oder Fuß aus mehreren Geschwister-Elementen** (z. B. `<header>` plus ein fixiertes Overlay-Menü daneben): Ein Platzhalter kann nur ein Element ersetzen. Empfehlung auf der Entscheidungsliste: das zweite Element in ein eigenes Partial auslagern (`<div data-partial="menue">`), statt die Struktur umzubauen.
 
 ### Schritt 4 – Markierungen setzen
 

@@ -1,6 +1,6 @@
 # config/status.json – Bedeutung der Felder
 
-Die KI legt `config/status.json` in Station 0 aus `ki/vorlagen/status.json` an und aktualisiert sie nach jeder Station, an jedem Haltepunkt und in Station 3 nach jedem Schritt. Zeitpunkte stammen aus der Systemzeit. Das Backend kann sie später lesen, um den Fortschritt anzuzeigen.
+Die KI legt `config/status.json` in Station 0 aus `ki/vorlagen/status.json` an und aktualisiert sie nach jeder Station, an jedem Haltepunkt und in Station 3 mindestens nach den Prüfpunkten (Schritt 5 und 7) und am Ende. Zeitpunkte stammen aus der Systemzeit. Das Backend kann sie später lesen, um den Fortschritt anzuzeigen.
 
 | Feld | Werte | Bedeutung |
 |---|---|---|

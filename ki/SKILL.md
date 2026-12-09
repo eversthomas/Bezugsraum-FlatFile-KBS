@@ -28,9 +28,9 @@ Datum und Uhrzeit für Protokoll und Status nimmst du aus der Systemzeit (z. B. 
 
 - `core/` und `_prototype/` veränderst du **nie**.
 - Du **löschst keine Dateien**. Was nicht mehr gebraucht wird, meldest du.
-- In `content/` schreibst du **nur Erstbefüllungen**: in Station 3 und im Änderungsbesuch für **neue** Seiten oder **neue, noch leere** Felder. Vorhandene Werte überschreibst du nie.
+- In `content/` schreibst du **nur Erstbefüllungen**: in Station 3, im Änderungsbesuch und – nach Zustimmung – in Station 4, jeweils nur für **neue** Seiten oder **neue, noch leere** Felder. Vorhandene Werte überschreibst du nie. Beim Ergänzen behältst du Reihenfolge und Formatierung der Datei bei.
 - Feld-IDs werden **nie umbenannt**. Neue Felder dürfen hinzukommen.
-- Das **Design gehört dem Menschen**. Du übernimmst Struktur, Klassen und CSS des Prototyps unverändert. Verbesserungen schlägst du vor, du setzt sie nicht still um.
+- Das **Design gehört dem Menschen**. Du übernimmst Struktur, Klassen und CSS des Prototyps unverändert. Jede Änderung an Struktur oder Aussehen – auch kleine wie `<article>` → `<a>` oder ein zusätzliches Element – kommt vorher auf die Entscheidungsliste. Verbesserungen schlägst du vor, du setzt sie nicht still um.
 - Du arbeitest nur innerhalb dieses Projektordners.
 - `SPEC.md` ist der verbindliche technische Vertrag. Bei Widersprüchen gilt sie.
 
@@ -85,7 +85,10 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 ### Station 1 – Verstehen · Wissen: `ki/2-umwandlung.md`
 - Analysiere den Prototyp nach `ki/2-umwandlung.md`, Teil „Station 1“.
 - Berichte in Alltagssprache: „Ich sehe drei Arten von Seiten …“
-- Sammle **alle** offenen Entscheidungen in einer nummerierten **Entscheidungsliste**, jeweils mit deiner Empfehlung (z. B. fehlende Seiten, auf die Links zeigen; fehlende Bilder; Inhalte im JavaScript; Text mit Link im selben Absatz; Dinge, die das System nicht kann).
+- Sammle **alle** offenen Entscheidungen in einer nummerierten **Entscheidungsliste**, jeweils mit deiner Empfehlung (z. B. fehlende Seiten, auf die Links zeigen; fehlende Bilder; Inhalte im JavaScript; Text mit Link im selben Absatz; Dinge, die das System nicht kann; nötige Downloads wie Schriften).
+- **Downloads** (Schriften, Bilder aus dem Netz) fragst du hier ab – mit Quelle und Größe –, damit Station 3 ohne Unterbrechung laufen kann.
+- Bei mehr als zehn Punkten gliederst du die Liste in drei Blöcke: **Änderungen am Design** (immer einzeln sichtbar), **Entscheidungen mit Wahl**, **Empfehlungen, die du im Block annehmen kannst**.
+- Gestaltest du etwas, das der Prototyp nicht vorgibt (z. B. eine schlichte Unterseite), beschreibe sein Aussehen in zwei Sätzen auf der Liste.
 - **Haltepunkt 1:** Lege Seitentypen, wiederkehrende Teile und die Entscheidungsliste vor und frage: „Passen die Seitentypen, und sind alle Empfehlungen in Ordnung – oder möchtest du bei einer Nummer anders entscheiden?“ Halte jede Entscheidung in `PROJEKT.md` fest.
 
 ### Station 2 – Markieren · Wissen: `ki/3-redaktion.md`
@@ -95,14 +98,16 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
   > „Bitte öffne jetzt `pruefen.html` per Doppelklick in Chrome oder Edge, wähle diesen Projektordner und lass den Tab offen. Er prüft meine Arbeit dann von selbst.“
 
 ### Station 3 – Bauen · Wissen: `ki/2-umwandlung.md`, `ki/3-redaktion.md`
-- Baue nach `ki/2-umwandlung.md`, Teil „Station 3“, Schritt für Schritt. Trage nach jedem Schritt die Nummer in `status.json` (`schritt`) ein, damit nach einer Unterbrechung klar ist, wo es weitergeht.
+- Baue nach `ki/2-umwandlung.md`, Teil „Station 3“, Schritt für Schritt. Trage die Nummer des Schritts in `status.json` (`schritt`) ein – mindestens nach Schritt 5 (Prüfpunkt 1), Schritt 7 (Prüfpunkt 2) und am Ende –, damit nach einer Unterbrechung klar ist, wo es weitergeht.
 - **Keine Rückfragen in dieser Station.** Im Zweifel wählst du die sichere Variante und vermerkst sie in `PROJEKT.md` unter „Offene Punkte“.
-- **Prüfen:** Lies an den Prüfpunkten `config/pruefbericht.md`. Der Prüfmonitor in `pruefen.html` schreibt ihn nach jeder Dateiänderung neu. Ziel: keine roten Befunde; jeder gelbe ist behoben oder bewusst akzeptiert und in `PROJEKT.md` begründet. Ist der Bericht nicht vorhanden oder älter als deine letzte Änderung, arbeite mit der Selbstprüfung aus `ki/2-umwandlung.md` weiter und bitte am Ende von Station 3 einmal darum, `pruefen.html` zu öffnen.
+- **Prüfen:** Lies an den Prüfpunkten `config/pruefbericht.md`. Der Prüfmonitor in `pruefen.html` schreibt ihn nach jeder Dateiänderung neu. Achte auf den Zeitstempel: Er muss jünger sein als deine letzte Änderung – warte dafür bis zu 60 Sekunden. Ziel: keine roten Befunde; jeder gelbe ist behoben oder bewusst akzeptiert und in `PROJEKT.md` begründet. Hältst du einen Befund für einen Fehlalarm der Prüfung, beheb ihn nicht „irgendwie“, sondern vermerke ihn in `PROJEKT.md` unter „Offene Punkte – Core“.
+- Kommt kein aktueller Bericht, arbeite mit der Selbstprüfung aus `ki/2-umwandlung.md` weiter, schreibe in `PROJEKT.md` „Prüfbericht noch nicht vorhanden“ (nicht „nie“) und bitte am Ende von Station 3 einmal darum, `pruefen.html` zu öffnen.
 - Berichte am Ende kurz, was entstanden ist.
 
 ### Station 4 – Ausprobieren · Wissen: `ki/4-qualitaet.md`
 - Bitte den Menschen, `admin.html` per Doppelklick in Chrome oder Edge zu öffnen, diesen Projektordner zu wählen, die Vorschau anzusehen und testweise einen Text zu ändern.
 - Gehe die Qualitätsprüfung durch und lege Verbesserungen als Vorschläge vor.
+- Brauchen umgesetzte Vorschläge neue Felder, darfst du diese nach Zustimmung auch in bestehenden Seiten befüllen (siehe harte Regeln).
 - **Haltepunkt 3:** Abnahme. Passt es nicht, zurück zu Station 2.
 
 ### Station 5 – Übergeben
