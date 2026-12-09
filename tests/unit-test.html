@@ -47,6 +47,8 @@
   <script src="../core/lib/directives/partial.js"></script>
   <script src="../core/lib/directives/link.js"></script>
   <script src="../core/lib/directives/class.js"></script>
+  <script src="../core/lib/directives/style.js"></script>
+  <script src="../core/lib/directives/format.js"></script>
   <script src="../core/lib/render.js"></script>
   <script src="../core/lib/directives/count.js"></script>
   <script src="../core/admin/theme.js"></script>
@@ -770,6 +772,81 @@
           refRes.w.some(function (w) { return /Entwurf/.test(w); }),
           refRes.w.join('|')
         );
+      })();
+
+      // Paket 3: data-style / data-format
+      (function () {
+        var sty = r(
+          '<div data-style="background:farbe; color:textfarbe; --accent:farbe"></div>',
+          { farbe: '#2F5FFF', textfarbe: '#111111' }
+        );
+        var el = sty.doc.querySelector('div');
+        assert(
+          'style background',
+          el && /#2F5FFF/i.test(el.getAttribute('style') || ''),
+          el && el.getAttribute('style')
+        );
+        assert(
+          'style color',
+          el &&
+            (/#111111/i.test(el.getAttribute('style') || '') ||
+              /rgb\(\s*17\s*,\s*17\s*,\s*17\s*\)/.test(el.getAttribute('style') || '')),
+          el && el.getAttribute('style')
+        );
+        assert(
+          'style custom var',
+          el && /--accent:\s*#2F5FFF/i.test(el.getAttribute('style') || ''),
+          el && el.getAttribute('style')
+        );
+
+        var bad = r(
+          '<div data-style="background:bild; width:farbe"></div>',
+          { bild: 'url(x.jpg)', farbe: '#fff' }
+        );
+        assert(
+          'style url abgelehnt',
+          bad.w.some(function (w) { return /ungültiger Farbwert|nicht erlaubt/.test(w); }),
+          bad.w.join('|')
+        );
+        assert(
+          'style width abgelehnt',
+          bad.w.some(function (w) { return /nicht erlaubt/.test(w); })
+        );
+
+        var fmt2 = KBS.render.page({
+          templateHtml: '<body><time data-field="datum" data-format="d. MMM yyyy"></time>',
+          templatePath: 'templates/seite.html',
+          page: { id: 'x', slug: 'x', title: 'T', fields: { datum: '2026-11-28' } },
+          pages: [{ id: 'x', slug: 'x', title: 'T', status: 'published', fields: { datum: '2026-11-28' } }],
+          partials: {},
+          global: {},
+          site: { name: 'S', language: 'de' }
+        });
+        var tdoc = new DOMParser().parseFromString(fmt2.html, 'text/html');
+        assert(
+          'format de',
+          tdoc.querySelector('time').textContent === '28. Nov 2026',
+          tdoc.querySelector('time').textContent
+        );
+
+        var fmtEn = KBS.render.page({
+          templateHtml: '<body><time data-field="datum" data-format="MMMM d, yyyy"></time>',
+          templatePath: 'templates/seite.html',
+          page: { id: 'x', slug: 'x', title: 'T', fields: { datum: '2026-11-28' } },
+          pages: [{ id: 'x', slug: 'x', status: 'published', fields: {} }],
+          partials: {},
+          global: {},
+          site: { name: 'S', language: 'en' }
+        });
+        var edoc = new DOMParser().parseFromString(fmtEn.html, 'text/html');
+        assert(
+          'format en',
+          edoc.querySelector('time').textContent === 'November 28, 2026',
+          edoc.querySelector('time').textContent
+        );
+
+        var unk = KBS.formatDate('2026-11-28', 'QQ yyyy', 'de', []);
+        assert('format unbekannt → ISO', unk === '2026-11-28', unk);
       })();
 
       // Paket 3: Punktnotation über Verweise
