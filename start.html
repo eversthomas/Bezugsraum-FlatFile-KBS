@@ -43,6 +43,24 @@
       margin: 0 auto;
     }
 
+    .workshop-banner {
+      display: none;
+      background: #3d2a1a;
+      color: #f7efe6;
+      border-radius: var(--radius);
+      padding: 1rem 1.1rem;
+      margin: 0 0 1.5rem;
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.95rem;
+      line-height: 1.45;
+    }
+    .workshop-banner.is-on { display: block; }
+    .workshop-banner strong {
+      display: block;
+      font-size: 1.05rem;
+      margin-bottom: 0.35rem;
+    }
+
     .brand {
       font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
       font-size: 0.75rem;
@@ -62,43 +80,86 @@
       letter-spacing: -0.02em;
     }
 
-    .lead {
-      font-size: 1.05rem;
-      color: var(--muted);
-      margin: 0 0 2.25rem;
+    .project-line {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.85rem 1rem;
+      margin: 0 0 1.75rem;
+    }
+    .project-line p {
+      margin: 0 0 0.45rem;
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-weight: 600;
+    }
+    .path-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .path-row code {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--accent-soft);
+      padding: 0.2em 0.4em;
+      border-radius: var(--radius);
+      word-break: break-all;
     }
 
     h2 {
       font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
       font-size: 1.05rem;
       font-weight: 600;
-      margin: 2.25rem 0 0.85rem;
+      margin: 2rem 0 0.85rem;
       padding-top: 0.35rem;
       border-top: 1px solid var(--line);
     }
+    h2:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
 
-    h2:first-of-type {
-      border-top: none;
-      padding-top: 0;
-    }
+    p, li { margin: 0 0 0.75rem; }
 
-    p, li {
-      margin: 0 0 0.75rem;
-    }
-
-    ol.steps {
+    ol.guide {
       margin: 0 0 1.25rem;
       padding-left: 1.35rem;
     }
-
-    ol.steps li {
-      margin-bottom: 0.9rem;
+    ol.guide li {
+      margin-bottom: 1rem;
       padding-left: 0.25rem;
     }
+    ol.guide li.done {
+      color: var(--muted);
+      opacity: 0.72;
+    }
+    ol.guide li.done .step-mark {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--muted);
+    }
+    ol.guide li.active {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.75rem 0.85rem;
+      margin-left: -0.85rem;
+      list-style-position: inside;
+    }
+    .hint-proto {
+      display: none;
+      margin: 0.45rem 0 0;
+      padding: 0.45rem 0.65rem;
+      background: var(--warn-bg);
+      border-left: 3px solid #a67c52;
+      font-size: 0.92rem;
+    }
+    .hint-proto.is-on { display: block; }
 
-    ol.steps code,
-    p code,
-    li code {
+    code, .mono {
       font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
       font-size: 0.86em;
       background: var(--accent-soft);
@@ -107,51 +168,46 @@
     }
 
     .prompt-box {
-      background: var(--panel);
+      background: #fff;
       border: 1px solid var(--line);
       border-radius: var(--radius);
-      padding: 1rem 1.1rem 0.9rem;
-      margin: 0.75rem 0 0.5rem;
-      box-shadow: 0 1px 0 rgba(26, 31, 28, 0.04);
+      padding: 0.85rem 0.95rem 0.75rem;
+      margin: 0.65rem 0 0.35rem;
     }
-
     .prompt-text {
       font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       line-height: 1.45;
-      margin: 0 0 0.85rem;
+      margin: 0 0 0.75rem;
       white-space: pre-wrap;
       word-break: break-word;
     }
-
     .prompt-actions {
       display: flex;
       flex-wrap: wrap;
+      gap: 0.55rem;
       align-items: center;
-      gap: 0.65rem;
     }
 
-    button.copy {
+    button.copy, button.secondary {
       font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
+      border-radius: var(--radius);
+      padding: 0.4rem 0.85rem;
+      cursor: pointer;
+    }
+    button.copy {
       color: #fff;
       background: var(--accent);
       border: none;
-      border-radius: var(--radius);
-      padding: 0.45rem 0.95rem;
-      cursor: pointer;
     }
-
-    button.copy:hover {
-      filter: brightness(1.05);
+    button.copy:hover { filter: brightness(1.05); }
+    button.secondary {
+      color: var(--accent);
+      background: #fff;
+      border: 1px solid var(--accent);
     }
-
-    button.copy:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
-    }
-
     .copy-status {
       font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
       font-size: 0.85rem;
@@ -159,31 +215,26 @@
       min-height: 1.2em;
     }
 
+    .merkregel {
+      font-size: 0.95rem;
+      color: var(--muted);
+      margin: 0.5rem 0 1.25rem;
+    }
+
     .links {
       list-style: none;
       margin: 0;
       padding: 0;
     }
-
     .links li {
       margin: 0 0 0.55rem;
       padding-bottom: 0.55rem;
       border-bottom: 1px solid rgba(197, 205, 199, 0.55);
     }
+    .links li:last-child { border-bottom: none; padding-bottom: 0; }
 
-    .links li:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    a {
-      color: var(--accent);
-      text-underline-offset: 0.15em;
-    }
-
-    a:hover {
-      color: var(--ink);
-    }
+    a { color: var(--accent); text-underline-offset: 0.15em; }
+    a:hover { color: var(--ink); }
 
     .browser-note {
       background: var(--warn-bg);
@@ -201,57 +252,87 @@
       margin-top: 2.5rem;
       display: none;
     }
-
     .dev.is-on { display: block; }
+    .dev h2 { border-top: none; margin-top: 0; padding-top: 0; }
+    .dev ul { margin: 0.35rem 0 0; padding-left: 1.2rem; }
+    .dev li { margin-bottom: 0.4rem; }
 
-    .dev h2 {
-      border-top: none;
-      margin-top: 0;
-      padding-top: 0;
+    footer.site-foot {
+      margin-top: 2.75rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.82rem;
+      color: var(--muted);
+      line-height: 1.45;
     }
-
-    .dev ul {
-      margin: 0.35rem 0 0;
-      padding-left: 1.2rem;
-    }
-
-    .dev li {
-      margin-bottom: 0.4rem;
-    }
+    footer.site-foot p { margin: 0 0 0.4rem; }
   </style>
 </head>
 <body>
   <main>
+    <div class="workshop-banner" id="workshop-banner" role="status">
+      <strong>Das ist die Entwicklungs-Werkstatt, kein Website-Projekt.</strong>
+      Lade ein Release-ZIP herunter oder erzeuge mit
+      <code>werkzeuge/paket-erstellen.sh</code> ein Testpaket und arbeite in
+      einer Kopie davon.
+    </div>
+
     <p class="brand">Bezugsraum FlatFile-KBS</p>
     <h1>Einstieg</h1>
-    <p class="lead">
-      Dieses Paket ist ein flat-file Content-System ohne Server:
-      Backend und Website aus HTML, CSS und Vanilla-JS, Inhalte als Dateien im Projektordner.
-    </p>
 
-    <h2>So startest du</h2>
-    <ol class="steps">
-      <li>
-        Lege deinen Design-Prototyp in den Ordner <code>_prototype/</code>
-        (eine HTML-Datei oder ein Ordner mit HTML/CSS/JS).
+    <div class="project-line">
+      <p>Dieser Ordner ist dein Website-Projekt.</p>
+      <div class="path-row">
+        <code id="project-path">…</code>
+        <button type="button" class="secondary" id="copy-path">Pfad kopieren</button>
+        <span class="copy-status" id="copy-path-status" aria-live="polite"></span>
+      </div>
+    </div>
+
+    <h2>So beginnst du ein Website-Projekt</h2>
+    <ol class="guide">
+      <li class="done">
+        <span class="step-mark">Schon erledigt, wenn du diese Seite siehst</span>
+        <strong>Herunterladen:</strong> Lade die Datei <code>bezugsraum-kbs-&lt;version&gt;.zip</code> aus dem neuesten Release herunter und entpacke sie per Doppelklick. Es entsteht der Ordner <code>mein-website-projekt</code>.
       </li>
-      <li>
-        Öffne bzw. gib diesen Projektordner
-        (den, in dem <code>start.html</code> liegt) in Cursor oder Claude Code frei.
+      <li class="done">
+        <span class="step-mark">Schon erledigt, wenn du diese Seite siehst</span>
+        <strong>Umbenennen:</strong> Gib dem Ordner den Namen deiner Website, zum Beispiel <code>cafe-lindenhof</code>, und lege ihn dorthin, wo du arbeiten möchtest, zum Beispiel in <code>Sites</code>. Lege <strong>keinen zusätzlichen Ordner</strong> darum herum.
       </li>
-      <li>
-        Kopiere den Startprompt unten und füge ihn dort ein.
+      <li class="done">
+        <span class="step-mark">Schon erledigt, wenn du diese Seite siehst</span>
+        <strong>Kontrollieren:</strong> Direkt in deinem Ordner liegen <code>start.html</code>, <code>admin.html</code>, <code>core</code>, <code>ki</code> und <code>_prototype</code>.
+      </li>
+      <li class="active" id="step-proto">
+        <strong>Prototyp ablegen:</strong> Lege deinen Design-Prototyp – eine HTML-Datei oder mehrere, mit CSS, Bildern und Skripten – in den vorhandenen Ordner <code>_prototype</code>. Lege keinen neuen Ordner an; er heißt genau <code>_prototype</code> (mit „e“ am Ende).
+        <p class="hint-proto" id="hint-proto">Noch kein Prototyp abgelegt.</p>
+      </li>
+      <li class="active">
+        <strong>KI öffnen:</strong> Starte Claude Code oder Cursor in einer neuen Sitzung und öffne <strong>genau deinen Website-Ordner</strong> – den Ordner, in dem <code>start.html</code> liegt.
+        <ul>
+          <li>Claude Code im Terminal: <code>cd "&lt;Pfad zu deinem Ordner&gt;"</code> und dann <code>claude</code></li>
+          <li>Claude-App: deinen Ordner als Arbeitsordner wählen</li>
+          <li>Cursor: Datei → Ordner öffnen</li>
+        </ul>
+      </li>
+      <li class="active">
+        <strong>Starten:</strong> Kopiere den Startprompt und füge ihn ein. Die KI führt dich durch alles Weitere.
+        <div class="prompt-box">
+          <p class="prompt-text" id="start-prompt">Lies ki/SKILL.md und führe mich durch die Einrichtung meiner Website.</p>
+          <div class="prompt-actions">
+            <button type="button" class="copy" id="copy-prompt">Kopieren</button>
+            <span class="copy-status" id="copy-status" aria-live="polite"></span>
+          </div>
+        </div>
       </li>
     </ol>
 
-    <h2>Startprompt</h2>
-    <div class="prompt-box">
-      <p class="prompt-text" id="start-prompt">Lies ki/SKILL.md und führe mich durch die Einrichtung meiner Website.</p>
-      <div class="prompt-actions">
-        <button type="button" class="copy" id="copy-prompt">Kopieren</button>
-        <span class="copy-status" id="copy-status" aria-live="polite"></span>
-      </div>
-    </div>
+    <p class="merkregel"><strong>Merkregel:</strong> Der Ordner, in dem <code>start.html</code> liegt, ist der Ordner, den die KI bekommt.</p>
+
+    <p>
+      <strong>Weitere Website:</strong> Diesen Ordner im Finder duplizieren (Rechtsklick → Duplizieren) und umbenennen – am besten, bevor du einen Prototyp hineinlegst. Oder das Release-ZIP erneut entpacken.
+    </p>
 
     <h2>Wichtige Links</h2>
     <ul class="links">
@@ -286,65 +367,120 @@
         <li><a href="tests/check-test.html">tests/check-test.html</a></li>
       </ul>
     </section>
+
+    <footer class="site-foot">
+      <p>Version <span id="kbs-version">…</span> · <a href="LICENSE">MIT-Lizenz</a></p>
+      <p>
+        Nutzung auf eigenes Risiko; Details zu Haftung und Verantwortung stehen in der
+        <a href="README.md">README</a> und der <a href="LICENSE">LICENSE</a>.
+      </p>
+    </footer>
   </main>
 
+  <script src="core/lib/kbs.js"></script>
   <script>
     (function () {
-      var btn = document.getElementById('copy-prompt');
-      var textEl = document.getElementById('start-prompt');
-      var status = document.getElementById('copy-status');
-      if (btn && textEl) {
-        btn.addEventListener('click', function () {
-          var text = textEl.textContent || '';
-          function ok() {
-            status.textContent = 'Kopiert.';
-            window.setTimeout(function () {
-              status.textContent = '';
-            }, 2000);
+      function flash(el, text) {
+        if (!el) return;
+        el.textContent = text;
+        window.setTimeout(function () { el.textContent = ''; }, 2000);
+      }
+
+      function copyText(text, statusEl, okMsg) {
+        function ok() { flash(statusEl, okMsg || 'Kopiert.'); }
+        function fail() { flash(statusEl, 'Kopieren nicht möglich – Text markieren.'); }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(ok).catch(fail);
+        } else {
+          try {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            ok();
+          } catch (e) {
+            fail();
           }
-          function fail() {
-            status.textContent = 'Kopieren nicht möglich – Text markieren.';
-          }
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(text).then(ok).catch(fail);
-          } else {
-            try {
-              var range = document.createRange();
-              range.selectNodeContents(textEl);
-              var sel = window.getSelection();
-              sel.removeAllRanges();
-              sel.addRange(range);
-              document.execCommand('copy');
-              sel.removeAllRanges();
-              ok();
-            } catch (e) {
-              fail();
-            }
-          }
+        }
+      }
+
+      // Projektpfad (Ordner von start.html)
+      var pathEl = document.getElementById('project-path');
+      var pathname = decodeURIComponent(location.pathname || '');
+      var folderPath = pathname.replace(/[/\\]start\.html$/i, '').replace(/\/$/, '') || '/';
+      if (pathEl) {
+        pathEl.textContent = folderPath;
+      }
+      var copyPathBtn = document.getElementById('copy-path');
+      if (copyPathBtn) {
+        copyPathBtn.addEventListener('click', function () {
+          copyText(folderPath, document.getElementById('copy-path-status'), 'Pfad kopiert.');
         });
       }
 
-      // Entwicklungsblock und README nur, wenn tests/ existiert (Repository, nicht Nutzerpaket)
+      // Startprompt
+      var btn = document.getElementById('copy-prompt');
+      var textEl = document.getElementById('start-prompt');
+      if (btn && textEl) {
+        btn.addEventListener('click', function () {
+          copyText(textEl.textContent || '', document.getElementById('copy-status'));
+        });
+      }
+
+      // Version
+      var verEl = document.getElementById('kbs-version');
+      if (verEl && window.KBS && KBS.version) {
+        verEl.textContent = KBS.version;
+      } else if (verEl) {
+        verEl.textContent = '?';
+      }
+
+      // Werkstatt vs. Paket
       fetch('tests/unit-test.html', { method: 'HEAD' })
         .then(function (res) {
           if (res && res.ok) {
+            var banner = document.getElementById('workshop-banner');
             var dev = document.getElementById('dev-section');
-            if (dev) {
-              dev.classList.add('is-on');
-            }
+            if (banner) banner.classList.add('is-on');
+            if (dev) dev.classList.add('is-on');
           } else {
             var readme = document.getElementById('readme-link');
-            if (readme) {
-              readme.style.display = 'none';
-            }
+            if (readme) readme.style.display = 'none';
           }
         })
         .catch(function () {
           var readme = document.getElementById('readme-link');
-          if (readme) {
-            readme.style.display = 'none';
-          }
+          if (readme) readme.style.display = 'none';
         });
+
+      // Prototyp-Hinweis: nur wenn Verzeichnislisting möglich ist (selten)
+      fetch('_prototype/')
+        .then(function (res) {
+          if (!res || !res.ok) return;
+          return res.text();
+        })
+        .then(function (html) {
+          if (!html) return;
+          var names = [];
+          var re = /href=["']([^"']+)["']/gi;
+          var m;
+          while ((m = re.exec(html))) {
+            var n = m[1].replace(/^\.\//, '').replace(/\/$/, '');
+            if (!n || n === '..' || n.charAt(0) === '?' || n.charAt(0) === '/') continue;
+            if (n.indexOf('/') !== -1) n = n.split('/').pop();
+            names.push(n);
+          }
+          var real = names.filter(function (n) {
+            return n !== 'LIESMICH.txt' && n !== '.DS_Store' && n.charAt(0) !== '.';
+          });
+          if (names.length && real.length === 0) {
+            var hint = document.getElementById('hint-proto');
+            if (hint) hint.classList.add('is-on');
+          }
+        })
+        .catch(function () { /* nicht prüfbar – Hinweis entfällt */ });
     })();
   </script>
 </body>

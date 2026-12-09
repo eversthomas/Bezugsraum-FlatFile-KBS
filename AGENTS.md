@@ -1,5 +1,7 @@
 # Agents – Bezugsraum-FlatFile-KBS
 
+Gibt es in diesem Ordner `tests/` und `beispiel/`, ist das die Werkstatt zur Entwicklung des Systems, kein Website-Projekt. Dann keine Einrichtung starten, sondern darauf hinweisen, dass ein Release-ZIP oder ein Testpaket verwendet werden muss (siehe README).
+
 Lies **`ki/SKILL.md`** bevor du die Einrichtung oder eine Änderung beginnst.
 
 ## Harte Regeln

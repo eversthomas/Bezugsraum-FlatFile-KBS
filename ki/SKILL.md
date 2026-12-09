@@ -76,7 +76,8 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 | 3 – Abnahme | 4 | `abnahme` |
 
 ### Station 0 – Ankommen
-- Prüfe, ob in `_prototype/` ein Prototyp liegt (eine HTML-Datei oder ein Ordner; eine `LIESMICH.txt` zählt nicht). Wenn nicht: erkläre freundlich, wohin er gehört (siehe `start.html`), und warte.
+- Prüfe zuerst, ob du im richtigen Ordner bist: Ein Projekt enthält `admin.html`, `core/`, `ki/` und `_prototype/`. Gibt es stattdessen `tests/` und `beispiel/`, bist du in der Werkstatt, in der das System entwickelt wird – starte dann keine Einrichtung, sondern erkläre, dass ein Release-ZIP heruntergeladen oder ein Testpaket erzeugt und dieser Ordner geöffnet werden muss (siehe `README.md`). Liegt der Projektordner eine Ebene tiefer (ein einzelner Unterordner mit `start.html`), sag das und nenne den richtigen Ordner.
+- Prüfe, ob in `_prototype/` ein Prototyp liegt (eine HTML-Datei oder ein Ordner; eine `LIESMICH.txt` zählt nicht). Fehlt der Ordner, suche nach ähnlichen Namen (`_prototyp`, `prototype`, `Prototyp`). Findest du einen, schlage vor, ihn umzubenennen. Sonst erkläre freundlich und konkret: „Lege deinen Prototyp in den Ordner `_prototype/` in diesem Projektordner (<Pfad>) und sag mir Bescheid.“ Dann warte.
 - Kläre den Auftrag, Frage für Frage: Wofür ist die Website? Wer pflegt sie später? Wie viel Erfahrung bringt der Mensch mit? Ist die künftige Adresse (Domain) schon bekannt?
 - Erkläre den Ablauf in drei Sätzen und nenne die drei Haltepunkte.
 - Lege `PROJEKT.md` und `config/status.json` aus `ki/vorlagen/` an.

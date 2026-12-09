@@ -1,21 +1,51 @@
 #!/usr/bin/env bash
-# Erzeugt ein leeres Nutzerpaket in build/kbs-paket/ (macOS).
+# Erzeugt ein leeres Nutzerpaket.
+# Ohne Argument: build/kbs-paket/ (wird geleert und neu befüllt).
+# Mit Argument: Zielordner (muss fehlen oder leer sein), z. B.
+#   werkzeuge/paket-erstellen.sh ~/Sites/kbs-test-1
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/build/kbs-paket"
+
+if [[ "${1:-}" != "" ]]; then
+  OUT="$1"
+  if [[ "$OUT" != /* ]]; then
+    OUT="$(pwd)/$OUT"
+  fi
+  if [[ -e "$OUT" ]]; then
+    if [[ ! -d "$OUT" ]]; then
+      echo "FEHLER: Ziel existiert und ist kein Ordner: $OUT" >&2
+      exit 1
+    fi
+    if [[ -n "$(ls -A "$OUT" 2>/dev/null || true)" ]]; then
+      echo "FEHLER: Ziel existiert und ist nicht leer: $OUT" >&2
+      exit 1
+    fi
+  fi
+else
+  OUT="$ROOT/build/kbs-paket"
+  rm -rf "$OUT"
+fi
 
 echo "Paket erstellen …"
 echo "  Quelle: $ROOT"
 echo "  Ziel:   $OUT"
 
-rm -rf "$OUT"
 mkdir -p "$OUT"
 
 # --- Stammdateien ---
 for f in admin.html start.html pruefen.html SPEC.md CLAUDE.md AGENTS.md; do
+  if [[ ! -f "$ROOT/$f" ]]; then
+    echo "FEHLER: Fehlt in der Quelle: $f" >&2
+    exit 1
+  fi
   cp "$ROOT/$f" "$OUT/$f"
 done
+if [[ -f "$ROOT/LICENSE" ]]; then
+  cp "$ROOT/LICENSE" "$OUT/LICENSE"
+else
+  echo "HINWEIS: LICENSE fehlt in der Quelle – Paket ohne Lizenzdatei." >&2
+fi
 
 mkdir -p "$OUT/.cursor/rules"
 cp "$ROOT/.cursor/rules/kbs.mdc" "$OUT/.cursor/rules/kbs.mdc"
