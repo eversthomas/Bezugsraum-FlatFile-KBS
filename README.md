@@ -47,7 +47,8 @@ Details: SPEC Abschnitte 1 und 2.
 | `core/` | Motor (lib + admin) – von der Projekts-KI nicht verändern |
 | `admin.html` | Einstieg Backend (Doppelklick) |
 | `pruefen.html` | Projektprüfung / Prüfmonitor → schreibt `config/pruefbericht.md` und `.json` |
-| `beispiel-blog/` | zweiter Prüfstand (Blog aus Testlauf 1), nur lesend |
+| `beispiel-blog/` | Blog-Prüfstand **vor** Paket 3 (Regression), nur lesend |
+| `beispiel-blog-2/` | derselbe Blog **mit** Paket-3-Mitteln inkl. `erwartet/` |
 | `start.html` | Einstieg für die Einrichtung (Prompt + Links) |
 | `tests/` | Testseiten (unit, content, form, export, render, check) |
 | `beispiel/` | fester **Prüfstand** inkl. `erwartet/`; Backend öffnet ihn nur lesend |
@@ -98,9 +99,10 @@ Erledigt (laut Commits und SPEC):
 - KI-Paket und Prüfmonitor (SPEC v0.14): `pruefen.html` → `config/pruefbericht.md`, Teilstände ohne Seiten, Direktiven `data-link` / `data-class`
 - Nach Testlauf 1 (SPEC v0.15): IndexedDB-Handle je Seitenordner, Prüfung ohne `data-link`-Fehlalarme, gebündelter Bericht (`report.js`), Export-Hinweise einklappbar
 - Backend-Oberfläche (SPEC v0.16): feste Kopfzeile, Spalten ziehen, Formulargruppen, `admin.accent`, Auto-Export, `projekt-aktualisieren.sh`
+- Blog-Fähigkeit (SPEC v0.17 / Paket 3): `date`, `reference`, `color`, `select`, `link`; `data-repeat="pages"` / `data-count`; Punktnotation; `data-style` / `data-format`; Prüfstand `beispiel-blog-2/`
 - Release-ZIP und Einstiegsanleitung (ab `KBS.version` 0.1.0)
 
-Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`.
+Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`, `date`, `reference`, `color`, `select`, `link`.
 
 ## Offene Punkte
 
@@ -108,8 +110,9 @@ Aus SPEC („Später“ / Abschnitt 10) und Reviews:
 
 - Hilfe-Panel im Backend (**Schritt 5**) zum Lesen von `config/status.json`
 - **Migrationen** (`migrate.js` ist in SPEC 2a als geplant gekennzeichnet, Datei fehlt noch)
-- weitere Feldtypen (z. B. `link`, `richtext`)
+- weitere Feldtypen (z. B. `richtext`, `boolean`)
 - SEO-Erweiterungen, Weiterleitungen bei Slug-Änderung, Mehrsprachigkeit
+- `ki/` kennt die Blog-Feldtypen/`pages`-Listen noch nicht (SPEC bereits)
 
 Reviews: `docs/reviews/`.
 

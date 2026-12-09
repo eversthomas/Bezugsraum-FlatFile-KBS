@@ -1,4 +1,4 @@
-# Backend-Checkliste (Schritt 3–4, SPEC v0.16)
+# Backend-Checkliste (Schritt 3–4, SPEC v0.17)
 
 Chrome oder Edge, `admin.html` per Doppelklick öffnen. Als Projektordner **`spielwiese/`** wählen (nicht den Repository-Stamm, nicht `beispiel/`).
 
@@ -137,6 +137,18 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Pflichtfeld auf **veröffentlichter** Seite leer → Export abgebrochen mit verständlicher Fehlerliste (vollständig, ohne technische Feld-IDs)
 - [ ] Fehlende Startseite `index` → Export abgebrochen
 - [ ] Bei Fehler bleibt altes `dist/` unangetastet (vorherigen Export anlegen, dann Fehler provozieren)
+
+## Blog-Feldtypen und Listen (Paket 3)
+
+- [ ] Feldtyp **Datum**: ISO speichern, ungültig → Fehler
+- [ ] Feldtyp **Verweis**: Auswahl nach `targetType`; Entwürfe mit „(Entwurf)“; Mehrfach mit Chips/`max`
+- [ ] Feldtyp **Farbe**: Hex + Farbwähler synchron
+- [ ] Feldtyp **Auswahl**: String-`options` und `{value,label}`
+- [ ] Feldtyp **Link**: Umschalter Seite/Adresse; genau eine Form
+- [ ] Seite löschen, auf die verwiesen wird → Warnung mit Anzahl und Titeln
+- [ ] Verweis auf fehlende Seite / falschen Typ bei **veröffentlichter** Quelle → Export blockiert
+- [ ] Verweis auf **Entwurf**-Ziel → Export läuft (Warnung); `data-if` blendet aus
+- [ ] Optional: `beispiel-blog-2/` nur lesend öffnen; Start/Politik/Beitrag mit Seitenlisten
 
 ## Nur-Lesen / Version
 
