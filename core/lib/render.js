@@ -313,6 +313,7 @@
       partialPaths: partialPaths,
       templatePath: templatePath,
       outputPath: outputPath,
+      pages: pages,
       scopes: [pageData.fields || {}],
       warnings: warnings,
       repeatDepth: 0,

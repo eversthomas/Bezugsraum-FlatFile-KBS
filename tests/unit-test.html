@@ -45,6 +45,8 @@
   <script src="../core/lib/directives/if.js"></script>
   <script src="../core/lib/directives/repeat.js"></script>
   <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/directives/link.js"></script>
+  <script src="../core/lib/directives/class.js"></script>
   <script src="../core/lib/render.js"></script>
 
   <script>
@@ -413,6 +415,52 @@
       // Schönheit: Datenformat-Version (SPEC §4)
       (function () {
         assert('Schönheit specVersion', KBS.specVersion === 1, 'specVersion=' + KBS.specVersion);
+      })();
+
+      // K3 data-link
+      (function () {
+        var pages = [
+          { id: 'a', slug: 'index', title: 'Start', status: 'published', inMenu: true, order: 1 },
+          { id: 'b', slug: 'kontakt', title: 'Kontakt', status: 'published', inMenu: true, order: 2 },
+          { id: 'c', slug: 'entwurf', title: 'Entwurf', status: 'draft', inMenu: false, order: 3 }
+        ];
+        var res = KBS.render.page({
+          templateHtml: '<body><a data-link="kontakt">K</a><a data-link="index">S</a><a data-link="fehlt">X</a><a data-link="entwurf">E</a></body>',
+          templatePath: 'templates/seite.html',
+          page: pages[0],
+          pages: pages,
+          site: { name: 'S', language: 'de' },
+          global: {}
+        });
+        var doc = new DOMParser().parseFromString(res.html, 'text/html');
+        var links = doc.querySelectorAll('a');
+        assert('data-link kontakt', links[0].getAttribute('href') === './kontakt/' || links[0].getAttribute('href') === 'kontakt/', 'href=' + links[0].getAttribute('href'));
+        assert('data-link index', links[1].getAttribute('href') === './', 'href=' + links[1].getAttribute('href'));
+        assert(
+          'data-link Warnungen',
+          res.warnings.some(function (w) { return /fehlt/.test(w); }) &&
+            res.warnings.some(function (w) { return /entwurf/i.test(w) || /Entwurf/.test(w); }),
+          res.warnings.join(' | ')
+        );
+      })();
+
+      // K4 data-class
+      (function () {
+        var page = { id: 'a', slug: 'index', title: 'S', status: 'published', fields: { flag: 'x', leer: '' } };
+        var res = KBS.render.page({
+          templateHtml: '<body><a class="active other" data-class="active:flag">A</a><b class="on" data-class="on:leer">B</b><i data-class="mark:flag; soft:leer">C</i></body>',
+          templatePath: 'templates/seite.html',
+          page: page,
+          pages: [page],
+          site: { name: 'S', language: 'de' },
+          global: {}
+        });
+        var doc = new DOMParser().parseFromString(res.html, 'text/html');
+        assert('data-class behält active', doc.querySelector('a').classList.contains('active'));
+        assert('data-class behält other', doc.querySelector('a').classList.contains('other'));
+        assert('data-class entfernt on', !doc.querySelector('b').classList.contains('on'));
+        assert('data-class mehrfach mark', doc.querySelector('i').classList.contains('mark'));
+        assert('data-class mehrfach soft weg', !doc.querySelector('i').classList.contains('soft'));
       })();
 
       // Selbst-Link über Stamm-Form → ./

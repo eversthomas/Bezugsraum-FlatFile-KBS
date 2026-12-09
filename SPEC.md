@@ -51,11 +51,13 @@ core/
 │   │   ├── attr.js        # data-attr
 │   │   ├── if.js          # data-if
 │   │   ├── repeat.js      # data-repeat
-│   │   └── partial.js     # data-partial
+│   │   ├── partial.js     # data-partial
+│   │   ├── link.js        # data-link
+│   │   └── class.js       # data-class
 │   ├── paths.js           # Umrechnung relativer Pfade
 │   ├── export.js          # Export nach dist/ (inkl. dryRun für pruefen.html)
 │   ├── check.js           # Projektprüfung Templates ↔ Schemas ↔ Inhalt
-│   └── migrate.js         # Migrationen zwischen specVersions
+│   └── migrate.js         # geplant: Migrationen zwischen specVersions (Datei noch nicht vorhanden)
 └── admin/
     ├── app.js             # Start und Orchestrierung
     ├── shell.js           # Layout, Kopfzeile, Meldezeile
@@ -355,6 +357,8 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
 | `data-partial="header"` | ersetzt das Element vollständig durch den Inhalt von `templates/partials/header.html`. Das Platzhalter-Element selbst (inklusive seiner Attribute) verschwindet. Ein Partial darf mehrere Wurzelelemente haben. |
+| `data-link="kontakt"` | setzt `href` auf die veröffentlichte Seite mit diesem Slug in Stamm-Form (`index` → `/`, sonst `<slug>/`); danach normale Pfadumrechnung. Fehlt die Zielseite oder ist sie Entwurf: Warnung. |
+| `data-class="active:current"` | fügt die CSS-Klasse hinzu, wenn der Wert nicht leer ist, und entfernt sie sonst – auch wenn sie schon im Template steht. Mehrere Paare mit Semikolon (`klasse:schlüssel; …`). |
 
 Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
@@ -362,7 +366,9 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
 **Tests räumen auf:** Testfälle, die Direktiven registrieren, entfernen sie danach wieder (`KBS.directives.unregister(name)`), damit Tests sich nicht gegenseitig beeinflussen.
 
-**Reservierte Namen:** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`. Nur diese sind Direktiven. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
+**Reservierte Namen:** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link`, `data-class`. Nur diese sind Direktiven. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
+
+**Relative `.html`-Links** in Vorlagen und Partials (Prototyp-Rest, z. B. `href="karte.html"`), die keine Projektdatei meinen, erzeugen in Export und Prüfung eine deutliche Warnung mit Quelldatei und Ziel. Für interne Seitenlinks `data-link` oder stamm-relative Pfade (`/karte/`) verwenden.
 
 **Was als „leer“ gilt** (für `data-if`, `data-attr`, `data-image` und für die Prüfung von Pflichtfeldern – überall dieselbe Funktion): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Objekt ohne Schlüssel, ein Objekt mit Schlüssel `src`, aber leerem `src` oder ein Objekt nur mit `alt`. Die Zahl `0` gilt als vorhanden.
 

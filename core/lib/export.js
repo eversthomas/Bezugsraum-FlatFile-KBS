@@ -455,6 +455,32 @@
       }
       seedHtmls.push(templateHtml);
 
+      // Relative .html-Links in Vorlage (Prototyp-Rest)
+      (function warnHtmlLinks(html, srcPath) {
+        var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+        var nodes = doc.querySelectorAll ? doc.querySelectorAll('[href]') : [];
+        for (var hi = 0; hi < nodes.length; hi++) {
+          var el = nodes[hi];
+          if (!el || el.hasAttribute('data-link') || el.hasAttribute('data-attr')) {
+            continue;
+          }
+          var href = String(el.getAttribute('href') || '').trim();
+          if (!href || /^(https?:|mailto:|tel:|#|\/\/)/i.test(href)) {
+            continue;
+          }
+          var pathOnly = href.split(/[?#]/)[0];
+          if (/\.html?$/i.test(pathOnly)) {
+            pushWarn(
+              'Vorlage „' +
+                srcPath +
+                '“: relativer Link auf „' +
+                href +
+                '“ – Prototyp-Rest. Bitte data-link="<slug>" oder /slug/ verwenden.'
+            );
+          }
+        }
+      })(templateHtml, templatePath);
+
       var rendered = KBS.render.page({
         templateHtml: templateHtml,
         templatePath: templatePath,

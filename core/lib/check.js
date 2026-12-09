@@ -186,6 +186,7 @@
       repeats: [],
       partials: [],
       ifKeys: [],
+      htmlLinks: [],
       source: sourcePath || ''
     };
     if (html == null || html === '') {
@@ -237,7 +238,7 @@
 
     var all = root.querySelectorAll
       ? root.querySelectorAll(
-          '[data-field],[data-html],[data-image],[data-attr],[data-if],[data-repeat],[data-partial]'
+          '[data-field],[data-html],[data-image],[data-attr],[data-if],[data-repeat],[data-partial],[data-link],[data-class]'
         )
       : [];
     if (root.nodeType === 1) {
@@ -303,6 +304,43 @@
           }
           pushKey(el, 'data-attr', part.slice(colon + 1).trim());
         });
+      }
+      if (el.hasAttribute('data-link')) {
+        pushKey(el, 'data-link', el.getAttribute('data-link'));
+      }
+      if (el.hasAttribute('data-class')) {
+        var cspec = String(el.getAttribute('data-class') || '');
+        cspec.split(';').forEach(function (part) {
+          part = part.trim();
+          if (!part) {
+            return;
+          }
+          var ccolon = part.indexOf(':');
+          if (ccolon === -1) {
+            return;
+          }
+          pushKey(el, 'data-class', part.slice(ccolon + 1).trim());
+        });
+      }
+    }
+
+    // Relative .html-Links (Prototyp-Rest) – keine data-link/data-attr-Steuerung
+    var anchors = root.querySelectorAll ? root.querySelectorAll('[href]') : [];
+    for (var ai = 0; ai < anchors.length; ai++) {
+      var a = anchors[ai];
+      if (!a || !a.getAttribute) {
+        continue;
+      }
+      if (a.hasAttribute('data-link') || a.hasAttribute('data-attr')) {
+        continue;
+      }
+      var href = String(a.getAttribute('href') || '').trim();
+      if (!href || /^(https?:|mailto:|tel:|#|\/\/)/i.test(href)) {
+        continue;
+      }
+      var pathOnly = href.split(/[?#]/)[0];
+      if (/\.html?$/i.test(pathOnly)) {
+        out.htmlLinks.push(href);
       }
     }
     return out;
@@ -460,7 +498,21 @@
       var path = templateFiles[fi];
       try {
         var html = await KBS.fs.readText(path);
-        scans.push(scanHtml(html, path));
+        var scan = scanHtml(html, path);
+        scans.push(scan);
+        (scan.htmlLinks || []).forEach(function (target) {
+          add(
+            'warn',
+            'html-link',
+            'Relativer Link auf „' +
+              target +
+              '“ in „' +
+              path +
+              '“. Das ist typischerweise ein Prototyp-Rest und wird in der Website falsch aufgelöst. Bitte data-link="<slug>" oder einen stamm-relativen Pfad (/slug/) verwenden.',
+            path,
+            'data-link mit dem Seiten-Slug setzen oder href auf /slug/ bzw. / umstellen.'
+          );
+        });
       } catch (errT) {
         add(
           'err',

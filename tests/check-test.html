@@ -42,6 +42,8 @@
   <script src="../core/lib/directives/if.js"></script>
   <script src="../core/lib/directives/repeat.js"></script>
   <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/directives/link.js"></script>
+  <script src="../core/lib/directives/class.js"></script>
   <script src="../core/lib/render.js"></script>
   <script src="../core/lib/export.js"></script>
   <script src="../core/lib/check.js"></script>
@@ -236,6 +238,29 @@
               return f.code === 'not-setup' && /liegt schon ein Prototyp/.test(f.message);
             }),
           (protoReport.findings || []).map(function (f) { return f.message; }).join(' | ')
+        );
+
+        // K3: relative .html-Links warnen
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html':
+            '<h1 data-field="headline"></h1><a href="karte.html">Karte</a>',
+          'content/global.json': { fields: {} },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'A', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            description: 'd', fields: { headline: 'Hi' }
+          }
+        }));
+        var htmlLinkReport = await KBS.check.runProject();
+        assert(
+          'html-link Warnung',
+          (htmlLinkReport.findings || []).some(function (f) {
+            return f.level === 'warn' && f.code === 'html-link' && /karte\.html/.test(f.message);
+          }),
+          (htmlLinkReport.findings || []).filter(function (f) { return f.code === 'html-link'; }).map(function (f) { return f.message; }).join(' | ')
         );
 
         // K2: Vorlagen + Baupläne ohne Seiten → echte Prüfung (nicht notSetup)
