@@ -33,7 +33,7 @@ Eine statische Website hat wenig Angriffsfläche: keine Datenbank, kein Login, k
 | Unsichere Links und Attribute aus Inhalten | A | Der Core filtert `javascript:`-Links und `on…`-Attribute |
 | SVG-Uploads | A | Der Core entfernt Skripte aus SVGs |
 | Externe Skripte (CDNs, Tracking) | B | Auflisten. Jedes fremde Skript kann die Seite verändern. Vorschlag: lokal in `assets/` ablegen oder weglassen |
-| Links mit `target="_blank"` | B | `rel="noopener"` ergänzen |
+| Links mit `target="_blank"` | B | feste Links: `rel="noopener"` ergänzen; bei `link`-Feldern ergänzt es der Renderer |
 | Eingebettete Inhalte (Videos, Karten) | B | Datenschutzfreundliche Variante vorschlagen (z. B. YouTube „nocookie“, Karte erst nach Klick) |
 | Sicherheits-Header | C / Übergang | Bei Apache-Hosting eine `static/.htaccess` anbieten mit `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy` (nur Benötigtes). HSTS und Content-Security-Policy nur nach Rückfrage – sie können die Seite blockieren, wenn sie falsch gesetzt sind |
 | Geheimnisse in Dateien | B | Keine Zugangsdaten, API-Schlüssel oder privaten Notizen in `assets/`, `content/` oder `static/` |

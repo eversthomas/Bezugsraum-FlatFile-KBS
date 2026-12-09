@@ -203,7 +203,7 @@ Erlaubt sind nur Farbwerte (Hex, `rgb()`, `hsl()`, `transparent`, `currentColor`
 ```
 
 - `data-repeat="kategorien"` durchläuft einen Mehrfach-Verweis; Entwürfe entfallen.
-- **Leere Liste samt Überschrift ausblenden:** `data-if="pages"` mit denselben Filterangaben wie die Liste. Steht es an der Liste selbst, nimmt es deren Angaben.
+- **Leere Liste samt Überschrift ausblenden:** `data-if="pages"` mit denselben Filterangaben wie die Liste (inklusive `data-offset`). Steht es an der Liste selbst, nimmt es deren Angaben.
 
 ### Feste Rubrik (Startseite)
 
@@ -251,7 +251,8 @@ Erlaubt ist **genau ein Fall**: In einem Listeneintrag darf ein Mehrfach-Verweis
 
 ## Prüfbericht
 
-- Ein Farbfeld, das nur über `hauptkategorie.farbe` auf anderen Seiten gelesen wird, gilt als verwendet. Meldet der Bericht es trotzdem als ungenutzt, ist das ein Fehlalarm → in `PROJEKT.md` unter „Offene Punkte – Core“ vermerken, nicht umbauen.
+- Felder, die nur über Punktnotation (`hauptkategorie.farbe`, `mehr.url`), in `data-where`, `data-sort` oder `data-style` gelesen werden, gelten als verwendet.
+- **Filter-Schlüssel nicht auflösbar** (Warnung mit Vorlagenpfad): Meist fehlen die Anführungszeichen um einen festen Wert, oder der Feldname ist falsch geschrieben. Die Liste bleibt leer, bis das behoben ist.
 - Verweis auf einen **Entwurf**: Warnung, Export läuft. Verweis auf eine **fehlende** Seite oder einen falschen Seitentyp in einer veröffentlichten Seite: Fehler, Export blockiert.
 
 ## Für die Redaktion (`REDAKTION.md`)
