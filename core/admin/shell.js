@@ -17,11 +17,18 @@
     var app = document.createElement('div');
     app.id = 'kbs-app';
 
+    var chrome = document.createElement('div');
+    chrome.className = 'kbs-chrome';
+
     var header = document.createElement('header');
     header.className = 'kbs-header';
     header.innerHTML =
       '<div class="kbs-brand">Bezugsraum</div>' +
       '<div class="kbs-project" id="kbs-project-label"></div>' +
+      '<div class="kbs-context" id="kbs-context">' +
+      '<span class="kbs-context-title" id="kbs-context-title"></span>' +
+      '<span class="kbs-context-status" id="kbs-context-status" hidden></span>' +
+      '</div>' +
       '<div class="kbs-header-actions">' +
       '<span class="kbs-dirty" id="kbs-dirty" hidden>● Ungespeichert</span>' +
       '<button type="button" id="kbs-switch-folder" class="kbs-btn">Ordner wechseln</button>' +
@@ -35,6 +42,9 @@
     status.id = 'kbs-status';
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
+
+    chrome.appendChild(header);
+    chrome.appendChild(status);
 
     var main = document.createElement('div');
     main.className = 'kbs-main';
@@ -74,16 +84,19 @@
     main.appendChild(formPane);
     main.appendChild(previewPane);
 
-    app.appendChild(header);
-    app.appendChild(status);
+    app.appendChild(chrome);
     app.appendChild(main);
     root.appendChild(app);
 
     return {
       app: app,
+      chromeEl: chrome,
       statusEl: status,
       dirtyEl: document.getElementById('kbs-dirty'),
       projectEl: document.getElementById('kbs-project-label'),
+      contextEl: document.getElementById('kbs-context'),
+      contextTitleEl: document.getElementById('kbs-context-title'),
+      contextStatusEl: document.getElementById('kbs-context-status'),
       saveBtn: document.getElementById('kbs-save'),
       exportBtn: document.getElementById('kbs-export'),
       switchFolderBtn: document.getElementById('kbs-switch-folder'),
@@ -100,6 +113,34 @@
       previewPhoneBtn: document.getElementById('kbs-preview-phone'),
       mainEl: main
     };
+  }
+
+  /**
+   * Kontext der geöffneten Seite in der festen Kopfzeile.
+   * @param {*} ui
+   * @param {{ title?: string, status?: string|null, isGlobal?: boolean }} info
+   */
+  function setContext(ui, info) {
+    info = info || {};
+    if (!ui || !ui.contextTitleEl) {
+      return;
+    }
+    var title = info.title ? String(info.title) : '';
+    ui.contextTitleEl.textContent = title;
+    if (!ui.contextStatusEl) {
+      return;
+    }
+    if (info.isGlobal || !info.status) {
+      ui.contextStatusEl.hidden = true;
+      ui.contextStatusEl.textContent = '';
+      ui.contextStatusEl.classList.remove('is-published', 'is-draft');
+      return;
+    }
+    var published = String(info.status) === 'published';
+    ui.contextStatusEl.hidden = false;
+    ui.contextStatusEl.textContent = published ? 'Veröffentlicht' : 'Entwurf';
+    ui.contextStatusEl.classList.toggle('is-published', published);
+    ui.contextStatusEl.classList.toggle('is-draft', !published);
   }
 
   function showGate(root, title, message, actions, detail) {
@@ -400,6 +441,7 @@
     mount: mount,
     showGate: showGate,
     setStatus: setStatus,
+    setContext: setContext,
     clearStatusAction: clearStatusAction,
     setDirty: setDirty,
     confirmChoices: confirmChoices,

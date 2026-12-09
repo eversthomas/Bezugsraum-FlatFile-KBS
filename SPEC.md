@@ -529,6 +529,8 @@ Drei Bereiche:
 2. **Formular** in der Mitte: zuerst die Seiteneigenschaften (`title`, `slug`, `description`, `status`, `inMenu`), dann die Gruppen aus dem Schema mit ihren Feldern.
 3. **Vorschau** rechts: die gerenderte Seite, umschaltbar auf Handy-Breite.
 
+**Feste Kopfzeile:** Ordnername, Titel und Status der geöffneten Seite (Entwurf/veröffentlicht), Markierung „ungespeichert“, Speichern und Exportieren bleiben beim Scrollen sichtbar. Nur Formular-, Seitenlisten- und Vorschau-Bereiche scrollen.
+
 Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Skill/`, nicht Teil des Nutzerpakets): ruhig, aufgeräumt, Hilfetexte direkt am Feld.
 
 ### Formular und Feldtypen
@@ -733,3 +735,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | `report.js`: gebündelter Prüfbericht (md+json), Export-Meldungen mit `<details>` | Testbericht 1 (B6, D10.4) |
 | 2026-12-09 | Prüfmonitor: Ordner/Zeit sichtbar, Fokus-Refresh, Zwangsprüfung 45 s; Ursache „kein Bericht“ = oft falscher Ordner | Testbericht 1 (Monitor) |
 | 2026-12-09 | SPEC v0.15: Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht | Testbericht 1 |
+| 2026-12-09 | Backend: feste Kopfzeile mit Ordner, Seitentitel, Status, Speichern/Export | Testbericht 1 (D10.1) |

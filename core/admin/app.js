@@ -202,6 +202,22 @@
       onChange: function (detail) {
         setDirty(true);
         schedulePreview(detail && detail.immediatePreview);
+        if (
+          selection !== 'global' &&
+          KBS.admin.shell.setContext &&
+          state.formApi &&
+          typeof state.formApi.getValues === 'function'
+        ) {
+          try {
+            var live = state.formApi.getValues();
+            KBS.admin.shell.setContext(state.ui, {
+              title: (live && live.title) || selection,
+              status: (live && live.status) || 'draft'
+            });
+          } catch (errCtx) {
+            /* Kontext optional */
+          }
+        }
       },
       onDuplicate: selection === 'global' || state.readOnly || itemDamaged
         ? null
@@ -233,7 +249,13 @@
     }
 
     if (selection === 'global') {
-      state.ui.formTitle.textContent = 'Globale Inhalte';
+      state.ui.formTitle.textContent = 'Inhalt';
+      if (KBS.admin.shell.setContext) {
+        KBS.admin.shell.setContext(state.ui, {
+          title: 'Globale Inhalte',
+          isGlobal: true
+        });
+      }
       state.formApi = KBS.admin.form.render(
         root,
         Object.assign({ mode: 'global', schema: state.globalSchema, data: state.global }, formOptsBase)
@@ -304,7 +326,13 @@
       if (!schema) {
         schema = { type: page.type || 'unknown', template: '', groups: [] };
       }
-      state.ui.formTitle.textContent = page.title || page.id || page._sourceId;
+      state.ui.formTitle.textContent = 'Inhalt';
+      if (KBS.admin.shell.setContext) {
+        KBS.admin.shell.setContext(state.ui, {
+          title: page.title || page.id || page._sourceId,
+          status: page.status || 'draft'
+        });
+      }
       state.formApi = KBS.admin.form.render(
         root,
         Object.assign({ mode: 'page', schema: schema, data: page }, formOptsBase)
