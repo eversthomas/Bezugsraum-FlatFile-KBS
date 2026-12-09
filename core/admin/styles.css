@@ -803,8 +803,79 @@ body.kbs-col-resizing iframe {
   font-size: 0.88rem;
 }
 
+.kbs-color-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+.kbs-color-row input[type="text"] { flex: 1; min-width: 0; }
+.kbs-color-row input[type="color"] {
+  width: 2.5rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: pointer;
+}
+
+.kbs-ref-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.45rem;
+}
+.kbs-ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+.kbs-ref-chip-remove {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.15rem;
+}
+.kbs-ref-add {
+  display: flex;
+  gap: 0.45rem;
+  align-items: center;
+}
+.kbs-ref-add select { flex: 1; min-width: 0; }
+
+.kbs-link-mode {
+  display: flex;
+  gap: 1rem;
+  margin: 0.45rem 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.kbs-link-mode label { display: inline-flex; align-items: center; gap: 0.3rem; cursor: pointer; }
+.kbs-link-newtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.kbs-field-hint {
+  margin: 0.35rem 0 0;
+  color: var(--warn);
+  font-size: 0.88rem;
+}
+
 .kbs-field input[type="text"],
 .kbs-field input[type="search"],
+.kbs-field input[type="date"],
 .kbs-field textarea,
 .kbs-field select {
   width: 100%;

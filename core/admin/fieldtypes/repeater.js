@@ -409,6 +409,7 @@
         } else {
           var childCtx = {
             readOnly: readOnly,
+            pages: ctx && ctx.pages,
             onChange: function (detail) {
               updateSummary(card, cards.indexOf(card));
               notify(detail);

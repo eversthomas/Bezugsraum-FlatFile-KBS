@@ -49,6 +49,18 @@
           return true;
         }
       }
+      // link: ohne brauchbares page bzw. url (SPEC 7.2)
+      if (
+        Object.prototype.hasOwnProperty.call(value, 'page') ||
+        Object.prototype.hasOwnProperty.call(value, 'url')
+      ) {
+        var pageOk =
+          typeof value.page === 'string' && value.page.trim() !== '';
+        var urlOk = typeof value.url === 'string' && value.url.trim() !== '';
+        if (!pageOk && !urlOk) {
+          return true;
+        }
+      }
     }
     return false;
   }

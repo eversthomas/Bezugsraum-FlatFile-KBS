@@ -193,6 +193,7 @@
     var ctxBase = {
       readOnly: readOnly,
       onChange: onChange,
+      pages: allPages,
       uploadImage: opts.uploadImage,
       resolveMediaUrl: opts.resolveMediaUrl,
       onUploadStart: opts.onUploadStart,
@@ -694,9 +695,12 @@
                 var emptyVal =
                   field.type === 'image'
                     ? null
-                    : field.type === 'repeater'
+                    : field.type === 'repeater' ||
+                        (field.type === 'reference' && field.multiple)
                       ? []
-                      : '';
+                      : field.type === 'link'
+                        ? { label: '', newTab: false, page: '' }
+                        : '';
                 var fresh = impl.render(field, emptyVal, ctxBase);
                 ph.parentNode.replaceChild(fresh, ph);
                 for (var fi = 0; fi < fieldNodes.length; fi++) {

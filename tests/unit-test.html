@@ -638,6 +638,93 @@
         );
       })();
 
+      // Paket 3: Blog-Feldtypen validators
+      (function () {
+        var dateF = { id: 'datum', type: 'date', label: 'Datum', required: true };
+        assert('date matches unset', KBS.validators.matches(dateF, undefined) === true);
+        assert('date matches ISO', KBS.validators.matches(dateF, '2026-11-28') === true);
+        assert('date matches Zahl', KBS.validators.matches(dateF, 1) === false);
+        assert(
+          'date required',
+          KBS.validators.validate(dateF, '').some(function (m) { return /Pflichtfeld/.test(m); })
+        );
+        assert(
+          'date ungültig',
+          KBS.validators.validate(dateF, '2026-13-40').some(function (m) { return /Datum/.test(m); })
+        );
+        assert(
+          'date ok',
+          KBS.validators.validate(dateF, '2026-11-28').length === 0
+        );
+
+        var refF = { id: 'kat', type: 'reference', label: 'Kategorie', targetType: 'kategorie', required: true };
+        assert('ref matches id', KBS.validators.matches(refF, 'politik') === true);
+        assert('ref matches liste', KBS.validators.matches(refF, ['a']) === false);
+        assert(
+          'ref required',
+          KBS.validators.validate(refF, '').some(function (m) { return /Pflichtfeld/.test(m); })
+        );
+        var refM = {
+          id: 'kats', type: 'reference', label: 'Kats', targetType: 'kategorie',
+          multiple: true, max: 2
+        };
+        assert('ref multi matches', KBS.validators.matches(refM, ['a', 'b']) === true);
+        assert(
+          'ref multi max',
+          KBS.validators.validate(refM, ['a', 'b', 'c']).some(function (m) { return /höchstens/.test(m); })
+        );
+
+        var colF = { id: 'farbe', type: 'color', label: 'Farbe', required: true };
+        assert('color ok #RGB', KBS.validators.validate(Object.assign({}, colF, { required: false }), '#2F5').length === 0);
+        assert('color ok #RRGGBB', KBS.validators.validate(colF, '#2F5FFF').length === 0);
+        assert(
+          'color ungültig',
+          KBS.validators.validate(colF, 'blau').some(function (m) { return /Farbe|#RGB/.test(m); })
+        );
+
+        var selF = {
+          id: 'dauer', type: 'select', label: 'Dauer', required: true,
+          options: ['4 Min', { value: '8', label: '8 Min' }]
+        };
+        assert('select string option', KBS.validators.validate(selF, '4 Min').length === 0);
+        assert('select value option', KBS.validators.validate(selF, '8').length === 0);
+        assert(
+          'select fremd',
+          KBS.validators.validate(selF, 'x').some(function (m) { return /Auswahlliste/.test(m); })
+        );
+
+        var linkF = { id: 'mehr', type: 'link', label: 'Link', required: true };
+        assert('link matches obj', KBS.validators.matches(linkF, { page: 'a', label: 'A' }) === true);
+        assert(
+          'link page ok',
+          KBS.validators.validate(linkF, { page: 'start', label: 'Start', newTab: false }).length === 0
+        );
+        assert(
+          'link url ok',
+          KBS.validators.validate(linkF, { url: 'https://example.com', label: 'Ex' }).length === 0
+        );
+        assert(
+          'link beides',
+          KBS.validators.validate(linkF, { page: 'a', url: 'https://x', label: 'x' }).some(function (m) {
+            return /entweder/.test(m);
+          })
+        );
+        assert(
+          'link unsicher',
+          KBS.validators.validate(linkF, { url: 'javascript:alert(1)', label: 'x' }).some(function (m) {
+            return /https|mailto|Adresse/.test(m);
+          })
+        );
+        assert(
+          'link leer isEmpty',
+          KBS.isEmpty({ page: '', label: 'x', newTab: false }) === true
+        );
+        assert(
+          'link page nicht leer',
+          KBS.isEmpty({ page: 'a', label: 'x', newTab: false }) === false
+        );
+      })();
+
       // admin.accent Kontrast
       (function () {
         assert('theme vorhanden', !!(KBS.admin && KBS.admin.theme));

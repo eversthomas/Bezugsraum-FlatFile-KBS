@@ -40,6 +40,11 @@
   <script src="../core/admin/fieldtypes/textarea.js"></script>
   <script src="../core/admin/fieldtypes/image.js"></script>
   <script src="../core/admin/fieldtypes/repeater.js"></script>
+  <script src="../core/admin/fieldtypes/date.js"></script>
+  <script src="../core/admin/fieldtypes/reference.js"></script>
+  <script src="../core/admin/fieldtypes/color.js"></script>
+  <script src="../core/admin/fieldtypes/select.js"></script>
+  <script src="../core/admin/fieldtypes/link.js"></script>
   <script src="../core/admin/form.js"></script>
   <script src="../core/admin/pages.js"></script>
 
@@ -812,6 +817,91 @@
         moveLog.indexOf('a:down') !== -1,
         moveLog.join(',')
       );
+
+      // Paket 3: Feldtypen render/read
+      (function () {
+        var pages = [
+          pg('politik', { type: 'kategorie', title: 'Politik', status: 'published' }),
+          pg('entwurf-kat', { type: 'kategorie', title: 'Entwurf', status: 'draft' })
+        ];
+        var host = document.createElement('div');
+        mount.appendChild(host);
+
+        var dateFt = KBS.fieldtypes.get('date');
+        var dateEl = dateFt.render({ id: 'datum', type: 'date', label: 'Datum' }, '2026-11-28', {});
+        host.appendChild(dateEl);
+        assert('ft date read', dateFt.read(dateEl) === '2026-11-28');
+
+        var colFt = KBS.fieldtypes.get('color');
+        var colEl = colFt.render({ id: 'farbe', type: 'color', label: 'Farbe' }, '#2F5FFF', {});
+        host.appendChild(colEl);
+        assert('ft color read', colFt.read(colEl).toUpperCase() === '#2F5FFF');
+
+        var selFt = KBS.fieldtypes.get('select');
+        var selEl = selFt.render(
+          { id: 'd', type: 'select', label: 'D', options: ['a', { value: 'b', label: 'B' }] },
+          'b',
+          {}
+        );
+        host.appendChild(selEl);
+        assert('ft select read', selFt.read(selEl) === 'b');
+
+        var refFt = KBS.fieldtypes.get('reference');
+        var refEl = refFt.render(
+          { id: 'kat', type: 'reference', label: 'Kat', targetType: 'kategorie' },
+          'politik',
+          { pages: pages }
+        );
+        host.appendChild(refEl);
+        assert('ft reference read', refFt.read(refEl) === 'politik');
+        var draftOpt = Array.prototype.find.call(refEl.querySelectorAll('option'), function (o) {
+          return o.value === 'entwurf-kat';
+        });
+        assert(
+          'ft reference Entwurf-Label',
+          draftOpt && /\(Entwurf\)/.test(draftOpt.textContent),
+          draftOpt && draftOpt.textContent
+        );
+
+        var refM = refFt.render(
+          { id: 'kats', type: 'reference', label: 'Kats', targetType: 'kategorie', multiple: true, max: 2 },
+          ['politik'],
+          { pages: pages }
+        );
+        host.appendChild(refM);
+        var multi = refFt.read(refM);
+        assert(
+          'ft reference multi read',
+          Array.isArray(multi) && multi[0] === 'politik',
+          JSON.stringify(multi)
+        );
+
+        var linkFt = KBS.fieldtypes.get('link');
+        var linkEl = linkFt.render(
+          { id: 'l', type: 'link', label: 'L' },
+          { page: 'politik', label: 'Zur Kategorie', newTab: false },
+          { pages: pages }
+        );
+        host.appendChild(linkEl);
+        var lv = linkFt.read(linkEl);
+        assert(
+          'ft link page form',
+          lv && lv.page === 'politik' && lv.label === 'Zur Kategorie' && lv.url === undefined,
+          JSON.stringify(lv)
+        );
+        var linkUrl = linkFt.render(
+          { id: 'l2', type: 'link', label: 'L2' },
+          { url: 'https://example.com', label: 'Ex', newTab: true },
+          { pages: pages }
+        );
+        host.appendChild(linkUrl);
+        var lu = linkFt.read(linkUrl);
+        assert(
+          'ft link url form',
+          lu && lu.url === 'https://example.com' && lu.page === undefined && lu.newTab === true,
+          JSON.stringify(lu)
+        );
+      })();
 
       summaryEl.textContent = failed === 0
         ? 'Alle ' + passed + ' Tests grün.'

@@ -140,6 +140,210 @@
     return msgs;
   }
 
+  var DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  var COLOR_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+  var SAFE_URL_RE = /^(https?:|mailto:|tel:|#)/i;
+
+  function isValidIsoDate(s) {
+    if (!DATE_RE.test(s)) {
+      return false;
+    }
+    var y = Number(s.slice(0, 4));
+    var m = Number(s.slice(5, 7));
+    var d = Number(s.slice(8, 10));
+    if (m < 1 || m > 12 || d < 1 || d > 31) {
+      return false;
+    }
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    return (
+      dt.getUTCFullYear() === y &&
+      dt.getUTCMonth() === m - 1 &&
+      dt.getUTCDate() === d
+    );
+  }
+
+  function matchesDate(field, value) {
+    if (isUnset(value)) {
+      return true;
+    }
+    return typeof value === 'string';
+  }
+
+  function validateDate(field, value) {
+    var msgs = [];
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + labelOf(field) + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (value != null && value !== '' && typeof value === 'string') {
+      if (!isValidIsoDate(value)) {
+        msgs.push('„' + labelOf(field) + '“ braucht ein Datum im Format JJJJ-MM-TT.');
+      }
+    } else if (value != null && value !== '' && typeof value !== 'string') {
+      msgs.push('„' + labelOf(field) + '“ muss ein Datumstext sein.');
+    }
+    return msgs;
+  }
+
+  function matchesReference(field, value) {
+    if (isUnset(value)) {
+      return true;
+    }
+    if (field.multiple) {
+      return Array.isArray(value);
+    }
+    return typeof value === 'string';
+  }
+
+  function validateReference(field, value) {
+    var msgs = [];
+    var label = labelOf(field);
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + label + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (field.multiple) {
+      if (value != null && !isUnset(value) && !Array.isArray(value)) {
+        msgs.push('„' + label + '“ muss eine Liste von Seiten-IDs sein.');
+        return msgs;
+      }
+      var list = Array.isArray(value) ? value : [];
+      if (field.max != null && list.length > field.max) {
+        msgs.push(
+          '„' + label + '“ darf höchstens ' + field.max + ' Einträge haben (aktuell ' + list.length + ').'
+        );
+      }
+      list.forEach(function (id, i) {
+        if (typeof id !== 'string' || !id.trim()) {
+          msgs.push('„' + label + '“ – Eintrag ' + (i + 1) + ': Seiten-ID fehlt oder ist ungültig.');
+        }
+      });
+    } else if (value != null && value !== '' && typeof value !== 'string') {
+      msgs.push('„' + label + '“ muss eine Seiten-ID (Text) sein.');
+    }
+    return msgs;
+  }
+
+  function matchesColor(field, value) {
+    if (isUnset(value)) {
+      return true;
+    }
+    return typeof value === 'string';
+  }
+
+  function validateColor(field, value) {
+    var msgs = [];
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + labelOf(field) + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (value != null && value !== '' && typeof value === 'string') {
+      if (!COLOR_RE.test(value.trim())) {
+        msgs.push('„' + labelOf(field) + '“: bitte eine Farbe als #RGB oder #RRGGBB angeben.');
+      }
+    } else if (value != null && value !== '' && typeof value !== 'string') {
+      msgs.push('„' + labelOf(field) + '“ muss ein Farbtext sein.');
+    }
+    return msgs;
+  }
+
+  function selectOptions(field) {
+    var raw = field.options || [];
+    if (!Array.isArray(raw)) {
+      return [];
+    }
+    return raw.map(function (opt) {
+      if (typeof opt === 'string') {
+        return { value: opt, label: opt };
+      }
+      if (opt && typeof opt === 'object') {
+        var v = opt.value != null ? String(opt.value) : '';
+        var lab = opt.label != null ? String(opt.label) : v;
+        return { value: v, label: lab };
+      }
+      return { value: '', label: '' };
+    });
+  }
+
+  function matchesSelect(field, value) {
+    if (isUnset(value)) {
+      return true;
+    }
+    return typeof value === 'string';
+  }
+
+  function validateSelect(field, value) {
+    var msgs = [];
+    var label = labelOf(field);
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + label + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (value != null && value !== '' && typeof value === 'string') {
+      var opts = selectOptions(field);
+      var ok = opts.some(function (o) {
+        return o.value === value;
+      });
+      if (!ok) {
+        msgs.push('„' + label + '“: Wert steht nicht in der Auswahlliste.');
+      }
+    } else if (value != null && value !== '' && typeof value !== 'string') {
+      msgs.push('„' + label + '“ muss Text sein.');
+    }
+    return msgs;
+  }
+
+  function matchesLink(field, value) {
+    if (isUnset(value)) {
+      return true;
+    }
+    return typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function validateLink(field, value) {
+    var msgs = [];
+    var label = labelOf(field);
+    if (field.required && KBS.isEmpty(value)) {
+      msgs.push('„' + label + '“ ist ein Pflichtfeld und fehlt noch.');
+    }
+    if (value == null || isUnset(value) || KBS.isEmpty(value)) {
+      return msgs;
+    }
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      msgs.push('„' + label + '“ muss ein Link-Objekt sein.');
+      return msgs;
+    }
+    var hasPage = Object.prototype.hasOwnProperty.call(value, 'page');
+    var hasUrl = Object.prototype.hasOwnProperty.call(value, 'url');
+    var pageOk = typeof value.page === 'string' && value.page.trim() !== '';
+    var urlOk = typeof value.url === 'string' && value.url.trim() !== '';
+    if (pageOk && urlOk) {
+      msgs.push('„' + label + '“: bitte entweder Seite oder Adresse, nicht beides.');
+    } else if (!pageOk && !urlOk) {
+      msgs.push('„' + label + '“ braucht eine Seite oder eine Adresse.');
+    } else if (pageOk && hasUrl && value.url != null && String(value.url).trim() !== '') {
+      msgs.push('„' + label + '“: bitte entweder Seite oder Adresse, nicht beides.');
+    } else if (urlOk && hasPage && value.page != null && String(value.page).trim() !== '') {
+      msgs.push('„' + label + '“: bitte entweder Seite oder Adresse, nicht beides.');
+    }
+    if (urlOk && !SAFE_URL_RE.test(value.url.trim())) {
+      msgs.push(
+        '„' + label + '“: Adresse muss mit https://, http://, mailto:, tel: oder # beginnen.'
+      );
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(value, 'label') &&
+      value.label != null &&
+      typeof value.label !== 'string'
+    ) {
+      msgs.push('„' + label + '“: Beschriftung muss Text sein.');
+    }
+    if (
+      Object.prototype.hasOwnProperty.call(value, 'newTab') &&
+      value.newTab != null &&
+      typeof value.newTab !== 'boolean'
+    ) {
+      msgs.push('„' + label + '“: „In neuem Tab“ muss ja/nein sein.');
+    }
+    return msgs;
+  }
+
   function wrap(matchesFn, validateFn) {
     return { matches: matchesFn, validate: validateFn };
   }
@@ -148,6 +352,11 @@
   map.textarea = wrap(matchesText, validateText);
   map.image = wrap(matchesImage, validateImage);
   map.repeater = wrap(matchesRepeater, validateRepeater);
+  map.date = wrap(matchesDate, validateDate);
+  map.reference = wrap(matchesReference, validateReference);
+  map.color = wrap(matchesColor, validateColor);
+  map.select = wrap(matchesSelect, validateSelect);
+  map.link = wrap(matchesLink, validateLink);
 
   function entryOf(type) {
     var e = type ? map[type] : null;
@@ -218,6 +427,9 @@
       }
       var out = e.validate(field, value);
       return Array.isArray(out) ? out : [];
-    }
+    },
+
+    /** Normalisiert select.options (Strings oder {value,label}). */
+    selectOptions: selectOptions
   };
 })(typeof window !== 'undefined' ? window.KBS : null);
