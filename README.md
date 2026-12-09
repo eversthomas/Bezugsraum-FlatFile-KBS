@@ -65,7 +65,7 @@ Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`.
 
 Aus SPEC („Später“ / Abschnitt 10) und Reviews, noch nicht umgesetzt:
 
-- Einrichtungsmodus und Hilfe-Panel (**Schritt 5**), `START.md` / KI-Führung
+- Einrichtungsmodus und Hilfe-Panel (**Schritt 5**), KI-Führung über `ki/SKILL.md`
 - **Migrationen** (`migrate.js`, `specVersion`)
 - weitere Feldtypen (z. B. `link`, `richtext` – SPEC nennt Platzhalter bis dahin)
 - SEO-Erweiterungen (Sitemap, Open Graph, optionaler SEO-Titel), Weiterleitungen bei Slug-Änderung, Mehrsprachigkeit
