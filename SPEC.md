@@ -217,7 +217,7 @@ Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `
 
 **Drei Versionen, nicht verwechseln:**
 - `specVersion` (ganze Zahl, z. B. `1`) – Version des Datenformats. Steht in `site.json` und als `KBS.specVersion` im Core. Ändert sich nur bei Formatänderungen und löst Migrationen aus.
-- `KBS.version` (z. B. `0.1.0`) – Version des Core-Codes. Wird bei Releases erhöht, unabhängig vom Stand dieses Dokuments.
+- `KBS.version` (z. B. `0.2.0`) – Version des Core-Codes. Wird bei Releases erhöht, unabhängig vom Stand dieses Dokuments.
 - Der „Stand“ oben in diesem Dokument – nur Überarbeitungsstand der SPEC. Kein Code prüft ihn.
 
 ---

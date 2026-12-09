@@ -104,6 +104,12 @@ Erledigt (laut Commits und SPEC):
 - SPEC v0.18: link-Ausgabe (`.url`/`.label`/`.target`), `data-if="pages"`, where-Literale, erlaubte Liste-in-Liste, Prüf-Fehlalarme behoben
 - Release-ZIP und Einstiegsanleitung (ab `KBS.version` 0.1.0)
 
+### Neu in 0.2.0
+
+- Blog-Funktionen: Listen aus Seiten (`data-repeat="pages"` / `data-count` / `data-if="pages"`), Verweise, Datum, Farben, pflegbare Links
+- Backend-Verbesserungen (Feldtypen, Löschwarnung, Entwurf-Markierung in Auswahllisten)
+- Weniger Fehlalarme im Prüfbericht (Mehrfach-Verweis als Liste, Cross-Schema-Nutzung)
+
 Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`, `date`, `reference`, `color`, `select`, `link`.
 
 ## Offene Punkte
