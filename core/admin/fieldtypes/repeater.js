@@ -259,9 +259,60 @@
         }
       }
 
+      function firstImageField() {
+        var subs = field.fields || [];
+        for (var i = 0; i < subs.length; i++) {
+          if (subs[i] && subs[i].type === 'image') {
+            return subs[i];
+          }
+        }
+        return null;
+      }
+
+      function imageSrcOf(item) {
+        var imgField = firstImageField();
+        if (!imgField || !isPlainObject(item)) {
+          return '';
+        }
+        var val = item[imgField.id];
+        if (val && typeof val === 'object' && val.src) {
+          return String(val.src);
+        }
+        return '';
+      }
+
+      function updateThumb(card, item) {
+        if (!card.thumb) {
+          return;
+        }
+        var src = imageSrcOf(item);
+        card.thumb.innerHTML = '';
+        if (!src) {
+          card.thumb.hidden = true;
+          return;
+        }
+        card.thumb.hidden = false;
+        var img = document.createElement('img');
+        img.alt = '';
+        img.className = 'kbs-repeater-thumb-img';
+        if (ctx && typeof ctx.resolveMediaUrl === 'function') {
+          Promise.resolve(ctx.resolveMediaUrl(src)).then(function (url) {
+            if (url) {
+              img.src = url;
+            }
+          }).catch(function () {
+            img.src = src;
+          });
+        } else {
+          img.src = src;
+        }
+        card.thumb.appendChild(img);
+      }
+
       function updateSummary(card, index) {
         var item = readCardItem(card);
         card.summary.textContent = itemHeading(field, item, index);
+        updateThumb(card, item);
       }
 
       function setExpanded(card, open) {
@@ -297,6 +348,10 @@
         toggle.setAttribute('aria-label', 'Eintrag ein- oder ausklappen');
         card.toggle = toggle;
 
+        var thumb = KBS.fieldtypeUi.el('span', 'kbs-repeater-thumb');
+        thumb.hidden = true;
+        card.thumb = thumb;
+
         var summary = KBS.fieldtypeUi.el('span', 'kbs-repeater-summary');
         card.summary = summary;
         summary.textContent = itemHeading(
@@ -306,7 +361,9 @@
         );
 
         head.appendChild(toggle);
+        head.appendChild(thumb);
         head.appendChild(summary);
+        updateThumb(card, isPlainObject(item) ? item : null);
 
         var actions = KBS.fieldtypeUi.el('div', 'kbs-repeater-actions');
         var upBtn = document.createElement('button');

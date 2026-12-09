@@ -16,6 +16,140 @@
   /** @type {WeakMap<HTMLElement, *>} */
   var passthroughMap = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
 
+  function layoutStorageBase() {
+    try {
+      if (KBS.fs && typeof KBS.fs.idbKeyForPage === 'function') {
+        return String(KBS.fs.idbKeyForPage()).replace(/^projectDir/, 'kbs-form-groups');
+      }
+      return 'kbs-form-groups:' + String(location.href).replace(/[^/]*$/, '');
+    } catch (err) {
+      return 'kbs-form-groups';
+    }
+  }
+
+  function groupStateKey(typeId) {
+    return layoutStorageBase() + ':' + String(typeId || 'unknown');
+  }
+
+  function loadGroupState(typeId) {
+    try {
+      var raw = localStorage.getItem(groupStateKey(typeId));
+      return raw ? JSON.parse(raw) : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveGroupState(typeId, stateObj) {
+    try {
+      localStorage.setItem(groupStateKey(typeId), JSON.stringify(stateObj || {}));
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  function defaultOpenMap(groupCount) {
+    var map = { meta: true };
+    for (var i = 0; i < groupCount; i++) {
+      map[String(i)] = groupCount <= 3 ? true : i === 0;
+    }
+    return map;
+  }
+
+  /**
+   * @returns {{ root: HTMLElement, body: HTMLElement, head: HTMLElement, setOpen: function(boolean), isOpen: function():boolean, setCounts: function(number,number), key: string }}
+   */
+  function makeCollapsibleCard(opts) {
+    opts = opts || {};
+    var key = opts.key || 'g';
+    var card = document.createElement('section');
+    card.className = 'kbs-form-card' + (opts.compact ? ' is-compact' : '');
+    card.id = opts.id || '';
+    card.dataset.groupKey = key;
+
+    var head = document.createElement('button');
+    head.type = 'button';
+    head.className = 'kbs-form-card-head';
+    head.setAttribute('aria-expanded', opts.open ? 'true' : 'false');
+
+    var titleWrap = document.createElement('span');
+    titleWrap.className = 'kbs-form-card-titlewrap';
+    var title = document.createElement('span');
+    title.className = 'kbs-form-card-title';
+    title.textContent = opts.title || 'Gruppe';
+    titleWrap.appendChild(title);
+    if (opts.help) {
+      var help = document.createElement('span');
+      help.className = 'kbs-form-card-help';
+      help.textContent = opts.help;
+      titleWrap.appendChild(help);
+    }
+    head.appendChild(titleWrap);
+
+    var counts = document.createElement('span');
+    counts.className = 'kbs-form-card-counts';
+    counts.hidden = true;
+    head.appendChild(counts);
+
+    var chevron = document.createElement('span');
+    chevron.className = 'kbs-form-card-chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = opts.open ? '▼' : '▶';
+    head.appendChild(chevron);
+
+    var body = document.createElement('div');
+    body.className = 'kbs-form-card-body';
+    body.hidden = !opts.open;
+
+    card.appendChild(head);
+    card.appendChild(body);
+    card.classList.toggle('is-collapsed', !opts.open);
+
+    function setOpen(open) {
+      open = !!open;
+      body.hidden = !open;
+      head.setAttribute('aria-expanded', open ? 'true' : 'false');
+      chevron.textContent = open ? '▼' : '▶';
+      card.classList.toggle('is-collapsed', !open);
+      if (typeof opts.onToggle === 'function') {
+        opts.onToggle(open);
+      }
+    }
+
+    head.addEventListener('click', function () {
+      setOpen(body.hidden);
+    });
+
+    return {
+      root: card,
+      body: body,
+      head: head,
+      key: key,
+      setOpen: setOpen,
+      isOpen: function () {
+        return !body.hidden;
+      },
+      setCounts: function (requiredOpen, errors) {
+        var parts = [];
+        if (requiredOpen > 0) {
+          parts.push(requiredOpen + ' Pflicht offen');
+        }
+        if (errors > 0) {
+          parts.push(errors + (errors === 1 ? ' Fehler' : ' Fehler'));
+        }
+        if (!parts.length) {
+          counts.hidden = true;
+          counts.textContent = '';
+          card.classList.remove('has-error');
+          return;
+        }
+        counts.hidden = false;
+        counts.textContent = parts.join(' · ');
+        card.classList.toggle('has-error', errors > 0);
+      }
+    };
+  }
+
   function metaField(id, label, help, control) {
     var wrap = KBS.fieldtypeUi.wrapField(
       { id: id, label: label, help: help },
@@ -66,16 +200,63 @@
       announce: opts.announce
     };
 
+    var jumpNav = document.createElement('nav');
+    jumpNav.className = 'kbs-form-jump';
+    jumpNav.setAttribute('aria-label', 'Sprung zu Formularabschnitten');
+    root.appendChild(jumpNav);
+
+    var typeId =
+      mode === 'global' ? '_global' : (schema && schema.type) || (data && data.type) || 'page';
+    var schemaGroups = schema.groups || [];
+    var openMap = Object.assign(
+      {},
+      defaultOpenMap(schemaGroups.length),
+      loadGroupState(typeId) || {}
+    );
+    var cardsByKey = Object.create(null);
+
+    function persistOpen() {
+      var next = {};
+      Object.keys(cardsByKey).forEach(function (k) {
+        next[k] = cardsByKey[k].isOpen();
+      });
+      saveGroupState(typeId, next);
+    }
+
+    function addJump(id, label) {
+      var a = document.createElement('a');
+      a.href = '#' + id;
+      a.className = 'kbs-form-jump-link';
+      a.textContent = label;
+      a.addEventListener('click', function (ev) {
+        ev.preventDefault();
+        var target = document.getElementById(id);
+        if (!target) {
+          return;
+        }
+        var key = target.dataset.groupKey;
+        if (key && cardsByKey[key]) {
+          cardsByKey[key].setOpen(true);
+          persistOpen();
+        }
+        target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      });
+      jumpNav.appendChild(a);
+    }
+
     if (mode === 'page') {
-      var secMeta = document.createElement('div');
-      secMeta.className = 'kbs-form-section';
-      var h = document.createElement('h2');
-      h.textContent = 'Seiteneigenschaften';
-      secMeta.appendChild(h);
-      var sh = document.createElement('p');
-      sh.className = 'kbs-section-help';
-      sh.textContent = 'Titel, Adresse und Sichtbarkeit dieser Seite.';
-      secMeta.appendChild(sh);
+      var metaCard = makeCollapsibleCard({
+        key: 'meta',
+        id: 'kbs-group-meta',
+        title: 'Seiteneigenschaften',
+        help: 'Titel, Adresse, Beschreibung, Status, Menü',
+        compact: true,
+        open: openMap.meta !== false,
+        onToggle: persistOpen
+      });
+      cardsByKey.meta = metaCard;
+      addJump('kbs-group-meta', 'Seiteneigenschaften');
+      var secMeta = metaCard.body;
 
       var titlePassthrough = !metaStringOk(data.title);
       var titleInput = document.createElement('input');
@@ -400,7 +581,7 @@
         secMeta.appendChild(actWrap);
       }
 
-      root.appendChild(secMeta);
+      root.appendChild(metaCard.root);
     }
 
     var fields;
@@ -420,21 +601,27 @@
       fields = (data && data.fields) || {};
     }
     var map = KBS.schema.fieldMap(schema);
+    var groupFieldIds = [];
 
-    (schema.groups || []).forEach(function (group) {
-      var sec = document.createElement('div');
-      sec.className = 'kbs-form-section';
-      var gh = document.createElement('h2');
-      gh.textContent = group.label || 'Gruppe';
-      sec.appendChild(gh);
-      if (group.help) {
-        var ghelp = document.createElement('p');
-        ghelp.className = 'kbs-section-help';
-        ghelp.textContent = group.help;
-        sec.appendChild(ghelp);
-      }
+    schemaGroups.forEach(function (group, gi) {
+      var gKey = String(gi);
+      var gId = 'kbs-group-' + gi;
+      var card = makeCollapsibleCard({
+        key: gKey,
+        id: gId,
+        title: group.label || 'Gruppe',
+        help: group.help || '',
+        open: !!openMap[gKey],
+        onToggle: persistOpen
+      });
+      cardsByKey[gKey] = card;
+      addJump(gId, group.label || 'Gruppe ' + (gi + 1));
+      var sec = card.body;
+      var idsInGroup = [];
+      groupFieldIds.push(idsInGroup);
 
       (group.fields || []).forEach(function (field) {
+        idsInGroup.push(field.id);
         var impl = KBS.fieldtypes.get(field.type);
         var value = Object.prototype.hasOwnProperty.call(fields, field.id)
           ? fields[field.id]
@@ -531,16 +718,16 @@
             passthroughMap.set(ph, value);
           }
           sec.appendChild(ph);
-          fieldNodes.push({ field: field, el: ph, passthrough: true });
+          fieldNodes.push({ field: field, el: ph, passthrough: true, groupKey: gKey });
           return;
         }
 
         var node = impl.render(field, value, ctxBase);
         sec.appendChild(node);
-        fieldNodes.push({ field: field, el: node, passthrough: false });
+        fieldNodes.push({ field: field, el: node, passthrough: false, groupKey: gKey });
       });
 
-      root.appendChild(sec);
+      root.appendChild(card.root);
     });
 
     var known = Object.keys(map);
@@ -656,6 +843,71 @@
       return page;
     }
 
+    function isEmptyValue(field, val) {
+      if (KBS.isEmpty) {
+        return KBS.isEmpty(val);
+      }
+      return val == null || val === '';
+    }
+
+    function refreshGroupCounts(errorPaths) {
+      errorPaths = errorPaths || [];
+      var errByGroup = Object.create(null);
+      errorPaths.forEach(function (p) {
+        var path = p && p.path ? String(p.path) : '';
+        if (path.indexOf('fields.') === 0) {
+          var fid = path.slice(7).split('.')[0];
+          for (var gi = 0; gi < groupFieldIds.length; gi++) {
+            if (groupFieldIds[gi].indexOf(fid) !== -1) {
+              errByGroup[String(gi)] = (errByGroup[String(gi)] || 0) + 1;
+              break;
+            }
+          }
+        } else if (path && cardsByKey.meta) {
+          errByGroup.meta = (errByGroup.meta || 0) + 1;
+        }
+      });
+
+      Object.keys(cardsByKey).forEach(function (k) {
+        var requiredOpen = 0;
+        if (k !== 'meta') {
+          var ids = groupFieldIds[Number(k)] || [];
+          ids.forEach(function (fid) {
+            var field = map[fid];
+            if (!field || !field.required) {
+              return;
+            }
+            var node = null;
+            for (var ni = 0; ni < fieldNodes.length; ni++) {
+              if (fieldNodes[ni].field && fieldNodes[ni].field.id === fid) {
+                node = fieldNodes[ni];
+                break;
+              }
+            }
+            if (!node || node.passthrough) {
+              return;
+            }
+            var ft = KBS.fieldtypes.get(field.type);
+            if (!ft) {
+              return;
+            }
+            var val = ft.read(node.el);
+            if (isEmptyValue(field, val)) {
+              requiredOpen += 1;
+            }
+          });
+        } else if (mode === 'page' && meta.title && !String(meta.title.value || '').trim()) {
+          requiredOpen = 1;
+        }
+        var errors = errByGroup[k] || 0;
+        cardsByKey[k].setCounts(requiredOpen, errors);
+        if (errors > 0) {
+          cardsByKey[k].setOpen(true);
+        }
+      });
+      persistOpen();
+    }
+
     function revealAll() {
       var all = [];
       metaReveal.forEach(function (m) {
@@ -676,6 +928,7 @@
           });
         }
       });
+      refreshGroupCounts(all);
       return all;
     }
 

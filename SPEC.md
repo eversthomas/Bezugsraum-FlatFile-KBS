@@ -533,6 +533,8 @@ Drei Bereiche:
 
 **Verschiebbare Spalten:** Trennbalken zwischen Seitenliste | Formular | Vorschau (Maus ziehen, Tastatur mit `role="separator"` und Pfeiltasten, Doppelklick setzt die Standardbreite). Mindestbreiten gelten. Die Breiten werden pro Projektordner in `localStorage` gemerkt (Schlüssel analog zum IndexedDB-Handle der Seite).
 
+**Formular-Gliederung:** Seiteneigenschaften sind ein kompakter erster Abschnitt. Schema-Gruppen sind einklappbare Karten mit Titel, Hilfetext und Zähler für offene Pflichtfelder/Fehler. Bis drei Gruppen starten alle offen, sonst nur die erste; Gruppen mit Fehlern öffnen sich. Zustand je Seitentyp gemerkt. Oben im Formular bleibt eine Sprungleiste zu allen Abschnitten sichtbar. Repeater-Karten zeigen eingeklappt Kurzbeschriftung und ggf. Vorschaubild.
+
 Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Skill/`, nicht Teil des Nutzerpakets): ruhig, aufgeräumt, Hilfetexte direkt am Feld.
 
 ### Formular und Feldtypen
@@ -739,3 +741,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | SPEC v0.15: Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht | Testbericht 1 |
 | 2026-12-09 | Backend: feste Kopfzeile mit Ordner, Seitentitel, Status, Speichern/Export | Testbericht 1 (D10.1) |
 | 2026-12-09 | Backend: verschiebbare Spalten mit Tastatur und localStorage je Projekt | Testbericht 1 (D10.2) |
+| 2026-12-09 | Backend: einklappbare Formulargruppen, Sprungleiste, kompakte Repeater | Testbericht 1 (D10.3) |
