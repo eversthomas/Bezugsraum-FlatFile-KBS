@@ -140,7 +140,7 @@
    * @param {*} ui
    * @param {string} text
    * @param {string} [kind] ok|warn|err
-   * @param {{ label: string, onClick: function }} [action] optionaler Knopf (z. B. Rückgängig)
+   * @param {{ label?: string, onClick?: function, groups?: Array<{label:string,open?:boolean,lines?:string[]}> }} [action] Knopf und/oder Detailgruppen
    */
   function setStatus(ui, text, kind, action) {
     ui.statusEl.classList.remove('is-ok', 'is-warn', 'is-err');
@@ -150,17 +150,40 @@
     ui.statusEl.textContent = '';
     if (text) {
       var span = document.createElement('span');
+      span.className = 'kbs-status-text';
       span.textContent = text;
       ui.statusEl.appendChild(span);
     }
-    if (action && action.label && typeof action.onClick === 'function') {
+    var opts = action && typeof action === 'object' ? action : null;
+    if (opts && opts.groups && opts.groups.length) {
+      var wrap = document.createElement('div');
+      wrap.className = 'kbs-status-groups';
+      opts.groups.forEach(function (g) {
+        var det = document.createElement('details');
+        if (g.open) {
+          det.open = true;
+        }
+        var sum = document.createElement('summary');
+        sum.textContent = g.label || 'Details';
+        det.appendChild(sum);
+        (g.lines || []).forEach(function (line) {
+          var p = document.createElement('div');
+          p.className = 'kbs-status-line';
+          p.textContent = line;
+          det.appendChild(p);
+        });
+        wrap.appendChild(det);
+      });
+      ui.statusEl.appendChild(wrap);
+    }
+    if (opts && opts.label && typeof opts.onClick === 'function') {
       ui.statusEl.appendChild(document.createTextNode(' '));
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'kbs-status-action';
-      btn.textContent = action.label;
+      btn.textContent = opts.label;
       btn.addEventListener('click', function () {
-        action.onClick();
+        opts.onClick();
       });
       ui.statusEl.appendChild(btn);
     }

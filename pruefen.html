@@ -129,6 +129,7 @@
   <script src="core/lib/directives/class.js"></script>
   <script src="core/lib/render.js"></script>
   <script src="core/lib/export.js"></script>
+  <script src="core/lib/report.js"></script>
   <script src="core/lib/check.js"></script>
 
   <script>
@@ -198,9 +199,56 @@
             'Status ' + status + ' – ' +
             s.err + ' rot, ' + s.warn + ' gelb, ' + s.ok + ' grün.' +
             (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '') +
-            ' Bericht: config/pruefbericht.md';
+            ' Bericht: config/pruefbericht.md (+ .json)';
         }
         resultsEl.innerHTML = '';
+        var grouped =
+          KBS.report && KBS.report.groupFindings
+            ? KBS.report.groupFindings(report.findings || [])
+            : null;
+        if (grouped) {
+          grouped.errors.forEach(function (g) {
+            var div = document.createElement('div');
+            div.className = 'finding err';
+            div.textContent =
+              'ROT [' +
+              g.code +
+              '] ' +
+              g.message +
+              (g.count > 1 ? ' (' + g.count + '×)' : '');
+            if (g.wheres.length) {
+              var meta = document.createElement('span');
+              meta.className = 'meta';
+              meta.textContent = 'Ort: ' + g.wheres.join(', ');
+              div.appendChild(meta);
+            }
+            resultsEl.appendChild(div);
+          });
+          grouped.hints.forEach(function (g) {
+            var div = document.createElement('div');
+            div.className = 'finding warn';
+            div.textContent =
+              'GELB [' +
+              g.code +
+              '] ' +
+              g.message +
+              (g.count > 1 ? ' (' + g.count + '×)' : '');
+            if (g.wheres.length) {
+              var meta = document.createElement('span');
+              meta.className = 'meta';
+              meta.textContent = 'Ort: ' + g.wheres.join(', ');
+              div.appendChild(meta);
+            }
+            resultsEl.appendChild(div);
+          });
+          if (grouped.okSummary.length) {
+            var okDiv = document.createElement('div');
+            okDiv.className = 'finding ok';
+            okDiv.textContent = 'GRÜN Ohne Befund: ' + grouped.okSummary.join(' · ');
+            resultsEl.appendChild(okDiv);
+          }
+          return;
+        }
         (report.findings || []).forEach(function (f) {
           var div = document.createElement('div');
           div.className = 'finding ' + (f.level === 'ok' ? 'ok' : f.level === 'warn' ? 'warn' : 'err');

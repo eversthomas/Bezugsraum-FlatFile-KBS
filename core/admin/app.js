@@ -1143,23 +1143,19 @@
         }
       });
 
-      if (!result.ok) {
-        if (result.notSetup) {
-          var setupMsg =
-            (result.errors && result.errors[0] && result.errors[0].message) ||
-            'Dieses Projekt ist noch nicht eingerichtet.';
-          KBS.admin.shell.setStatus(state.ui, setupMsg, 'warn');
-          return;
-        }
-        var lines = (result.errors || []).map(function (e) {
-          var head = e.where ? e.where + ' – ' : '';
-          return '• ' + head + (e.message || String(e));
+      if (!result.ok && result.notSetup) {
+        var setupMsg =
+          (result.errors && result.errors[0] && result.errors[0].message) ||
+          'Dieses Projekt ist noch nicht eingerichtet.';
+        KBS.admin.shell.setStatus(state.ui, setupMsg, 'warn');
+        return;
+      }
+
+      if (KBS.report && KBS.report.exportUiSummary) {
+        var uiSum = KBS.report.exportUiSummary(result);
+        KBS.admin.shell.setStatus(state.ui, uiSum.headline, uiSum.kind, {
+          groups: uiSum.groups
         });
-        KBS.admin.shell.setStatus(
-          state.ui,
-          'Export abgebrochen – ' + lines.length + ' Fehler:\n' + lines.join('\n'),
-          'err'
-        );
         return;
       }
 
@@ -1170,7 +1166,17 @@
       if (result.skippedDrafts && result.skippedDrafts.length) {
         summary += ' Entwürfe übersprungen: ' + result.skippedDrafts.join(', ') + '.';
       }
-      if (result.warnings && result.warnings.length) {
+      if (!result.ok) {
+        var lines = (result.errors || []).map(function (e) {
+          var head = e.where ? e.where + ' – ' : '';
+          return '• ' + head + (e.message || String(e));
+        });
+        KBS.admin.shell.setStatus(
+          state.ui,
+          'Export abgebrochen – ' + lines.length + ' Fehler:\n' + lines.join('\n'),
+          'err'
+        );
+      } else if (result.warnings && result.warnings.length) {
         summary +=
           '\nWarnungen:\n' +
           result.warnings.map(function (w) {

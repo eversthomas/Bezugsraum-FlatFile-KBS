@@ -57,6 +57,7 @@ core/
 │   ├── paths.js           # Umrechnung relativer Pfade
 │   ├── export.js          # Export nach dist/ (inkl. dryRun für pruefen.html)
 │   ├── check.js           # Projektprüfung Templates ↔ Schemas ↔ Inhalt
+│   ├── report.js          # Gruppierung Prüfbericht / Export-Meldungen
 │   └── migrate.js         # geplant: Migrationen zwischen specVersions (Datei noch nicht vorhanden)
 └── admin/
     ├── app.js             # Start und Orchestrierung
@@ -133,7 +134,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 ├── config/
 │   ├── site.json       # globale Einstellungen
 │   ├── status.json     # Stand der KI-Einrichtung (siehe unten)
-│   └── pruefbericht.md # letzter Bericht von pruefen.html (Prüfmonitor; vom Export ignoriert)
+│   ├── pruefbericht.md # letzter Bericht von pruefen.html (Prüfmonitor; vom Export ignoriert)
+│   └── pruefbericht.json # maschinenlesbare Kurzfassung desselben Berichts
 ├── schemas/            # Baupläne der Seitentypen
 ├── templates/          # HTML-Templates (eine Datei pro Seitentyp)
 │   └── partials/       # wiederverwendbare Teile (header, footer)
@@ -180,9 +182,9 @@ Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an u
 
 Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `ki/vorlagen/PROJEKT.md`.
 
-### config/pruefbericht.md
+### config/pruefbericht.md / pruefbericht.json
 
-`pruefen.html` schreibt nach jeder Prüfung (und bei geänderten Projektdateien im Prüfmonitor) einen Bericht nach `config/pruefbericht.md`: Zeitstempel, Gesamtstatus (rot/gelb/grün) und Befunde mit Datei, Problem und Abhilfe – so formuliert, dass eine KI sie abarbeiten kann. Die Datei gehört nicht zur Website; der Export ignoriert sie.
+`pruefen.html` schreibt nach jeder Prüfung (und bei geänderten Projektdateien im Prüfmonitor) einen Bericht nach `config/pruefbericht.md` und parallel `config/pruefbericht.json`: Zeitstempel, Gesamtstatus (rot/gelb/grün), gebündelte Fehler und Hinweise (Wiederholungen als Zähler) sowie eine Kurzzeile „Ohne Befund“. Abhilfe nur, wo sinnvoll – keine generische Abhilfe für grüne Einträge. Beide Dateien gehören nicht zur Website; der Export ignoriert sie.
 
 ---
 
@@ -728,3 +730,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Prüfstand `beispiel-blog/` (Blog aus Testlauf 1) als zweiter lesender Regressions-Prüfstand | Testbericht 1 |
 | 2026-12-09 | IndexedDB-Handle je Seitenordner; Plausibilität nach restore; Ordnername in UI | Testbericht 1 (D9) |
 | 2026-12-09 | Prüfung: data-link nicht als Feld-ID; Partials nur eingebunden; Platzhalter-Marker ignoriert; data-if ohne undefined-Warnung; Entwurf-Links entfernen | Testbericht 1 (B3–B5) |
+| 2026-12-09 | `report.js`: gebündelter Prüfbericht (md+json), Export-Meldungen mit `<details>` | Testbericht 1 (B6, D10.4) |

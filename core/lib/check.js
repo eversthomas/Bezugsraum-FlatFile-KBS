@@ -30,6 +30,9 @@
   }
 
   function overallStatus(summary) {
+    if (KBS.report && KBS.report.overallStatus) {
+      return KBS.report.overallStatus(summary);
+    }
     if (!summary) {
       return 'grün';
     }
@@ -43,29 +46,10 @@
   }
 
   function defaultFix(f) {
-    if (f && f.fix) {
-      return f.fix;
+    if (KBS.report && KBS.report.defaultFix) {
+      return KBS.report.defaultFix(f);
     }
-    var code = f && f.code ? f.code : '';
-    if (code === 'not-setup') {
-      return 'Prototyp in _prototype/ ablegen und Einrichtung mit der KI starten (start.html).';
-    }
-    if (code === 'marking-unknown') {
-      return 'Bauplan um das Feld ergänzen oder die Markierung in der Vorlage korrigieren.';
-    }
-    if (code === 'field-unused') {
-      return 'Markierung in der Vorlage ergänzen oder das Feld aus dem Bauplan entfernen.';
-    }
-    if (code === 'optional-no-if') {
-      return 'data-if mit derselben Feld-ID am Element oder einem Elternelement ergänzen.';
-    }
-    if (code === 'export-error' || code === 'export-probe') {
-      return 'Die genannten Export-Fehler beheben und erneut prüfen.';
-    }
-    if (code === 'html-link') {
-      return 'Statt relativer .html-Links data-link=\"<slug>\" oder einen stamm-relativen Pfad (/slug/) verwenden.';
-    }
-    return 'Befund prüfen und Datei bzw. Markierung korrigieren.';
+    return (f && f.fix) || '';
   }
 
   /**
@@ -74,53 +58,21 @@
    * @param {string} [isoTime]
    */
   function formatPruefbericht(report, isoTime) {
-    report = report || {};
-    var summary = report.summary || { ok: 0, warn: 0, err: 0 };
-    var status = report.notSetup && summary.err === 0 && summary.warn === 0
-      ? 'gelb'
-      : overallStatus(summary);
-    // notSetup soll nicht als „grün“ erscheinen
-    if (report.notSetup && status === 'grün') {
-      status = 'gelb';
+    if (KBS.report && KBS.report.formatMarkdown) {
+      return KBS.report.formatMarkdown(report, isoTime);
     }
-    var lines = [];
-    lines.push('# Prüfbericht');
-    lines.push('');
-    lines.push('- Zeit: ' + (isoTime || new Date().toISOString()));
-    lines.push('- Status: ' + status);
-    lines.push(
-      '- Kurz: ' +
-        (summary.err || 0) +
-        ' rot, ' +
-        (summary.warn || 0) +
-        ' gelb, ' +
-        (summary.ok || 0) +
-        ' grün'
-    );
-    lines.push('');
-    lines.push('## Befunde');
-    lines.push('');
-    var findings = report.findings || [];
-    if (!findings.length) {
-      lines.push('Keine Befunde.');
-      lines.push('');
-      return lines.join('\n');
-    }
-    findings.forEach(function (f) {
-      var mark =
-        f.level === 'ok' ? 'GRÜN' : f.level === 'warn' ? 'GELB' : 'ROT';
-      lines.push('### ' + mark + ' — ' + (f.where || 'Projekt'));
-      lines.push('**Problem:** ' + (f.message || ''));
-      lines.push('**Abhilfe:** ' + defaultFix(f));
-      lines.push('');
-    });
-    return lines.join('\n');
+    return '# Prüfbericht\n\n(report.js fehlt)\n';
   }
 
   async function writePruefbericht(report) {
-    var text = formatPruefbericht(report, new Date().toISOString());
+    var iso = new Date().toISOString();
+    var text = formatPruefbericht(report, iso);
     await KBS.fs.ensureDir('config');
     await KBS.fs.writeText('config/pruefbericht.md', text);
+    if (KBS.report && KBS.report.formatJson) {
+      var json = KBS.report.formatJson(report, iso);
+      await KBS.fs.writeJSON('config/pruefbericht.json', json);
+    }
     return text;
   }
 
@@ -136,7 +88,12 @@
       var entries = await KBS.fs.list(dir);
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
-        if (!e || e.name === '.DS_Store' || e.name === 'pruefbericht.md') {
+        if (
+          !e ||
+          e.name === '.DS_Store' ||
+          e.name === 'pruefbericht.md' ||
+          e.name === 'pruefbericht.json'
+        ) {
           continue;
         }
         var p = dir ? dir + '/' + e.name : e.name;

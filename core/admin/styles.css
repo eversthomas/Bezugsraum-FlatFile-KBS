@@ -166,6 +166,25 @@ a:focus-visible {
 .kbs-status.is-warn { color: var(--warn); background: var(--warn-bg); }
 .kbs-status.is-err { color: var(--err); background: var(--err-bg); }
 
+.kbs-status-groups {
+  margin-top: 0.35rem;
+  white-space: normal;
+}
+
+.kbs-status-groups details {
+  margin: 0.2rem 0;
+}
+
+.kbs-status-groups summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.kbs-status-line {
+  padding: 0.1rem 0 0.1rem 1rem;
+  font-size: 0.85rem;
+}
+
 .kbs-status-action {
   margin-left: 0.35rem;
   font: inherit;
