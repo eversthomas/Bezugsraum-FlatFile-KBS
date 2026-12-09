@@ -1,12 +1,13 @@
 /* Admin – ruhig, Desktop ab ~1280px (SPEC 8a, Editorial UX) */
 :root {
-  --bg: #eef1ef;
+  --bg: #e8ece9;
   --paper: #ffffff;
-  --ink: #1a1c1b;
-  --muted: #5c635e;
-  --line: #d2d8d3;
-  --line-strong: #b4bcb6;
+  --ink: #161a18;
+  --muted: #5a615c;
+  --line: #d5dbd6;
+  --line-strong: #aeb6b0;
   --accent: #2c5f4a;
+  --accent-raw: #2c5f4a;
   --accent-soft: #e5f0eb;
   --warn: #8a5a12;
   --warn-bg: #faf0df;
@@ -14,11 +15,15 @@
   --err-bg: #f8e8e8;
   --ok: #1f6b3a;
   --focus: #2c5f4a;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --space: 0.75rem;
   --sidebar: 240px;
   --preview: minmax(320px, 1fr);
-  --header-h: 3.25rem;
+  --header-h: 3.35rem;
   --font: "Source Sans 3", "Segoe UI", "Helvetica Neue", sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  --shadow-soft: 0 1px 2px rgba(22, 26, 24, 0.04);
 }
 
 * { box-sizing: border-box; }
@@ -44,8 +49,9 @@ body.kbs-boot {
   max-width: 28rem;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 1.5rem 1.6rem;
+  box-shadow: var(--shadow-soft);
 }
 
 .kbs-gate h1 {
@@ -71,9 +77,10 @@ button, .kbs-btn {
   border: 1px solid var(--line-strong);
   background: var(--paper);
   color: var(--ink);
-  border-radius: 6px;
+  border-radius: var(--radius);
   padding: 0.45rem 0.85rem;
   cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
 
 button:hover, .kbs-btn:hover { border-color: var(--ink); }
@@ -85,7 +92,7 @@ button.primary {
   font-weight: 600;
 }
 
-button.primary:hover { filter: brightness(1.05); }
+button.primary:hover { filter: brightness(1.06); }
 
 button:disabled {
   opacity: 0.45;

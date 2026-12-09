@@ -1267,6 +1267,9 @@
       ? folderName + (state.site.name ? ' · ' + state.site.name : '')
       : state.site.name || 'Projekt';
     state.ui.app.classList.add('is-ready');
+    if (KBS.admin.theme && KBS.admin.theme.apply) {
+      KBS.admin.theme.apply(state.site);
+    }
     state.layoutApi =
       KBS.admin.layout && KBS.admin.layout.init
         ? KBS.admin.layout.init(state.ui)

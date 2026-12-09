@@ -195,12 +195,16 @@ Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `
   "specVersion": 1,
   "name": "Beispielpraxis",
   "language": "de",
-  "baseUrl": ""
+  "baseUrl": "",
+  "admin": {
+    "accent": "#2F5FFF"
+  }
 }
 ```
 
 - `specVersion`: Version des Datenformats (ganze Zahl). Der Core prüft sie beim Laden.
 - `baseUrl`: optional, z. B. `https://www.beispiel.de`, für spätere Sitemap und Canonical-Links.
+- `admin` (optional): Einstellungen nur für das Backend. `admin.accent` ist eine Hex-Farbe für Knöpfe, aktive Seite, Fokus und Akzente. Fehlt sie, gilt die neutrale Standardfarbe. Erreicht die Farbe auf Knöpfen (weiße Schrift) keinen Kontrast von 4,5 : 1, berechnet das Backend automatisch eine dunklere Variante.
 
 **Drei Versionen, nicht verwechseln:**
 - `specVersion` (ganze Zahl, z. B. `1`) – Version des Datenformats. Steht in `site.json` und als `KBS.specVersion` im Core. Ändert sich nur bei Formatänderungen und löst Migrationen aus.
@@ -742,3 +746,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Backend: feste Kopfzeile mit Ordner, Seitentitel, Status, Speichern/Export | Testbericht 1 (D10.1) |
 | 2026-12-09 | Backend: verschiebbare Spalten mit Tastatur und localStorage je Projekt | Testbericht 1 (D10.2) |
 | 2026-12-09 | Backend: einklappbare Formulargruppen, Sprungleiste, kompakte Repeater | Testbericht 1 (D10.3) |
+| 2026-12-09 | Backend: modernes CSS über Variablen; optional `admin.accent` in site.json mit Kontrastkorrektur | Testbericht 1 (D10) |

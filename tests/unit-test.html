@@ -48,6 +48,7 @@
   <script src="../core/lib/directives/link.js"></script>
   <script src="../core/lib/directives/class.js"></script>
   <script src="../core/lib/render.js"></script>
+  <script src="../core/admin/theme.js"></script>
 
   <script>
     (async function () {
@@ -635,6 +636,23 @@
           }),
           missingKey.join('; ')
         );
+      })();
+
+      // admin.accent Kontrast
+      (function () {
+        assert('theme vorhanden', !!(KBS.admin && KBS.admin.theme));
+        var light = KBS.admin.theme.buttonAccent('#2F5FFF');
+        var white = { r: 255, g: 255, b: 255 };
+        var rgb = KBS.admin.theme.parseHex(light);
+        assert(
+          'accent Knopffarbe Kontrast ≥ 4,5',
+          rgb && KBS.admin.theme.contrastRatio(rgb, white) >= 4.5,
+          'btn=' + light
+        );
+        KBS.admin.theme.apply({ admin: { accent: '#eeeeee' } });
+        var applied = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+        assert('helle Accent wird abgedunkelt', applied && applied !== '#eeeeee', 'accent=' + applied);
+        KBS.admin.theme.reset();
       })();
 
       summaryEl.textContent = failed === 0
