@@ -178,13 +178,17 @@
 
   /**
    * Markierungen aus HTML sammeln.
-   * @returns {{ keys: Array<{key:string,attr:string,repeat:string|null,hasIfAncestor:boolean,ifKeys:string[]}>, repeats: string[], partials: string[], ifKeys: string[] }}
+   * Marker unterhalb von [data-partial]-Platzhaltern werden ignoriert
+   * (Platzhalterinhalt verschwindet beim Rendern, SPEC 7.2).
+   * data-link sind Seiten-Slugs, keine Feld-IDs → out.links.
+   * @returns {{ keys: Array<{key:string,attr:string,repeat:string|null,hasIfAncestor:boolean,ifKeys:string[]}>, repeats: string[], partials: string[], links: Array<{slug:string}>, ifKeys: string[], htmlLinks: string[], source: string }}
    */
   function scanHtml(html, sourcePath) {
     var out = {
       keys: [],
       repeats: [],
       partials: [],
+      links: [],
       ifKeys: [],
       htmlLinks: [],
       source: sourcePath || ''
@@ -196,6 +200,17 @@
     var root = doc.documentElement || doc.body;
     if (!root) {
       return out;
+    }
+
+    function insidePartialPlaceholder(el) {
+      var n = el && el.parentElement;
+      while (n && n.nodeType === 1) {
+        if (n.hasAttribute && n.hasAttribute('data-partial')) {
+          return true;
+        }
+        n = n.parentElement;
+      }
+      return false;
     }
 
     function nearestRepeat(el) {
@@ -262,6 +277,10 @@
         }
         seenEl.add(el);
       }
+      // Platzhalter-Inhalt: nur data-partial selbst zählen, innere Marker nicht
+      if (insidePartialPlaceholder(el)) {
+        continue;
+      }
       if (el.hasAttribute('data-field')) {
         pushKey(el, 'data-field', el.getAttribute('data-field'));
       }
@@ -306,7 +325,10 @@
         });
       }
       if (el.hasAttribute('data-link')) {
-        pushKey(el, 'data-link', el.getAttribute('data-link'));
+        var linkSlug = String(el.getAttribute('data-link') || '').trim();
+        if (linkSlug) {
+          out.links.push({ slug: linkSlug });
+        }
       }
       if (el.hasAttribute('data-class')) {
         var cspec = String(el.getAttribute('data-class') || '');
@@ -331,6 +353,9 @@
       if (!a || !a.getAttribute) {
         continue;
       }
+      if (insidePartialPlaceholder(a)) {
+        continue;
+      }
       if (a.hasAttribute('data-link') || a.hasAttribute('data-attr')) {
         continue;
       }
@@ -342,6 +367,54 @@
       if (/\.html?$/i.test(pathOnly)) {
         out.htmlLinks.push(href);
       }
+    }
+    return out;
+  }
+
+  /** Partial-Pfad → Scan; Namen ohne Pfad. */
+  function scansByPartialName(scans) {
+    var map = Object.create(null);
+    (scans || []).forEach(function (s) {
+      if (!s || !s.source) {
+        return;
+      }
+      var m = String(s.source).match(/^templates\/partials\/([^/]+)\.html$/i);
+      if (m) {
+        map[m[1]] = s;
+      }
+    });
+    return map;
+  }
+
+  /**
+   * Vorlage + transitív eingebundene Partials (über scan.partials).
+   * @returns {object[]}
+   */
+  function relevantScansForTemplate(tplPath, scans) {
+    var byPartial = scansByPartialName(scans);
+    var out = [];
+    var seenSource = Object.create(null);
+    var queue = [];
+
+    (scans || []).forEach(function (s) {
+      if (s.source === tplPath) {
+        queue.push(s);
+      }
+    });
+
+    while (queue.length) {
+      var scan = queue.shift();
+      if (!scan || seenSource[scan.source]) {
+        continue;
+      }
+      seenSource[scan.source] = true;
+      out.push(scan);
+      (scan.partials || []).forEach(function (name) {
+        var ps = byPartial[name];
+        if (ps && !seenSource[ps.source]) {
+          queue.push(ps);
+        }
+      });
     }
     return out;
   }
@@ -393,9 +466,22 @@
     opts = opts || {};
     var findings = [];
     var exportProbe = null;
+    var seenFinding = Object.create(null);
 
-    function add(level, code, message, where) {
-      findings.push(finding(level, code, message, where));
+    function add(level, code, message, where, fix) {
+      var dedupeKey =
+        String(level || '') +
+        '\0' +
+        String(code || '') +
+        '\0' +
+        String(where || '') +
+        '\0' +
+        String(message || '');
+      if (seenFinding[dedupeKey]) {
+        return;
+      }
+      seenFinding[dedupeKey] = true;
+      findings.push(finding(level, code, message, where, fix));
     }
 
     // Noch nicht eingerichtet: weder Vorlagen noch Baupläne noch Seiten (nie grün)
@@ -523,18 +609,13 @@
       }
     }
 
-    // Markierung → Bauplan
+    // Markierung → Bauplan (Partials nur, wenn die Vorlage sie einbindet)
     Object.keys(schemas).forEach(function (type) {
       var schema = schemas[type];
       var fieldMap = KBS.schema.fieldMap(schema);
       var tplName = schema.template || type + '.html';
       var tplPath = 'templates/' + String(tplName).replace(/^templates\//, '');
-      var relevant = scans.filter(function (s) {
-        return (
-          s.source === tplPath ||
-          s.source.indexOf('templates/partials/') === 0
-        );
-      });
+      var relevant = relevantScansForTemplate(tplPath, scans);
 
       var usedTop = Object.create(null);
       var usedGlobal = Object.create(null);
@@ -543,6 +624,9 @@
       relevant.forEach(function (scan) {
         scan.keys.forEach(function (ref) {
           var key = ref.key;
+          if (ref.attr === 'data-link') {
+            return;
+          }
           if (isBuiltinKey(key)) {
             return;
           }

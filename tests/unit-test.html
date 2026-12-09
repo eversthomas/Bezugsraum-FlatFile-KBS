@@ -434,6 +434,7 @@
         });
         var doc = new DOMParser().parseFromString(res.html, 'text/html');
         var links = doc.querySelectorAll('a');
+        assert('data-link nur veröffentlichte', links.length === 2, 'count=' + links.length);
         assert('data-link kontakt', links[0].getAttribute('href') === './kontakt/' || links[0].getAttribute('href') === 'kontakt/', 'href=' + links[0].getAttribute('href'));
         assert('data-link index', links[1].getAttribute('href') === './', 'href=' + links[1].getAttribute('href'));
         assert(

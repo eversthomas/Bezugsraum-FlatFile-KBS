@@ -27,6 +27,9 @@
         warnings.push(
           'data-link="' + slug + '": keine Seite mit dieser Adresse'
         );
+        if (element.parentNode) {
+          element.parentNode.removeChild(element);
+        }
         return;
       }
       if (target.status !== 'published') {
@@ -37,6 +40,9 @@
             (target.title || target.id) +
             '“ ist Entwurf und fehlt im Export'
         );
+        if (element.parentNode) {
+          element.parentNode.removeChild(element);
+        }
         return;
       }
 

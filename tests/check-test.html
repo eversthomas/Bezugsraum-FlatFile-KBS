@@ -80,6 +80,21 @@
             scan.repeats.indexOf('leistungen') !== -1,
           JSON.stringify(scan.keys.map(function (k) { return k.key; }))
         );
+
+        var scanLink = KBS.check.scanHtml(
+          '<header data-partial="header"><a data-link="politik">P</a><span data-field="innen">x</span></header>' +
+            '<a data-link="kontakt">K</a><p data-field="headline"></p>',
+          'templates/seite.html'
+        );
+        assert(
+          'scan data-link nicht als Feld-ID',
+          (scanLink.links || []).some(function (l) { return l.slug === 'kontakt'; }) &&
+            !(scanLink.keys || []).some(function (k) { return k.attr === 'data-link'; }) &&
+            !(scanLink.keys || []).some(function (k) { return k.key === 'politik' || k.key === 'innen'; }) &&
+            (scanLink.partials || []).indexOf('header') !== -1 &&
+            (scanLink.keys || []).some(function (k) { return k.key === 'headline'; }),
+          JSON.stringify({ keys: scanLink.keys, links: scanLink.links, partials: scanLink.partials })
+        );
         assert(
           'scan if-ancestor',
           scan.keys.some(function (k) {

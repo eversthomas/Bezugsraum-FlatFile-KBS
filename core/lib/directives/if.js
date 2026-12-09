@@ -9,9 +9,8 @@
     apply: function (element, context) {
       var key = element.getAttribute('data-if');
       var value = context.lookup(key);
-      if (value === undefined) {
-        context.warnings.push('Kein Wert für data-if="' + key + '"');
-      }
+      // Fehlender Schlüssel (undefined) ist der Normalfall für optionale Felder
+      // (SPEC 6.1b) – keine Warnung. Unbekannte Markierungen prüft check.js.
       if (KBS.isEmpty(value)) {
         if (element.parentNode) {
           element.parentNode.removeChild(element);
