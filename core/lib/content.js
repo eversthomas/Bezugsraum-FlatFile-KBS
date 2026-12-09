@@ -419,11 +419,25 @@
       } catch (errProto) {
         hasPrototype = false;
       }
+      var folderLabel = '';
+      try {
+        var h = KBS.fs.getHandle && KBS.fs.getHandle();
+        if (h && h.name) {
+          folderLabel = String(h.name);
+        } else if (KBS.fs.pageFolderName) {
+          folderLabel = KBS.fs.pageFolderName() || '';
+        }
+      } catch (errFolder) {
+        folderLabel = '';
+      }
       var message = '';
       if (notSetup) {
+        var where = folderLabel ? 'Ordner „' + folderLabel + '“' : 'Dieses Projekt';
         message = hasPrototype
-          ? 'Dieses Projekt ist noch nicht eingerichtet. In _prototype/ liegt schon ein Prototyp. Starte die Einrichtung mit deiner KI – siehe start.html.'
-          : 'Dieses Projekt ist noch nicht eingerichtet. Lege deinen Prototyp in _prototype/ und starte die Einrichtung mit deiner KI – siehe start.html.';
+          ? where +
+            ' ist noch nicht eingerichtet. In _prototype/ liegt schon ein Prototyp. Starte die Einrichtung mit deiner KI – siehe start.html.'
+          : where +
+            ' ist noch nicht eingerichtet. Lege deinen Prototyp in _prototype/ und starte die Einrichtung mit deiner KI – siehe start.html.';
       }
       return {
         notSetup: notSetup,

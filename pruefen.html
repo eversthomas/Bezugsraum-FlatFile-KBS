@@ -101,6 +101,7 @@
     <div class="gate" id="gate">
       <div class="row">
         <button type="button" id="btnPick">Projektordner wählen</button>
+        <button type="button" class="secondary" id="btnKeep" hidden>Trotzdem verwenden</button>
         <button type="button" class="secondary" id="btnRun" disabled>Jetzt prüfen</button>
       </div>
       <p class="status">Status: <strong id="folderLabel">kein Ordner</strong></p>
@@ -136,6 +137,7 @@
 
       var folderLabel = document.getElementById('folderLabel');
       var btnPick = document.getElementById('btnPick');
+      var btnKeep = document.getElementById('btnKeep');
       var btnRun = document.getElementById('btnRun');
       var resultsEl = document.getElementById('results');
       var summaryEl = document.getElementById('summary');
@@ -145,6 +147,30 @@
       var lastFingerprint = '';
       var monitorTimer = null;
       var POLL_MS = 3000;
+      var pendingMismatch = null;
+
+      function hideMismatchUi() {
+        pendingMismatch = null;
+        btnKeep.hidden = true;
+        btnPick.textContent = 'Projektordner wählen';
+      }
+
+      function showMismatch(info) {
+        var want = (info.mismatch && info.mismatch.expectedName) || 'dieser Seite';
+        var got = (info.mismatch && info.mismatch.handleName) || 'unbekannt';
+        pendingMismatch = info;
+        btnKeep.hidden = false;
+        btnKeep.textContent = 'Trotzdem „' + got + '“ verwenden';
+        btnPick.textContent = 'Ordner „' + want + '“ wählen';
+        setReady(false, 'gemerkt: „' + got + '“');
+        showGate(
+          'Dein Browser hat den Ordner „' +
+            got +
+            '“ gemerkt, diese Seite liegt aber in „' +
+            want +
+            '“. Welchen Ordner soll die Prüfung verwenden?'
+        );
+      }
 
       function setReady(on, label) {
         ready = !!on;
@@ -247,6 +273,7 @@
       }
 
       function afterFolderReady(label) {
+        hideMismatchUi();
         setReady(true, label);
         summaryEl.textContent = 'Ordner gewählt – erste Prüfung …';
         resultsEl.innerHTML = '';
@@ -273,12 +300,39 @@
         });
       });
 
+      btnKeep.addEventListener('click', function () {
+        if (!pendingMismatch || !pendingMismatch.handle) {
+          return;
+        }
+        var label = pendingMismatch.handle.name || 'gespeicherter Ordner';
+        if (pendingMismatch.permission === 'granted') {
+          afterFolderReady(label);
+          return;
+        }
+        KBS.fs.requestPermission().then(function (perm) {
+          if (perm !== 'granted') {
+            throw new Error('Zugriff wurde nicht gewährt.');
+          }
+          afterFolderReady(label);
+        }).catch(function (err) {
+          setReady(false, 'Kein Zugriff');
+          showGate(String(err && err.message ? err.message : err));
+        });
+      });
+
       btnRun.addEventListener('click', function () {
         runCheck();
       });
 
       KBS.fs.restoreProject().then(function (info) {
-        if (info && info.handle && info.permission === 'granted') {
+        if (!info || !info.handle) {
+          return;
+        }
+        if (info.mismatch) {
+          showMismatch(info);
+          return;
+        }
+        if (info.permission === 'granted') {
           afterFolderReady(info.handle.name || 'gespeicherter Ordner');
         }
       }).catch(function () { /* ignore */ });

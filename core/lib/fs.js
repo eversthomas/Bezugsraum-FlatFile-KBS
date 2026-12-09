@@ -11,10 +11,37 @@
 
   var IDB_NAME = 'bezugsraum-kbs';
   var IDB_STORE = 'handles';
-  var IDB_KEY = 'projectDir';
 
   /** @type {FileSystemDirectoryHandle|null} */
   var rootHandle = null;
+
+  /**
+   * IndexedDB-Schlüssel abhängig vom Ordner der aufrufenden Seite (admin.html / pruefen.html).
+   * So teilen sich verschiedene Projektkopien unter file:// keinen Handle.
+   */
+  function idbKeyForPage() {
+    try {
+      if (typeof location === 'undefined' || !location.href) {
+        return 'projectDir';
+      }
+      var base = String(location.href).replace(/[^/]*$/, '');
+      return 'projectDir:' + base;
+    } catch (err) {
+      return 'projectDir';
+    }
+  }
+
+  /** Ordnername aus location.pathname (Ordner der HTML-Datei). */
+  function pageFolderName() {
+    try {
+      var path = decodeURIComponent(String(location.pathname || ''));
+      path = path.replace(/[/\\][^/\\]*$/, '').replace(/\/$/, '');
+      var parts = path.split(/[/\\]/).filter(Boolean);
+      return parts.length ? parts[parts.length - 1] : '';
+    } catch (err) {
+      return '';
+    }
+  }
 
   // ---- IndexedDB ----------------------------------------------------------
 
@@ -35,10 +62,11 @@
   }
 
   function idbGet() {
+    var key = idbKeyForPage();
     return openDb().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(IDB_STORE, 'readonly');
-        var req = tx.objectStore(IDB_STORE).get(IDB_KEY);
+        var req = tx.objectStore(IDB_STORE).get(key);
         req.onsuccess = function () { resolve(req.result || null); };
         req.onerror = function () {
           reject(req.error || new Error('Handle lesen fehlgeschlagen'));
@@ -48,16 +76,41 @@
   }
 
   function idbSet(handle) {
+    var key = idbKeyForPage();
     return openDb().then(function (db) {
       return new Promise(function (resolve, reject) {
         var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(handle, IDB_KEY);
+        tx.objectStore(IDB_STORE).put(handle, key);
         tx.oncomplete = function () { resolve(); };
         tx.onerror = function () {
           reject(tx.error || new Error('Handle speichern fehlgeschlagen'));
         };
       });
     });
+  }
+
+  /**
+   * Prüft, ob der gemerkte Ordner zur geöffneten Seite passt.
+   * @returns {Promise<{ ok: boolean, expectedName: string, handleName: string, hasAdmin: boolean }>}
+   */
+  async function checkHandlePlausible(handle) {
+    var expectedName = pageFolderName();
+    var handleName = handle && handle.name ? String(handle.name) : '';
+    var hasAdmin = false;
+    try {
+      await handle.getFileHandle('admin.html');
+      hasAdmin = true;
+    } catch (err) {
+      hasAdmin = false;
+    }
+    var nameOk = !expectedName || !handleName ||
+      expectedName.toLowerCase() === handleName.toLowerCase();
+    return {
+      ok: !!(nameOk && hasAdmin),
+      expectedName: expectedName,
+      handleName: handleName,
+      hasAdmin: hasAdmin
+    };
   }
 
   // ---- Pfad-Helfer --------------------------------------------------------
@@ -179,9 +232,17 @@
       return handle;
     },
 
+    idbKeyForPage: idbKeyForPage,
+    pageFolderName: pageFolderName,
+    checkHandlePlausible: checkHandlePlausible,
+
     /**
      * Gespeicherten Handle laden und Permission prüfen.
-     * @returns {Promise<{ handle: FileSystemDirectoryHandle|null, permission: string }>}
+     * @returns {Promise<{
+     *   handle: FileSystemDirectoryHandle|null,
+     *   permission: string,
+     *   mismatch?: { expectedName: string, handleName: string, hasAdmin: boolean }
+     * }>}
      */
     restoreProject: async function () {
       var handle = await idbGet();
@@ -193,9 +254,17 @@
       if (handle.queryPermission) {
         permission = await handle.queryPermission({ mode: 'readwrite' });
       }
-      // Handle merken (Permission ggf. später per requestPermission)
       rootHandle = handle;
-      return { handle: handle, permission: permission };
+      var plaus = await checkHandlePlausible(handle);
+      var result = { handle: handle, permission: permission };
+      if (!plaus.ok) {
+        result.mismatch = {
+          expectedName: plaus.expectedName,
+          handleName: plaus.handleName,
+          hasAdmin: plaus.hasAdmin
+        };
+      }
+      return result;
     },
 
     /**

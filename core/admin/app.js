@@ -1495,6 +1495,50 @@
       return;
     }
 
+    if (restored.mismatch) {
+      var want = restored.mismatch.expectedName || 'dieser Seite';
+      var got = restored.mismatch.handleName || 'unbekannt';
+      KBS.admin.shell.showGate(
+        root,
+        'Anderer Ordner gemerkt',
+        'Dein Browser hat den Ordner „' +
+          got +
+          '“ gemerkt, diese Seite liegt aber in „' +
+          want +
+          '“. Welchen Ordner soll das Backend verwenden?',
+        [
+          {
+            label: 'Ordner „' + want + '“ wählen',
+            primary: true,
+            onClick: function () { startPick(root); }
+          },
+          {
+            label: 'Trotzdem „' + got + '“ verwenden',
+            onClick: async function () {
+              if (restored.permission !== 'granted') {
+                try {
+                  var perm = await KBS.fs.requestPermission();
+                  if (perm !== 'granted') {
+                    throw new Error('Zugriff wurde nicht gewährt.');
+                  }
+                } catch (errPerm) {
+                  KBS.admin.shell.showGate(
+                    root,
+                    'Kein Zugriff',
+                    errPerm && errPerm.message ? errPerm.message : String(errPerm),
+                    [{ label: 'Ordner wählen', primary: true, onClick: function () { startPick(root); } }]
+                  );
+                  return;
+                }
+              }
+              await afterFolderReady(root);
+            }
+          }
+        ]
+      );
+      return;
+    }
+
     if (restored.permission !== 'granted') {
       KBS.admin.shell.showGate(
         root,
