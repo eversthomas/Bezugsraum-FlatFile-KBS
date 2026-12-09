@@ -184,7 +184,7 @@ Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `
 
 ### config/pruefbericht.md / pruefbericht.json
 
-`pruefen.html` schreibt nach jeder Prüfung (und bei geänderten Projektdateien im Prüfmonitor) einen Bericht nach `config/pruefbericht.md` und parallel `config/pruefbericht.json`: Zeitstempel, Gesamtstatus (rot/gelb/grün), gebündelte Fehler und Hinweise (Wiederholungen als Zähler) sowie eine Kurzzeile „Ohne Befund“. Abhilfe nur, wo sinnvoll – keine generische Abhilfe für grüne Einträge. Beide Dateien gehören nicht zur Website; der Export ignoriert sie.
+`pruefen.html` schreibt nach jeder Prüfung (und bei geänderten Projektdateien im Prüfmonitor) einen Bericht nach `config/pruefbericht.md` und parallel `config/pruefbericht.json`: Zeitstempel, Gesamtstatus (rot/gelb/grün), gebündelte Fehler und Hinweise. Die Kurzfassung zählt **Ursachen**, nicht Einzelfälle (z. B. „2 Hinweise“, nicht „30 gelb“). Gleiche Ursache mit mehreren Zielen wird ein Befund („2 Links zeigen auf Entwürfe: …“). Befunde aus Partials nennen das Partial und „betrifft alle N Seiten“. Abhilfe nur, wo sinnvoll – keine generische Abhilfe für grüne Einträge. Beide Dateien gehören nicht zur Website; der Export ignoriert sie.
 
 ---
 
@@ -747,3 +747,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Backend: verschiebbare Spalten mit Tastatur und localStorage je Projekt | Testbericht 1 (D10.2) |
 | 2026-12-09 | Backend: einklappbare Formulargruppen, Sprungleiste, kompakte Repeater | Testbericht 1 (D10.3) |
 | 2026-12-09 | Backend: modernes CSS über Variablen; optional `admin.accent` in site.json mit Kontrastkorrektur | Testbericht 1 (D10) |
+| 2026-12-09 | Bericht: gebündelte Hinweiszahl, Partial „alle N Seiten“, mehrere Entwurf-Ziele als ein Befund | Testbericht 1 |

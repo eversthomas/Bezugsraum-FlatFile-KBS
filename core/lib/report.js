@@ -107,9 +107,18 @@
     };
   }
 
+  function targetLabelFromDetail(detail) {
+    var m = String(detail || '').match(/→\s*„([^“]+)“/);
+    if (m) {
+      return m[1];
+    }
+    m = String(detail || '').match(/data-link="([^"]+)"/);
+    return m ? m[1] : String(detail || '');
+  }
+
   /**
    * @param {string[]} warnings
-   * @returns {Array<{ key: string, title: string, detail: string, count: number, wheres: string[] }>}
+   * @returns {Array<{ key: string, title: string, detail: string, count: number, wheres: string[], targets: string[] }>}
    */
   function groupWarnings(warnings) {
     var map = Object.create(null);
@@ -122,7 +131,8 @@
           title: c.title,
           detail: c.detail,
           count: 0,
-          wheres: []
+          wheres: [],
+          targets: []
         };
         order.push(c.key);
       }
@@ -130,30 +140,137 @@
       if (c.where && map[c.key].wheres.indexOf(c.where) === -1) {
         map[c.key].wheres.push(c.where);
       }
+      var t = targetLabelFromDetail(c.detail);
+      if (t && map[c.key].targets.indexOf(t) === -1) {
+        map[c.key].targets.push(t);
+      }
     });
-    return order.map(function (k) {
+    var raw = order.map(function (k) {
       return map[k];
+    });
+    return mergeSameCause(raw);
+  }
+
+  /** Gleiche Ursache, mehrere Ziele → ein Eintrag. */
+  function mergeSameCause(groups) {
+    var drafts = [];
+    var missing = [];
+    var rest = [];
+    (groups || []).forEach(function (g) {
+      if (g.key.indexOf('link-draft:') === 0) {
+        drafts.push(g);
+      } else if (g.key.indexOf('link-missing:') === 0) {
+        missing.push(g);
+      } else {
+        rest.push(g);
+      }
+    });
+    function pack(list, kind) {
+      if (!list.length) {
+        return null;
+      }
+      var targets = [];
+      var wheres = [];
+      var count = 0;
+      list.forEach(function (g) {
+        count += g.count;
+        (g.targets || []).forEach(function (t) {
+          if (targets.indexOf(t) === -1) {
+            targets.push(t);
+          }
+        });
+        (g.wheres || []).forEach(function (w) {
+          if (wheres.indexOf(w) === -1) {
+            wheres.push(w);
+          }
+        });
+      });
+      var title =
+        kind === 'draft'
+          ? targets.length +
+            ' Link' +
+            (targets.length === 1 ? '' : 's') +
+            ' zeigen auf Entwürfe: ' +
+            targets.join(', ')
+          : targets.length +
+            ' Link' +
+            (targets.length === 1 ? '' : 's') +
+            ' ohne Zielseite: ' +
+            targets.join(', ');
+      return {
+        key: kind === 'draft' ? 'link-draft' : 'link-missing',
+        title: title,
+        detail: title,
+        count: count,
+        wheres: wheres,
+        targets: targets
+      };
+    }
+    var out = [];
+    var d = pack(drafts, 'draft');
+    var m = pack(missing, 'missing');
+    if (d) {
+      out.push(d);
+    }
+    if (m) {
+      out.push(m);
+    }
+    return out.concat(rest);
+  }
+
+  function pageCountOf(report) {
+    if (report && report.exportProbe && report.exportProbe.pages) {
+      return report.exportProbe.pages.length;
+    }
+    if (report && typeof report.pageCount === 'number') {
+      return report.pageCount;
+    }
+    var n = 0;
+    (report && report.findings ? report.findings : []).forEach(function (f) {
+      if (f && f.code === 'content-ok' && /Seite/.test(f.message || '')) {
+        n += 1;
+      }
+    });
+    return n;
+  }
+
+  function formatWheres(wheres, pageCount) {
+    return (wheres || []).map(function (w) {
+      var m = String(w).match(/^templates\/partials\/([^/]+)\.html$/i);
+      if (m) {
+        var label = 'Partial „' + m[1] + '“';
+        if (pageCount > 0) {
+          label += ' (betrifft alle ' + pageCount + ' Seiten)';
+        }
+        return label;
+      }
+      return w;
     });
   }
 
   /**
-   * Gruppiert Prüffindings nach code + Kernbotschaft.
+   * Gruppiert Prüffindings nach Ursache.
    * @param {object[]} findings
-   * @returns {{ errors: object[], hints: object[], okSummary: string[] }}
+   * @param {{ pageCount?: number }} [opts]
+   * @returns {{ errors: object[], hints: object[], okSummary: string[], bundled: { ok:number, warn:number, err:number } }}
    */
-  function groupFindings(findings) {
+  function groupFindings(findings, opts) {
+    opts = opts || {};
     var errors = [];
     var hints = [];
     var okCodes = Object.create(null);
     var errMap = Object.create(null);
     var hintMap = Object.create(null);
+    var pageCount = opts.pageCount || 0;
 
     function groupKey(f) {
       var msg = String(f.message || '');
-      // Link-Warnungen aus Export zusammenziehen
       var c = classifyWarning(msg);
-      if (c.key.indexOf('link-') === 0) {
-        return f.code + '\0' + c.key;
+      if (c.key.indexOf('link-draft:') === 0) {
+        return String(f.code || '') + '\0link-draft';
+      }
+      if (c.key.indexOf('link-missing:') === 0) {
+        return String(f.code || '') + '\0link-missing';
       }
       return String(f.code || '') + '\0' + msg;
     }
@@ -181,6 +298,7 @@
       var bucket = f.level === 'err' ? errMap : hintMap;
       var list = f.level === 'err' ? errors : hints;
       var gk = groupKey(f);
+      var c = classifyWarning(f.message || '');
       if (!bucket[gk]) {
         var entry = {
           code: f.code || '',
@@ -189,7 +307,8 @@
           where: f.where || '',
           fix: defaultFix(f),
           count: 0,
-          wheres: []
+          wheres: [],
+          targets: []
         };
         bucket[gk] = entry;
         list.push(entry);
@@ -198,12 +317,50 @@
       if (f.where && bucket[gk].wheres.indexOf(f.where) === -1) {
         bucket[gk].wheres.push(f.where);
       }
+      if (c.key.indexOf('link-') === 0) {
+        var t = targetLabelFromDetail(c.detail);
+        if (t && bucket[gk].targets.indexOf(t) === -1) {
+          bucket[gk].targets.push(t);
+        }
+      }
     });
+
+    function finalize(list) {
+      return list.map(function (g) {
+        if (g.targets && g.targets.length) {
+          if (/Entwurf/i.test(g.message || '')) {
+            g.message =
+              g.targets.length +
+              ' Link' +
+              (g.targets.length === 1 ? '' : 's') +
+              ' zeigen auf Entwürfe: ' +
+              g.targets.join(', ');
+          } else if (/keine Seite/i.test(g.message || '')) {
+            g.message =
+              g.targets.length +
+              ' Link' +
+              (g.targets.length === 1 ? '' : 's') +
+              ' ohne Zielseite: ' +
+              g.targets.join(', ');
+          }
+        }
+        g.wheres = formatWheres(g.wheres, pageCount);
+        return g;
+      });
+    }
+
+    errors = finalize(errors);
+    hints = finalize(hints);
 
     return {
       errors: errors,
       hints: hints,
-      okSummary: Object.keys(okCodes)
+      okSummary: Object.keys(okCodes),
+      bundled: {
+        err: errors.length,
+        warn: hints.length,
+        ok: Object.keys(okCodes).length
+      }
     };
   }
 
@@ -212,16 +369,17 @@
    */
   function formatMarkdown(report, isoTime) {
     report = report || {};
-    var summary = report.summary || { ok: 0, warn: 0, err: 0 };
-    var status = report.notSetup && summary.err === 0 && summary.warn === 0
+    var pageCount = pageCountOf(report);
+    var grouped = groupFindings(report.findings || [], { pageCount: pageCount });
+    var bundled = grouped.bundled || { ok: 0, warn: 0, err: 0 };
+    var status = report.notSetup && bundled.err === 0
       ? 'gelb'
-      : overallStatus(summary);
+      : overallStatus(bundled);
     if (report.notSetup && status === 'grün') {
       status = 'gelb';
     }
     var exportHint =
-      summary.err === 0 ? ' (Export möglich)' : ' (Export blockiert)';
-    var grouped = groupFindings(report.findings || []);
+      bundled.err === 0 ? ' (Export möglich)' : ' (Export blockiert)';
     var lines = [];
     lines.push(
       '# Prüfbericht – ' +
@@ -248,12 +406,12 @@
 
     lines.push(
       'Kurz: ' +
-        (summary.err || 0) +
-        ' rot, ' +
-        (summary.warn || 0) +
-        ' gelb, ' +
-        (summary.ok || 0) +
-        ' grün'
+        bundled.err +
+        ' Fehler, ' +
+        bundled.warn +
+        ' Hinweis' +
+        (bundled.warn === 1 ? '' : 'e') +
+        ' (gebündelt)'
     );
     lines.push('');
 
@@ -318,18 +476,20 @@
    */
   function formatJson(report, isoTime) {
     report = report || {};
-    var summary = report.summary || { ok: 0, warn: 0, err: 0 };
-    var status = report.notSetup && summary.err === 0
+    var pageCount = pageCountOf(report);
+    var grouped = groupFindings(report.findings || [], { pageCount: pageCount });
+    var bundled = grouped.bundled || { ok: 0, warn: 0, err: 0 };
+    var status = report.notSetup && bundled.err === 0
       ? 'gelb'
-      : overallStatus(summary);
+      : overallStatus(bundled);
     if (report.notSetup && status === 'grün') {
       status = 'gelb';
     }
-    var grouped = groupFindings(report.findings || []);
     return {
       time: isoTime || new Date().toISOString(),
       status: status,
-      summary: summary,
+      summary: bundled,
+      summaryRaw: report.summary || null,
       notSetup: !!report.notSetup,
       errors: grouped.errors.map(function (g) {
         return {
@@ -338,6 +498,7 @@
           message: g.message,
           count: g.count,
           wheres: g.wheres,
+          targets: g.targets || [],
           fix: g.fix
         };
       }),
@@ -348,6 +509,7 @@
           message: g.message,
           count: g.count,
           wheres: g.wheres,
+          targets: g.targets || [],
           fix: g.fix
         };
       }),
@@ -363,18 +525,16 @@
     result = result || {};
     var errN = (result.errors || []).length;
     var warnGroups = groupWarnings(result.warnings || []);
-    var warnN = warnGroups.reduce(function (n, g) {
-      return n + g.count;
-    }, 0);
+    var hintN = warnGroups.length;
     var pageN = (result.pages || []).length;
-    var kind = !result.ok ? 'err' : warnN ? 'warn' : 'ok';
+    var kind = !result.ok ? 'err' : hintN ? 'warn' : 'ok';
     var headline;
     if (!result.ok) {
       headline =
         'Export abgebrochen – ' +
         errN +
         ' Fehler' +
-        (warnN ? ' · ' + warnN + ' Hinweise' : '');
+        (hintN ? ' · ' + hintN + ' Hinweis' + (hintN === 1 ? '' : 'e') : '');
     } else {
       headline =
         'Export fertig – ' +
@@ -382,9 +542,9 @@
         ' Seiten · ' +
         errN +
         ' Fehler · ' +
-        warnGroups.length +
+        hintN +
         ' Hinweis' +
-        (warnGroups.length === 1 ? '' : 'e');
+        (hintN === 1 ? '' : 'e');
       if (result.skippedDrafts && result.skippedDrafts.length) {
         headline +=
           ' · ' + result.skippedDrafts.length + ' Entwürfe übersprungen';
@@ -402,13 +562,14 @@
       });
     }
     warnGroups.forEach(function (g) {
-      var label =
-        g.title +
-        (g.count > 1 ? ' (' + g.count + '×)' : '') +
-        (g.detail && g.detail !== g.title ? ' – ' + g.detail : '');
+      var label = g.title;
       var lines = [];
-      if (g.wheres.length) {
-        lines.push('Betrifft: ' + g.wheres.join(', '));
+      var whereLabels = formatWheres(g.wheres, pageN);
+      if (whereLabels.length) {
+        lines.push('Betrifft: ' + whereLabels.join(', '));
+      }
+      if (g.count > g.targets.length && g.targets.length) {
+        lines.push('Vorkommen: ' + g.count + '×');
       }
       lines.push('Abhilfe: Zielseite veröffentlichen oder Link entfernen.');
       groups.push({

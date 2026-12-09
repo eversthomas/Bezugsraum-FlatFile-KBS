@@ -328,8 +328,11 @@
         ]);
         assert(
           'Warnungen gebündelt',
-          groupedWarn.length === 2 &&
-            groupedWarn.some(function (g) { return g.key === 'link-draft:impressum' && g.count === 2; }),
+          groupedWarn.length === 1 &&
+            groupedWarn[0].key === 'link-draft' &&
+            groupedWarn[0].targets &&
+            groupedWarn[0].targets.length === 2 &&
+            /Entwürfe/.test(groupedWarn[0].title),
           JSON.stringify(groupedWarn)
         );
         KBS.fs.attachRoot(KBS.testFs.createRoot(emptySkeleton()));

@@ -252,8 +252,32 @@
 
       function renderReport(report) {
         var s = report.summary || { ok: 0, warn: 0, err: 0 };
+        resultsEl.innerHTML = '';
+        var pageCount =
+          report.exportProbe && report.exportProbe.pages
+            ? report.exportProbe.pages.length
+            : 0;
+        var grouped =
+          KBS.report && KBS.report.groupFindings
+            ? KBS.report.groupFindings(report.findings || [], { pageCount: pageCount })
+            : null;
         if (report.notSetup) {
           summaryEl.textContent = 'Noch nicht eingerichtet. Bericht: config/pruefbericht.md';
+        } else if (grouped && grouped.bundled) {
+          var b = grouped.bundled;
+          var statusB = KBS.check.overallStatus(b);
+          summaryEl.textContent =
+            'Status ' +
+            statusB +
+            ' – ' +
+            b.err +
+            ' Fehler, ' +
+            b.warn +
+            ' Hinweis' +
+            (b.warn === 1 ? '' : 'e') +
+            ' (gebündelt).' +
+            (b.err === 0 && b.warn === 0 ? ' Alles in Ordnung.' : '') +
+            ' Bericht: config/pruefbericht.md (+ .json)';
         } else {
           var status = KBS.check.overallStatus(s);
           summaryEl.textContent =
@@ -262,11 +286,6 @@
             (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '') +
             ' Bericht: config/pruefbericht.md (+ .json)';
         }
-        resultsEl.innerHTML = '';
-        var grouped =
-          KBS.report && KBS.report.groupFindings
-            ? KBS.report.groupFindings(report.findings || [])
-            : null;
         if (grouped) {
           grouped.errors.forEach(function (g) {
             var div = document.createElement('div');
