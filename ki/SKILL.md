@@ -120,5 +120,5 @@ Die Einrichtung hat sechs Stationen. An drei Stellen hältst du an und wartest a
 | `ki/2-umwandlung.md` | Prototyp → Vorlagen | Station 1, 3 |
 | `ki/3-redaktion.md` | Baupläne für eine gute Redaktion | Station 2, 3 |
 | `ki/4-qualitaet.md` | Sicherheit, Barrierefreiheit, SEO, KI-SEO | Station 4, auf Wunsch jederzeit |
-| `ki/vorlagen/` | `PROJEKT.md`, `status.json` | Station 0 |
+| `ki/vorlagen/` | `PROJEKT.md`, `status.json`, `status-erklaerung.md` | Station 0 |
 | `SPEC.md` | technischer Vertrag | bei Detailfragen |

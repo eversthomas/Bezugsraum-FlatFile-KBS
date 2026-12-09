@@ -153,7 +153,7 @@ Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklu
 
 ### config/status.json
 
-Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an und aktualisiert sie nach jeder Station und an jedem Haltepunkt. Feldbedeutung und Beispiel: `ki/status-erklaerung.md`. Kurz:
+Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an und aktualisiert sie nach jeder Station und an jedem Haltepunkt. Feldbedeutung und Beispiel: `ki/vorlagen/status-erklaerung.md`. Kurz:
 
 | Feld | Bedeutung |
 |---|---|
@@ -167,7 +167,7 @@ Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an u
 | `aktualisiert` | ISO-Zeitpunkt |
 | `hinweis` | ein Satz für Menschen |
 
-Vorlage für den Inhalt: `ki/status.json`. Vorlage für `PROJEKT.md`: `ki/PROJEKT.md`.
+Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `ki/vorlagen/PROJEKT.md`.
 
 ---
 
