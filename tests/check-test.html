@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Check-/Prüfen-Tests – Bezugsraum-KBS</title>
+  <style>
+    :root { --bg:#f4f6f4; --paper:#fff; --ink:#1c1e1d; --muted:#5a5f5c; --line:#d5dad6; --ok:#1f6b3a; --err:#9b2c2c; }
+    body { margin:0; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:920px; margin:0 auto; padding:1.5rem 1.25rem 3rem; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:1rem; }
+    .result { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.85rem; padding:0.45rem 0.65rem; border-radius:6px; margin:0.3rem 0; white-space:pre-wrap; }
+    .result.ok { background:#e7f6ec; color:var(--ok); }
+    .result.err { background:#fdecea; color:var(--err); }
+    .summary { font-weight:650; margin-bottom:0.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Projektprüfung (KBS.check)</h1>
+    <p>Speicher-Handles, ohne echten Ordner.</p>
+    <section class="panel">
+      <div class="summary" id="summary">Prüfe …</div>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="helpers.js"></script>
+  <script src="fake-handle.js"></script>
+  <script src="../core/lib/fs.js"></script>
+  <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/validators.js"></script>
+  <script src="../core/lib/slugs.js"></script>
+  <script src="../core/lib/content.js"></script>
+  <script src="../core/lib/pages.js"></script>
+  <script src="../core/lib/directives/field.js"></script>
+  <script src="../core/lib/directives/html.js"></script>
+  <script src="../core/lib/directives/image.js"></script>
+  <script src="../core/lib/directives/attr.js"></script>
+  <script src="../core/lib/directives/if.js"></script>
+  <script src="../core/lib/directives/repeat.js"></script>
+  <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/render.js"></script>
+  <script src="../core/lib/export.js"></script>
+  <script src="../core/lib/check.js"></script>
+
+  <script>
+    (async function () {
+      'use strict';
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var passed = 0;
+      var failed = 0;
+      function assert(id, ok, detail) {
+        var div = document.createElement('div');
+        div.className = 'result ' + (ok ? 'ok' : 'err');
+        div.textContent = (ok ? '✓ ' : '✗ ') + id + (detail ? ' — ' + detail : '');
+        resultsEl.appendChild(div);
+        if (ok) { passed++; } else { failed++; }
+      }
+
+      try {
+        assert('check vorhanden', !!(KBS.check && KBS.check.scanHtml && KBS.check.runProject));
+
+        var scan = KBS.check.scanHtml(
+          '<div data-if="hero_bild"><img data-image="hero_bild"></div>' +
+            '<h1 data-field="hero_headline"></h1>' +
+            '<div data-repeat="leistungen"><span data-field="titel"></span></div>' +
+            '<a data-field="site.name" data-attr="href:home"></a>',
+          'templates/start.html'
+        );
+        assert(
+          'scan keys',
+          scan.keys.some(function (k) { return k.key === 'hero_headline'; }) &&
+            scan.keys.some(function (k) { return k.key === 'home'; }) &&
+            scan.repeats.indexOf('leistungen') !== -1,
+          JSON.stringify(scan.keys.map(function (k) { return k.key; }))
+        );
+        assert(
+          'scan if-ancestor',
+          scan.keys.some(function (k) {
+            return k.key === 'hero_bild' && k.attr === 'data-image' && k.hasIfAncestor;
+          })
+        );
+
+        var seiteSchema = {
+          type: 'seite',
+          label: 'Seite',
+          template: 'seite.html',
+          groups: [{
+            fields: [
+              { id: 'headline', type: 'text', label: 'H', required: true },
+              { id: 'bild', type: 'image', label: 'B' },
+              { id: 'extra', type: 'text', label: 'Ungenutzt' }
+            ]
+          }]
+        };
+
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': {
+            groups: [{ fields: [{ id: 'footer', type: 'text', label: 'F' }] }]
+          },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html':
+            '<!DOCTYPE html><html><body>' +
+            '<h1 data-field="headline"></h1>' +
+            '<div data-if="bild"><img data-image="bild" alt=""></div>' +
+            '<p data-field="global.footer"></p>' +
+            '<a data-attr="href:home" data-field="site.name">x</a>' +
+            '</body></html>',
+          'content/global.json': { fields: { footer: 'Adr' } },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'A', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'published',
+            description: 'd', fields: { headline: 'Hi' }
+          },
+          'assets/style.css': 'body{}'
+        }));
+
+        var report = await KBS.check.runProject();
+        assert('runProject summary', !!(report && report.summary), JSON.stringify(report && report.summary));
+        assert(
+          'unbenutztes Feld gelb',
+          (report.findings || []).some(function (f) {
+            return f.level === 'warn' && f.code === 'field-unused' && /extra/.test(f.message);
+          }),
+          (report.findings || []).filter(function (f) { return f.code === 'field-unused'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+        assert(
+          'gültige Inhalte grün oder ohne content-err',
+          !(report.findings || []).some(function (f) {
+            return f.level === 'err' && f.code === 'content-invalid';
+          })
+        );
+        assert(
+          'Probeexport dryRun',
+          report.exportProbe && report.exportProbe.ok === true && report.exportProbe.dryRun === true,
+          JSON.stringify(report.exportProbe)
+        );
+        assert(
+          'dist unberührt',
+          (await KBS.fs.exists('dist')) === false
+        );
+
+        // unbekannte Markierung
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html': '<h1 data-field="gibtsnicht"></h1>',
+          'content/global.json': { fields: {} },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'A', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            description: 'd', fields: { headline: 'Hi' }
+          }
+        }));
+        var bad = await KBS.check.runProject();
+        assert(
+          'unbekannte Markierung rot',
+          (bad.findings || []).some(function (f) {
+            return f.level === 'err' && f.code === 'marking-unknown' && /gibtsnicht/.test(f.message);
+          }),
+          (bad.findings || []).map(function (f) { return f.code + ':' + f.message; }).join(' | ')
+        );
+
+        // optionales Feld ohne data-if
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html':
+            '<h1 data-field="headline"></h1><img data-image="bild" alt="">',
+          'content/global.json': { fields: {} },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'A', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            description: 'd', fields: { headline: 'Hi' }
+          }
+        }));
+        var noIf = await KBS.check.runProject();
+        assert(
+          'optional ohne data-if gelb',
+          (noIf.findings || []).some(function (f) {
+            return f.level === 'warn' && f.code === 'optional-no-if' && /bild/.test(f.message);
+          }),
+          (noIf.findings || []).filter(function (f) { return f.code === 'optional-no-if'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+      } catch (err) {
+        assert('Lauf', false, String(err && err.stack || err));
+      }
+
+      summaryEl.textContent = failed === 0
+        ? 'Alle ' + passed + ' Tests grün.'
+        : failed + ' rot, ' + passed + ' grün.';
+    })();
+  </script>
+</body>
+</html>

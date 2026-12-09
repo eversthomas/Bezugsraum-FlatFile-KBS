@@ -569,6 +569,21 @@
       return { ok: false, errors: errors, warnings: warnings };
     }
 
+    // Probeexport: prüfen und rendern, dist/ unberührt lassen
+    if (opts.dryRun) {
+      progress(onProgress, 'Probeexport fertig (ohne Schreiben).', 1);
+      return {
+        ok: true,
+        dryRun: true,
+        pages: renderedPages.map(function (item) {
+          return item.id;
+        }),
+        files: [],
+        warnings: warnings,
+        skippedDrafts: skippedDrafts
+      };
+    }
+
     progress(onProgress, 'dist/ wird geleert …', 0.75);
     await clearDist();
 
