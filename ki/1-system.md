@@ -16,8 +16,8 @@ Drei Bausteine, verbunden über die **Feld-ID**:
 
 | Baustein | Ort | Inhalt | Beispiel |
 |---|---|---|---|
-| Vorlage | `templates/<seitenart>.html` | HTML des Prototyps mit Markierungen | `<h1 data-field="hero_headline">Willkommen</h1>` |
-| Bauplan | `schemas/<seitenart>.json` | welche Felder es gibt, wie das Backend sie zeigt | `{ "id": "hero_headline", "type": "text", "label": "Überschrift", "help": "…" }` |
+| Vorlage | `templates/<seitentyp>.html` | HTML des Prototyps mit Markierungen | `<h1 data-field="hero_headline">Willkommen</h1>` |
+| Bauplan | `schemas/<seitentyp>.json` | welche Felder es gibt, wie das Backend sie zeigt | `{ "id": "hero_headline", "type": "text", "label": "Überschrift", "help": "…" }` |
 | Inhalt | `content/pages/<id>.json` | die gepflegten Werte | `"fields": { "hero_headline": "Gut betreut, nah am Leben" }` |
 
 Stimmen die Feld-IDs in allen drei überein, funktioniert die Seite. Die meisten Fehler entstehen, wenn sie es nicht tun.
@@ -46,7 +46,7 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 | `_prototype/` | Design-Prototyp des Menschen | **nur der Mensch** |
 | `config/site.json` | Name, Sprache, Basis-URL, Formatversion | du (Station 3) |
 | `config/status.json` | Stand der Einrichtung | du |
-| `schemas/` | Baupläne je Seitenart + `_global.json` | du |
+| `schemas/` | Baupläne je Seitentyp + `_global.json` | du |
 | `templates/`, `templates/partials/` | Vorlagen und wiederkehrende Teile | du |
 | `assets/` | CSS, JS, Schriften, Design-Bilder aus dem Prototyp | du (Station 3) |
 | `content/` | Seiten, globale Inhalte, Medien | du nur bei der Erstbefüllung, sonst der Mensch |
@@ -60,12 +60,20 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 **Kann:**
 - beliebiges Design übernehmen, solange es HTML, CSS und JavaScript ist,
 - Texte, mehrzeilige Texte, Bilder und erweiterbare Listen pflegbar machen,
-- Seiten anlegen, sortieren, verschachteln, als Entwurf führen, in den Papierkorb legen,
+- Seiten anlegen, sortieren, im Backend unterordnen (nur zur Ordnung der Seitenliste – die Navigation bleibt flach), als Entwurf führen, in den Papierkorb legen,
+- Links zwischen Seiten automatisch richtig setzen (`data-link`) und die aktuelle Seite in der Navigation markieren (`data-class`),
 - JavaScript des Prototyps (Slider, Menüs) unverändert weiterlaufen lassen.
 
 **Kann nicht (statische Website):**
 - Formulare versenden, Logins, Suche auf dem Server, Kommentare.
   → Benenne das offen und biete Wege an: einen externen Formulardienst, einen `mailto:`-Link, eine Einbindung von außen.
+
+**Kann (noch) nicht (Grenzen dieses Systems):**
+- Dropdown-Menüs und mehrere Menüs – es gibt genau eine, flache Navigation (`nav`).
+- Listen in Listen.
+- Formatierten Text (Absätze, Fettungen, Links im Fließtext) und Links als pflegbare Felder.
+- Einen eigenen, längeren Titel für die Startseite (sie heißt im Browser-Tab wie die Website).
+  → In Station 1 auf die Entscheidungsliste, ggf. in `PROJEKT.md` unter „Offene Punkte – Core“.
 - Inhalte von selbst aktualisieren. Jede Änderung wird erst nach einem neuen Export und Upload sichtbar.
 
 **Noch nicht verfügbar** (siehe `SPEC.md`, „später“): Feldtypen `link`, `richtext`, `select`, `boolean`, `date`, `reference`; Sitemap; Mehrsprachigkeit.
@@ -73,8 +81,8 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 
 ## Grundbegriffe für dich
 
-- **Seitenart:** ein Typ von Seite mit eigener Vorlage und eigenem Bauplan (Startseite, Unterseite, Artikel).
-- **Feld-ID:** stabiler Name eines pflegbaren Bereichs, eindeutig je Seitenart, Kleinbuchstaben, Ziffern, Unterstrich. Wird nie umbenannt.
+- **Seitentyp:** ein Typ von Seite mit eigener Vorlage und eigenem Bauplan (Startseite, Unterseite, Artikel).
+- **Feld-ID:** stabiler Name eines pflegbaren Bereichs, eindeutig je Seitentyp, Kleinbuchstaben, Ziffern, Unterstrich. Wird nie umbenannt.
 - **Gruppe:** nur Darstellung im Backend-Formular, kein Teil der Daten.
 - **Globale Inhalte:** Felder, die auf allen Seiten gelten (Footer, Kontaktdaten) – Bauplan `schemas/_global.json`, Werte `content/global.json`.
 - **Partial:** wiederkehrender Teil wie Kopf oder Fuß, `templates/partials/<name>.html`.
@@ -83,11 +91,13 @@ _prototype/  ──(du)──▶  templates/ + schemas/ + content/ (Erstbefüllu
 
 ## Deine Werkzeuge zum Prüfen
 
-- **`pruefen.html`:** prüft das Projekt mit denselben Modulen wie Backend und Export und zeigt einen Bericht: passende Feld-IDs, gültige Baupläne, Inhalte, Probelauf des Exports. Öffne es nach jedem Bau-Schritt in deinem eingebauten Browser und korrigiere, bis alles grün ist.
-- **Backend-Vorschau:** zeigt, wie eine Seite mit den echten Inhalten aussieht.
-- **Vergleich mit dem Prototyp:** Öffne Prototyp und Vorschau nebeneinander. Sie müssen gleich aussehen.
+`pruefen.html` und `admin.html` brauchen einen Ordnerdialog, den nur ein Mensch in Chrome oder Edge bedienen kann. Eingebaute Browser von KI-Werkzeugen können das nicht. Deshalb:
 
-Kannst du keinen Browser öffnen, sag das dem Menschen und bitte ihn, `pruefen.html` per Doppelklick zu öffnen und dir das Ergebnis mitzuteilen.
+- **Prüfmonitor:** Der Mensch öffnet `pruefen.html` einmal (Ende von Station 2), wählt den Projektordner und lässt den Tab offen. Der Monitor prüft bei jeder Dateiänderung neu und schreibt das Ergebnis nach **`config/pruefbericht.md`**: Zeitstempel, Gesamtstatus, Befunde mit Datei und Abhilfe. Du liest diese Datei.
+- **Ampel:** rot = muss behoben werden; gelb = beheben oder bewusst akzeptieren und in `PROJEKT.md` begründen; grün = in Ordnung.
+- **Aktualität:** Ist der Zeitstempel älter als deine letzte Änderung, warte kurz und lies erneut. Bleibt er alt, läuft der Monitor nicht – arbeite mit der Selbstprüfung aus `ki/2-umwandlung.md` weiter und bitte am Ende von Station 3 einmal darum, ihn zu öffnen.
+- **Backend-Vorschau** (`admin.html`): öffnet der Mensch in Station 4.
+- `config/pruefbericht.md` wird nie exportiert.
 
 ## Zustand
 

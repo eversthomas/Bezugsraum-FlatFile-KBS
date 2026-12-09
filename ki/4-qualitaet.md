@@ -53,7 +53,7 @@ Maßstab ist WCAG 2.2, Stufe AA.
 | Punkt | Art | Prüfung / Vorschlag |
 |---|---|---|
 | Sprache der Seite (`lang`) | A | aus `config/site.json` |
-| Aktuelle Seite in der Navigation | A | `aria-current="page"` |
+| Aktuelle Seite in der Navigation | A, wenn markiert | `aria-current="page"` – nur, wenn die Navigationsvorlage `data-attr="aria-current:current"` trägt (siehe `ki/2`) |
 | Alt-Texte | B | Inhaltsbilder: aussagekräftiger Alt-Text (Redaktion, das Backend weist darauf hin). Rein dekorative Bilder im Template: `alt=""` |
 | Genau eine `h1` je Seite, Überschriften ohne Sprünge | B | Reihenfolge `h1 → h2 → h3` prüfen |
 | Bereiche (Landmarks) | B | `header`, `nav`, `main`, `footer` vorhanden? |
@@ -78,7 +78,7 @@ Maßstab ist WCAG 2.2, Stufe AA.
 | `robots.txt` | Übergang | in `static/robots.txt`, auf Wunsch mit Verweis auf eine Sitemap |
 | Sitemap | C | noch nicht automatisch. Vermerken |
 | Open Graph (Vorschau beim Teilen) | C / Übergang | Eine feste, websiteweite Angabe (Bild, Name) im Template ist möglich; seitenbezogen erst mit Core-Unterstützung |
-| Bildgrößen | A | Der Core verkleinert hochgeladene Bilder |
+| Bildgrößen | A / B | Der Core verkleinert nur Bilder, die im Backend hochgeladen werden. Bilder aus der Erstbefüllung und aus `assets/` bleiben, wie sie sind: große Dateien (über etwa 500 KB oder 2000 px) melden; Empfehlung an die Redaktion, sie einmal über das Backend neu hochzuladen |
 | Lazy Loading | B | `loading="lazy"` für Bilder außerhalb des ersten Bildschirms vorschlagen |
 | Schriften | B | lokal und nur benötigte Schnitte |
 

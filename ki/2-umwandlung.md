@@ -8,99 +8,126 @@ Dieses Dokument brauchst du in Station 1 (Verstehen) und Station 3 (Bauen).
 
 ## Station 1 – Den Prototyp lesen
 
+Alles, was eine Entscheidung des Menschen braucht, kommt auf die **Entscheidungsliste** (siehe `ki/SKILL.md`, Station 1) – nummeriert, mit deiner Empfehlung.
+
 ### 1. Bestandsaufnahme
 
-Liste alles auf, was in `_prototype/` liegt:
+Liste alles auf, was in `_prototype/` liegt (eine `LIESMICH.txt` ignorierst du):
 
-- HTML-Dateien (eine oder mehrere),
+- HTML-Dateien,
 - Stylesheets (eigene Dateien und `<style>`-Blöcke),
 - Skripte (eigene Dateien und Inline-Skripte),
 - Bilder, Schriften, Icons,
-- externe Ressourcen (Google Fonts, CDNs, eingebettete Karten oder Videos).
+- externe Ressourcen (Google Fonts, CDNs, eingebettete Karten oder Videos),
+- Verweise auf Dateien, die **fehlen** (Bilder, Seiten).
 
-### 2. Seitenarten erkennen
+### 2. Seitentypen erkennen
 
-- **Mehrere HTML-Dateien mit gleichem Aufbau** (gleicher Kopf, gleicher Fuß, ähnlicher Inhaltsbereich) sind meist **eine** Seitenart mit mehreren Seiten.
-- **Deutlich verschiedener Aufbau** bedeutet eigene Seitenarten (Startseite, Unterseite, Artikel, Team).
-- **Nur eine HTML-Datei:** Das ist meist die Startseite. Schlage zusätzlich eine schlichte Unterseite vor (gleicher Kopf und Fuß, einfacher Inhaltsbereich), damit später weitere Seiten möglich sind – und frage nach.
-- **Eine Datei, die mehrere „Seiten“ per Reiter oder Anker zeigt:** Frage, ob das eine lange Seite bleibt oder in mehrere Seiten aufgeteilt werden soll.
+- **Mehrere HTML-Dateien mit gleichem Aufbau** sind meist **ein** Seitentyp mit mehreren Seiten.
+- **Deutlich verschiedener Aufbau** bedeutet eigene Seitentypen (Startseite, Unterseite, Artikel, Team).
+- **Nur eine HTML-Datei:** meist die Startseite. Empfiehl zusätzlich einen schlichten Seitentyp „Unterseite“ (gleicher Kopf und Fuß, einfacher Inhaltsbereich), damit später weitere Seiten möglich sind.
+- **Eine Datei, die mehrere „Seiten“ per Reiter oder Anker zeigt:** auf die Entscheidungsliste – eine lange Seite oder mehrere Seiten?
 
 ### 3. Wiederkehrende Teile erkennen
 
-Was auf allen Seiten gleich ist – Kopf, Navigation, Fuß – wird zu einem Partial. Die Navigation wird zur automatischen Seitennavigation (siehe unten).
+Was auf allen Seiten gleich ist – Kopf, Navigation, Fuß – wird zu einem Partial. Inline-Skripte darin wandern mit. Die Navigation wird zur automatischen Seitennavigation.
 
-### 4. Listen erkennen
+### 4. Links zwischen Seiten erkennen
 
-Gleich aufgebaute Geschwister-Elemente (Karten, Leistungen, Teammitglieder, FAQ, Termine) sind Kandidaten für eine erweiterbare Liste (`repeater`). Notiere je Liste: Was ist ein Eintrag? Welche Teile hat er?
+Notiere jeden Link auf eine andere Seite des Prototyps (`kontakt.html`, `impressum.html`, Knöpfe, Fußzeile). Diese Links werden in Station 3 mit `data-link` an die echten Seiten gebunden.
 
-### 5. Bilder unterscheiden
+- **Zielseite vorhanden:** sie wird eine Seite im Projekt.
+- **Zielseite fehlt im Prototyp** (typisch: Impressum, Datenschutz, Kontakt): auf die Entscheidungsliste. Empfehlung: als **Entwurf** mit Seitentyp „Unterseite“ anlegen, Inhalt füllt der Mensch später im Backend. Alternative: Link entfernen (Designänderung).
+
+### 5. Listen erkennen
+
+Gleich aufgebaute Geschwister-Elemente (Karten, Leistungen, Teammitglieder, FAQ) sind Kandidaten für eine erweiterbare Liste (`repeater`). Notiere je Liste: Was ist ein Eintrag? Welche Teile hat er?
+
+### 6. Bilder unterscheiden
 
 - **Inhaltsbilder** (Fotos, Illustrationen zu einem Text) → Kandidaten für pflegbare Bilder.
 - **Designbilder** (Logo, Hintergründe, Muster, Icons) → bleiben fest in `assets/`.
+- **Fehlende Bilddateien:** auf die Entscheidungsliste. Empfehlung: Feld leer lassen (es wird dann ausgeblendet) und in „Offene Punkte“ vermerken; der Mensch lädt das Bild später im Backend hoch.
 
-Im Zweifel: fest lassen und in Station 2 fragen.
+### 7. Skripte verstehen
 
-### 6. Skripte verstehen
+- Notiere kurz, was jedes Skript tut (Menü, Slider, Akkordeon) und auf welche Klassen es sich verlässt. Diese Klassen bleiben unverändert.
+- **Inhalte im JavaScript** (Texte in einem Array, aus dem ein Slider gebaut wird) sind so nicht pflegbar → Entscheidungsliste: ins HTML verlagern oder fest lassen.
 
-- Notiere kurz, was jedes Skript tut (Menü, Slider, Akkordeon).
-- Prüfe, ob ein Skript sich auf bestimmte Klassen oder Strukturen verlässt. Diese dürfen beim Markieren nicht verändert werden.
-- **Inhalte im JavaScript** (z. B. Texte in einem Array, aus dem ein Slider gebaut wird) sind so nicht pflegbar. Benenne das und biete an, sie ins HTML zu verlagern – nur nach Zustimmung.
+### 8. Gemischte Inhalte
 
-### 7. Was nicht abbildbar ist
+Ein Element, das Text **und** einen Link oder eine Hervorhebung enthält (`<p>Mo–Fr 9–18 Uhr · <a href="tel:…">0284 …</a></p>`), kann nicht als Ganzes pflegbar werden, ohne den Link zu verlieren. → Entscheidungsliste. Empfehlung: als festen Text lassen und in „Offene Punkte – Core“ „Richtext“ vermerken. Alternative: den Textteil in ein eigenes `<span>` fassen (Strukturänderung, nur mit Zustimmung).
 
-Formulare mit Versand, Suche, Logins, Kommentarfunktionen: klar benennen, Alternativen anbieten (`ki/1-system.md`, „Was dieses System kann“).
+### 9. Was nicht abbildbar ist
 
-### 8. Reservierte Namen prüfen
+Siehe `ki/1-system.md`, „Was dieses System kann“. Häufig: Formulare mit Versand, Suche, Logins, **Dropdown-Menüs**, **mehrere Menüs** (z. B. Haupt- und Fußmenü), **Listen in Listen**. Jeder Fund kommt mit einem Lösungsweg auf die Entscheidungsliste.
 
-Verwendet der Prototyp selbst `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat` oder `data-partial`? Dann melde es – diese Namen gehören dem System.
+### 10. Seitentitel und Name
+
+- Der Renderer setzt den `<title>` der Startseite auf den Website-Namen, auf Unterseiten „Titel – Name“. Hat der Prototyp einen längeren Startseitentitel („Café Lindenhof – Frühstück & Kuchen“), geht der Zusatz verloren. Melde das kurz und vermerke es in „Offene Punkte – Core“.
+- Schlage als Website-Namen (`site.name`) den Markennamen vor (Logo-Text), nicht den ganzen `<title>`.
+
+### 11. Reservierte Namen prüfen
+
+Verwendet der Prototyp selbst `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link` oder `data-class`? Dann melde es – diese Namen gehören dem System.
 
 ### Ergebnis von Station 1
 
-- Ein Bericht in Alltagssprache für den Menschen (Seitenarten, wiederkehrende Teile, Listen, Auffälligkeiten).
-- Die Bestandsaufnahme in `PROJEKT.md`.
+- Bericht in Alltagssprache (Seitentypen, wiederkehrende Teile, Listen, Auffälligkeiten) und die Entscheidungsliste.
+- Bestandsaufnahme und Entscheidungen in `PROJEKT.md`.
 
 ---
 
 ## Station 3 – Bauen
 
-Arbeite in dieser Reihenfolge. Prüfe nach den Schritten 3, 6 und 8 mit `pruefen.html`.
+Arbeite in dieser Reihenfolge. Trage nach jedem Schritt `schritt` in `config/status.json` ein. **Prüfpunkte** nach Schritt 5 und Schritt 7 (siehe unten).
 
-### Schritt 1 – Assets übernehmen
+### Schritt 1 – Dateien übernehmen
 
-- Kopiere Stylesheets, Skripte, Schriften und Designbilder nach `assets/`. Behalte die Unterordner des Prototyps bei (`_prototype/css/main.css` → `assets/css/main.css`).
-- Verändere die Dateien **nicht**. Einzige Ausnahme: Pfade in CSS (`url(…)`), falls sich die Ordnerstruktur geändert hat.
-- `<style>`- und Inline-Skript-Blöcke dürfen im Template bleiben.
+- Stylesheets, Skripte, Schriften und Designbilder nach `assets/`. Unterordner beibehalten (`_prototype/css/main.css` → `assets/css/main.css`).
+- **Inhaltsbilder** nach `content/media/`, Dateinamen bereinigt (Kleinbuchstaben, Bindestriche, keine Umlaute).
+- Dateien **nicht verändern**. Einzige Ausnahme: Pfade in CSS (`url(…)`), falls sich die Ordnerstruktur geändert hat.
+- Bilder größer als etwa 500 KB oder breiter als 2000 px: in `PROJEKT.md` unter „Qualität“ vermerken (der Core verkleinert nur Bilder, die im Backend hochgeladen werden).
 
 ### Schritt 2 – Vorlagen anlegen
 
-- Je Seitenart: eine HTML-Datei des Prototyps nach `templates/<seitenart>.html` kopieren.
-- **Pfade** zu Ressourcen so anpassen, dass sie **relativ zur Template-Datei** stimmen: `css/main.css` → `../assets/css/main.css`. So sieht die Vorlage direkt im Browser aus wie der Prototyp.
-- Absolute Pfade (`/css/main.css`) ebenfalls auf `../assets/…` umstellen.
+- Je Seitentyp: die passende HTML-Datei des Prototyps nach `templates/<seitentyp>.html` kopieren.
+- **Pfade relativ zur Vorlage:** Ressourcen `../assets/…`, Inhaltsbilder `../content/media/…`. Absolute Pfade (`/css/…`) ebenso umstellen. So sieht die Vorlage direkt im Browser aus wie der Prototyp.
 - Dummy-Inhalte bleiben stehen. Sie werden beim Zusammensetzen ersetzt.
 
 ### Schritt 3 – Wiederkehrende Teile auslagern
 
-- Kopf und Fuß nach `templates/partials/header.html` bzw. `footer.html` verschieben – als HTML-Fragment ohne `<html>` und `<body>`.
-- Pfade im Partial relativ zur Partial-Datei: `../../assets/…`.
-- In den Vorlagen an ihrer Stelle: `<div data-partial="header"></div>`. Das Platzhalter-Element verschwindet beim Zusammensetzen vollständig.
+- Kopf und Fuß nach `templates/partials/header.html` bzw. `footer.html` kopieren – als HTML-Fragment ohne `<html>` und `<body>`. Pfade im Partial relativ zur Partial-Datei: `../../assets/…`.
+- **In der Vorlage bleibt das Original stehen** und bekommt die Markierung direkt auf das äußere Element:
+  ```html
+  <header class="site-header" data-partial="header">
+    … Original-Kopf aus dem Prototyp als Dummy …
+  </header>
+  ```
+  Beim Zusammensetzen wird das ganze Element durch das Partial ersetzt. Die Vorlage sieht im Browser weiter aus wie der Prototyp.
 
 ### Schritt 4 – Markierungen setzen
 
 | Zweck | Markierung | Beispiel |
 |---|---|---|
 | Text | `data-field` | `<h1 data-field="hero_headline">Willkommen</h1>` |
-| Bild | `data-image` | `<img src="../assets/img/dummy.jpg" alt="" data-image="hero_bild">` |
+| Bild | `data-image` | `<img src="../content/media/hero.jpg" alt="" data-image="hero_bild">` |
+| Link auf eine Seite | `data-link` | `<a href="kontakt.html" data-link="kontakt">Kontakt</a>` |
+| Klasse je nach Wert | `data-class` | `<a class="active" data-class="active:current">` |
 | Attribut aus Wert | `data-attr` | `<a href="#" data-attr="href:url; title:titel">` |
 | nur zeigen, wenn gefüllt | `data-if` | `<figure data-if="kopf_bild"> … </figure>` |
 | erweiterbare Liste | `data-repeat` | siehe unten |
-| wiederkehrender Teil | `data-partial` | `<div data-partial="footer"></div>` |
+| wiederkehrender Teil | `data-partial` | siehe Schritt 3 |
 | globaler Wert | `global.<feld>` | `<p data-field="global.footer_adresse">…</p>` |
 | Seitenwerte | `page.title`, `page.description` | `<h1 data-field="page.title">` |
 | Website-Name | `site.name` | `<a class="brand" data-field="site.name">` |
+| Link zur Startseite | `home` | `<a class="brand" data-attr="href:home">` |
 
-`<title>`, `<meta name="description">`, `lang` und Canonical setzt der Renderer selbst. Markiere sie nicht.
+- `<title>`, `<meta name="description">`, `lang` und Canonical setzt der Renderer selbst. Nicht markieren.
+- **Jedes optionale Feld** braucht `data-if` – auf dem Element selbst oder auf dem umschließenden Element, damit nichts Leeres stehen bleibt.
+- **Links auf andere Seiten** immer mit `data-link="<slug>"` (Startseite: `data-link="index"`). Den Dummy-`href` des Prototyps darfst du stehen lassen; er wird ersetzt.
 
-**Erweiterbare Liste:** `data-repeat` steht auf dem **direkten Elternelement** der Einträge. Das **erste Kind** ist die Vorlage für jeden Eintrag; weitere Dummy-Kopien dürfen stehen bleiben und werden entfernt. Innerhalb gelten die IDs der Unterfelder.
+**Erweiterbare Liste:** `data-repeat` steht auf dem **direkten Elternelement** der Einträge. Das **erste Kind** ist die Vorlage für jeden Eintrag; weitere Dummy-Kopien dürfen stehen bleiben und werden entfernt. Innerhalb gelten **nur** die IDs der Unterfelder sowie `page.*`, `global.*`, `site.*`, `home` – nicht die übrigen Felder der Seite.
 
 ```html
 <div class="leistungen-list" data-repeat="leistungen">
@@ -112,38 +139,80 @@ Arbeite in dieser Reihenfolge. Prüfe nach den Schritten 3, 6 und 8 mit `pruefen
 </div>
 ```
 
-**Navigation:**
+**Navigation** (flach, eine Ebene):
 
 ```html
 <nav class="site-nav" data-repeat="nav">
-  <a href="#" data-field="title" data-attr="href:url; aria-current:current">Start</a>
-  <a href="#">Über uns</a>
+  <a class="active" href="index.html"
+     data-field="title"
+     data-attr="href:url; aria-current:current"
+     data-class="active:current">Start</a>
+  <a href="ueber-uns.html">Über uns</a>
 </nav>
 ```
 
-Logo- oder Markenlink zur Startseite: `data-attr="href:home"`.
+`data-class="active:current"` setzt die Klasse `active` nur beim Eintrag der aktuellen Seite und entfernt sie bei allen anderen – auch wenn sie im Prototyp am ersten Link steht. Heißt die Klasse im Prototyp anders (`is-current`, `selected`), nimm diesen Namen.
 
 ### Schritt 5 – Baupläne schreiben
 
-Nach `ki/3-redaktion.md`. Jede Feld-ID in einer Vorlage braucht ein Feld im Bauplan der Seitenart (bzw. in `_global.json` für `global.*`).
+Nach `ki/3-redaktion.md`. Jede Feld-ID in einer Vorlage braucht ein Feld im Bauplan des Seitentyps (bzw. in `schemas/_global.json` für `global.*`). Dazu `config/site.json`: `name` (Markenname), `language` aus `<html lang>`, `baseUrl` nur, wenn die Domain bekannt ist, `specVersion` wie in `SPEC.md`.
 
-### Schritt 6 – `config/site.json`
+**Prüfpunkt 1:** Lies `config/pruefbericht.md`. Jetzt werden Vorlagen und Baupläne gegeneinander geprüft (Markierung ohne Feld, Feld ohne Markierung, optionales Feld ohne `data-if`).
 
-`name` aus dem Prototyp (Logo-Text oder `<title>`), `language` aus `<html lang>`, `baseUrl` leer, solange die Adresse unbekannt ist, `specVersion` wie in `SPEC.md`.
+### Schritt 6 – Erstbefüllung
 
-### Schritt 7 – Erstbefüllung
+Je Seite eine Datei `content/pages/<id>.json`. Texte **wörtlich** aus dem Prototyp, Alt-Texte aus dem Prototyp.
 
-- Je Seite des Prototyps eine Datei `content/pages/<id>.json`. Die Startseite hat `id` und `slug` `index`.
-- Texte **wörtlich** aus dem Prototyp übernehmen.
-- Inhaltsbilder nach `content/media/` kopieren (Dateinamen bereinigt: Kleinbuchstaben, Bindestriche, keine Umlaute), Alt-Texte aus dem Prototyp.
-- `description` je Seite: einen sachlichen Vorschlag aus dem Seiteninhalt formulieren und in `PROJEKT.md` als Vorschlag vermerken.
-- Neue Seiten bekommen Status `published`, wenn sie im Prototyp vorhanden waren.
+```json
+{
+  "id": "start",
+  "type": "start",
+  "title": "Start",
+  "slug": "index",
+  "description": "Hausarztpraxis in Kamp-Lintfort – persönliche Betreuung für die ganze Familie.",
+  "parent": null,
+  "order": 10,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "hero_headline": "Gut betreut, nah am Leben",
+    "hero_bild": { "src": "media/praxis.jpg", "alt": "Heller Empfangsbereich der Praxis" },
+    "leistungen": [
+      { "titel": "Allgemeinmedizin", "text": "Untersuchung, Beratung und Behandlung." }
+    ]
+  }
+}
+```
 
-### Schritt 8 – Prüfen
+- `id` = Dateiname, frei wählbar und danach unveränderlich (für die Startseite z. B. `start`). `slug` der Startseite ist immer `index`.
+- `order` in Zehnerschritten (10, 20, 30) in der Reihenfolge der Navigation.
+- `parent`: `null`, solange es keine Unterordnung gibt.
+- `inMenu`: `true` für Seiten der Hauptnavigation; `false` z. B. für Impressum und Datenschutz.
+- `status`: `published` für Seiten aus dem Prototyp; Seiten, die laut Entscheidungsliste neu angelegt werden, als `draft`.
+- `description`: ein sachlicher Vorschlag aus dem Seiteninhalt (etwa 50–160 Zeichen), in `PROJEKT.md` als Vorschlag vermerkt.
+- Bildwerte: `src` relativ zum Website-Stamm (`media/…`), **nicht** `content/media/…`.
 
-1. `pruefen.html` öffnen, bis alles grün ist.
-2. Prototyp und Vorschau nebeneinander vergleichen – sie müssen gleich aussehen.
-3. Probeexport.
+Globale Inhalte in `content/global.json`:
+
+```json
+{ "fields": { "footer_adresse": "Musterstraße 1\n47475 Kamp-Lintfort" } }
+```
+
+### Schritt 7 – Prüfen
+
+**Prüfpunkt 2:** Lies `config/pruefbericht.md`. Ziel: keine roten Befunde, jeder gelbe behoben oder in `PROJEKT.md` begründet. Danach Probeexport (der Prüfmonitor macht ihn im Speicher mit).
+
+**Selbstprüfung**, falls kein aktueller Prüfbericht vorliegt:
+- Jede `data-field`/`data-image`/`data-repeat`-ID gibt es im Bauplan (oder sie ist `page.*`, `global.*`, `site.*`, `nav`, `home`).
+- Jedes Feld im Bauplan wird in einer Vorlage benutzt.
+- Jedes optionale Feld hat `data-if`.
+- Jeder Link auf eine andere Seite hat `data-link`, und die Zielseite existiert.
+- Jede Seite hat `id`, `type`, `title`, `slug`, `description`, `status`, `fields`; genau eine hat `slug: "index"`.
+- Jede Bilddatei, auf die ein Inhalt verweist, liegt in `content/media/`.
+
+### Schritt 8 – Vergleich mit dem Prototyp
+
+Bitte den Menschen erst in Station 4, die Vorschau im Backend anzusehen. Vergleiche vorher selbst, soweit du kannst: Vorlage und Prototyp müssen im Aufbau gleich sein.
 
 ---
 
@@ -151,17 +220,22 @@ Nach `ki/3-redaktion.md`. Jede Feld-ID in einer Vorlage braucht ein Feld im Baup
 
 | Falsch | Warum | Richtig |
 |---|---|---|
-| `data-field` auf einem Element mit Kind-Elementen (`<div data-field="x"><h2>…</h2><p>…</p></div>`) | ersetzt die ganze innere Struktur durch Text | Markierung auf das innerste Textelement setzen |
-| `data-field` auf Text mit `<strong>`, `<em>`, Links | Formatierung geht verloren | als fester Text belassen oder in `PROJEKT.md` vermerken: „bräuchte Richtext“ |
-| `data-repeat` auf einem Container, der auch eine Überschrift enthält | die Überschrift wird zur Vorlage für jeden Eintrag | Einträge in ein eigenes Elternelement fassen – nur wenn das Design dadurch unverändert bleibt, sonst nachfragen |
+| `data-field` auf einem Element mit Kind-Elementen | ersetzt die ganze innere Struktur durch Text | Markierung auf das innerste Textelement |
+| `data-field` auf Text mit `<strong>`, `<em>`, Links | Formatierung und Links gehen verloren | fest lassen, „Richtext“ vermerken (Station 1, Punkt 8) |
+| `data-repeat` auf einem Container, der auch eine Überschrift enthält | die Überschrift wird zur Vorlage für jeden Eintrag | in Station 1 klären; nur mit Zustimmung umbauen |
+| Link `href="kontakt.html"` ohne `data-link` | wird in Partials und Unterseiten zu einem kaputten Pfad | `data-link="kontakt"` |
+| `class="active"` in der Navigationsvorlage ohne `data-class` | jeder Menüpunkt wird „aktiv“ | `data-class="active:current"` |
+| `<div data-partial="header"></div>` leer | Vorlage zeigt im Browser keinen Kopf | Markierung auf das Original-Element |
+| Dummy-Bild aus `assets/` für ein Inhaltsbild | Inhaltsbilder gehören nicht ins Design | `../content/media/…` |
+| `src: "content/media/…"` im Inhalt | doppelter Pfad | `src: "media/…"` |
 | Klassen umbenennen, CSS „aufräumen“ | verändert das Design, kann Skripte brechen | nichts am Design ändern |
 | Feld-IDs mit Umlauten, Punkten oder Bindestrichen | ungültig | `hero_ueberschrift` |
-| zwei Seitenarten mit derselben Vorlage | Doppelarbeit, Abweichungen | eine Seitenart, mehrere Seiten |
-| Pfade relativ zu `_prototype/` stehen lassen | Vorlage findet nichts | relativ zur Template-Datei |
-| Inhalte in `assets/` ablegen | nicht pflegbar | Inhaltsbilder nach `content/media/` |
+| zwei Seitentypen mit derselben Vorlage | Doppelarbeit, Abweichungen | ein Seitentyp, mehrere Seiten |
+| Seitenfeld innerhalb einer Liste verwenden | ist dort nicht erreichbar | Unterfeld anlegen oder `page.*`/`global.*` |
 
 ## Bekannte Grenzen
 
-- **Aktive Klasse in der Navigation:** Kennzeichnet der Prototyp die aktuelle Seite mit einer Klasse (z. B. `.active`), kann das System das derzeit nicht nachbilden – es setzt `aria-current="page"`. Melde das in Station 1 und schlage vor, die Regel im CSS um `[aria-current="page"]` zu ergänzen. Das ist eine Designänderung und braucht die Zustimmung des Menschen.
-- **Links als pflegbare Felder** (Text plus Ziel) gibt es noch nicht. Buttons und Links bleiben fest, oder du nutzt zwei Textfelder mit `data-attr` – nur, wenn der Mensch das ausdrücklich braucht.
-- **Formatierte Texte** (Absätze, Fettungen, Listen im Fließtext) gibt es noch nicht. `textarea` erzeugt nur Zeilenumbrüche.
+- **Navigation:** eine Ebene, ein Menü. `parent` ordnet nur die Seitenliste im Backend. Dropdowns und ein zweites Menü (z. B. im Fuß) gibt es noch nicht – Fußlinks mit `data-link` einzeln setzen.
+- **Links als pflegbare Felder** (Text plus Ziel) gibt es noch nicht. Links bleiben fest, Ziele werden über `data-link` gebunden.
+- **Formatierte Texte** (Absätze, Fettungen, Links im Fließtext) gibt es noch nicht. `textarea` erzeugt nur Zeilenumbrüche.
+- **Startseitentitel:** nur der Website-Name.

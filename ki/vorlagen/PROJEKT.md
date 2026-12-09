@@ -7,7 +7,8 @@ Dieses Protokoll führt die KI während der Einrichtung und bei späteren Änder
 - **Wofür ist die Website?**
 - **Für wen?**
 - **Wer pflegt sie später?**
-- **Erfahrung der Person, mit der die Einrichtung gemacht wird:** Einsteiger / etwas Erfahrung / Vibe-Coder
+- **Erfahrung der Person, mit der die Einrichtung gemacht wird:** Einsteiger / etwas Erfahrung / erfahrener Vibe-Coder
+- **Anrede:** du / Sie
 - **Künftige Adresse (Domain), falls bekannt:**
 
 ## Prototyp – Bestandsaufnahme
@@ -19,9 +20,15 @@ Dieses Protokoll führt die KI während der Einrichtung und bei späteren Änder
 - Externe Ressourcen:
 - Auffälligkeiten (Inhalte in Skripten, Formulare, reservierte Namen, aktive Klasse in der Navigation …):
 
-## Seitenarten
+## Entscheidungsliste (Haltepunkt 1)
 
-| Seitenart | Vorlage | Seiten | bestätigt am |
+| Nr. | Frage | Empfehlung | Entscheidung |
+|---|---|---|---|
+| 1 | | | |
+
+## Seitentypen
+
+| Seitentyp | Vorlage | Seiten | bestätigt am |
 |---|---|---|---|
 | | | | |
 
@@ -33,7 +40,7 @@ Dieses Protokoll führt die KI während der Einrichtung und bei späteren Änder
 
 ## Pflegbare Bereiche
 
-### <Seitenart>
+### <Seitentyp>
 - pflegbar:
 - fest:
 

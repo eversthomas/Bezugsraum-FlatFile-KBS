@@ -23,8 +23,8 @@ Im Zweifel: Vorschlag machen und in Station 2 fragen. Lieber ein Feld zu wenig a
 ## Wo gehört ein Feld hin?
 
 - **Auf allen Seiten gleich** (Footer, Kontakt, Social-Media-Links) → global: `schemas/_global.json`, im Template `global.<feld>`. Nie pro Seite doppelt.
-- **Je Seite verschieden** → Bauplan der Seitenart.
-- **Mehrere Seiten mit gleichem Aufbau** → eine Seitenart, nicht mehrere.
+- **Je Seite verschieden** → Bauplan der Seitentyp.
+- **Mehrere Seiten mit gleichem Aufbau** → eine Seitentyp, nicht mehrere.
 - **Die Hauptüberschrift entspricht dem Seitentitel?** → `page.title` verwenden statt eines eigenen Felds. Dann pflegt die Redaktion den Titel nur einmal.
 
 ## Feldtyp wählen
@@ -79,7 +79,7 @@ Auch jede **Gruppe** bekommt einen kurzen Hilfetext: welcher Teil der Seite geme
 
 - **Pflicht** (`required: true`) nur, wenn die Seite ohne den Wert kaputt oder sinnlos wäre (Hauptüberschrift).
 - **Optional** ist der Normalfall.
-- **Jedes optionale Feld braucht im Template ein `data-if`** um sein umschließendes Element, damit kein leerer Rahmen, keine leere Überschrift, kein leeres Bild stehen bleibt.
+- **Jedes optionale Feld braucht im Template ein `data-if`** – auf dem Element selbst oder auf dem umschließenden Element –, damit kein leerer Rahmen, keine leere Überschrift, kein leeres Bild stehen bleibt.
 
 ## Längen (`maxLength`)
 
@@ -144,7 +144,7 @@ Auch jede **Gruppe** bekommt einen kurzen Hilfetext: welcher Teil der Seite geme
 
 ## Station 2 – den Vorschlag vorlegen
 
-Lege den Vorschlag **je Seitenart** in Alltagssprache vor – pflegbar und fest getrennt, ohne IDs und ohne JSON:
+Lege den Vorschlag **je Seitentyp** in Alltagssprache vor – pflegbar und fest getrennt, ohne IDs und ohne JSON:
 
 > **Startseite – das kannst du später selbst ändern:**
 > – die große Überschrift oben und den Text darunter
@@ -163,4 +163,4 @@ Lege den Vorschlag **je Seitenart** in Alltagssprache vor – pflegbar und fest 
 - Hat jedes Feld einen Hilfetext mit „wo, was, wie lang“?
 - Ist jedes optionale Feld im Template mit `data-if` abgesichert?
 - Gibt es Felder, die sich vermutlich nie ändern? → streichen.
-- Steht etwas Globales doppelt in mehreren Seitenarten? → nach `_global.json`.
+- Steht etwas Globales doppelt in mehreren Seitentypen? → nach `_global.json`.
