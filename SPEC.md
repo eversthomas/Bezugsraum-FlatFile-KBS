@@ -737,6 +737,7 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 - `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`. Eine Seite ist nur grün, wenn die Struktur gleich ist **und** keine Warnungen auftreten. Das gerenderte HTML wird immer angezeigt, auch bei ✗.
 - `tests/unit-test.html` – kleine Einzelfälle ohne Ordnerwahl (Randfälle von Pfaden, Direktiven, Sicherheit). Jeder Befund aus einem Review bekommt hier einen Testfall, bevor er behoben wird.
 - `tests/content-test.html`, `tests/export-test.html`, `tests/form-test.html`, `tests/check-test.html` – Schema/Content, Export, Formular und Projektprüfung auf Speicher-Kopie (`fake-handle.js`).
+- `tests/pruefstand-test.html` – `beispiel/` und `beispiel-blog-2/` gegen `erwartet/`; `beispiel-blog/` nur Rendern ohne Fehler (kein Vergleich).
 - **`export-test.html` mit `beispiel/`** exportiert die Speicher-Kopie von `beispiel/` und vergleicht `index.html` und `ueber-uns/index.html` mit `erwartet/` – das ist das Erfolgskriterium aus Abschnitt 9. Eigene Testprojekte laufen getrennt davon und dürfen diesen Vergleich nicht verdecken.
 - Ein Test ersetzt nie genau die Funktion, die er prüfen soll.
 - `fake-handle.js` verhält sich bei ungültigen Namen wie Chrome (`TypeError`) und legt keine Pfade mit `/` als einen Namen an. `tests/fake-fs.js` entfällt.

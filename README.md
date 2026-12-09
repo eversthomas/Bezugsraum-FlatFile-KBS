@@ -79,7 +79,8 @@ Gibt es in diesem Ordner `tests/` und `beispiel/`, ist das die **Werkstatt** zur
 3. Als Projektordner `spielwiese/` wählen (nicht `beispiel/` – das ist der Prüfstand).
 4. Seiten bearbeiten, speichern, bei Bedarf exportieren (`dist/` entsteht im gewählten Projektordner).
 
-Tests: Dateien unter `tests/` per Doppelklick öffnen (ebenfalls Chrome/Edge).
+Tests: Dateien unter `tests/` per Doppelklick öffnen (ebenfalls Chrome/Edge).  
+`tests/pruefstand-test.html` vergleicht `beispiel/` und `beispiel-blog-2/` mit `erwartet/` (über den lokalen HTTP-Server der Werkstatt); `beispiel-blog/` wird nur gerendert, ohne Soll-Vergleich.
 
 ## Arbeitsweise
 

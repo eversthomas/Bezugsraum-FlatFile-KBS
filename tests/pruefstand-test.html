@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prüfstand-Vergleich – Bezugsraum-KBS</title>
+  <style>
+    :root { --bg:#f4f6f4; --paper:#fff; --ink:#1c1e1d; --muted:#5a5f5c; --line:#d5dad6; --ok:#1f6b3a; --err:#9b2c2c; }
+    body { margin:0; font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+    main { max-width:920px; margin:0 auto; padding:1.5rem 1.25rem 3rem; }
+    .lead { color:var(--muted); margin:0 0 1rem; }
+    .panel { background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:1rem; }
+    .result { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.85rem; padding:0.45rem 0.65rem; border-radius:6px; margin:0.3rem 0; white-space:pre-wrap; word-break:break-word; }
+    .result.ok { background:#e7f6ec; color:var(--ok); }
+    .result.err { background:#fdecea; color:var(--err); }
+    .result.info { background:#f0f0ee; color:var(--muted); }
+    .summary { font-weight:650; margin-bottom:0.75rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Prüfstand-Vergleich</h1>
+    <p class="lead">
+      Vergleicht <code>beispiel/</code> und <code>beispiel-blog-2/</code> mit <code>erwartet/</code>.
+      <code>beispiel-blog/</code>: nur Rendern ohne Fehler, kein Vergleich.
+      Läuft über HTTP (Werkstatt-Server) automatisch.
+    </p>
+    <section class="panel">
+      <div class="summary" id="summary">Prüfe …</div>
+      <div id="results"></div>
+    </section>
+  </main>
+
+  <script src="../core/lib/kbs.js"></script>
+  <script src="helpers.js"></script>
+  <script src="fake-handle.js"></script>
+  <script src="../core/lib/fs.js"></script>
+  <script src="../core/lib/paths.js"></script>
+  <script src="../core/lib/schema.js"></script>
+  <script src="../core/lib/validators.js"></script>
+  <script src="../core/lib/slugs.js"></script>
+  <script src="../core/lib/content.js"></script>
+  <script src="../core/lib/pages.js"></script>
+  <script src="../core/lib/directives/field.js"></script>
+  <script src="../core/lib/directives/html.js"></script>
+  <script src="../core/lib/directives/image.js"></script>
+  <script src="../core/lib/directives/attr.js?v=0.2.0"></script>
+  <script src="../core/lib/directives/if.js"></script>
+  <script src="../core/lib/directives/repeat.js"></script>
+  <script src="../core/lib/directives/partial.js"></script>
+  <script src="../core/lib/directives/link.js"></script>
+  <script src="../core/lib/directives/class.js"></script>
+  <script src="../core/lib/directives/style.js"></script>
+  <script src="../core/lib/directives/format.js"></script>
+  <script src="../core/lib/directives/count.js"></script>
+  <script src="../core/lib/render.js"></script>
+  <!-- Scripts ohne Query: Cache beim Entwickeln mit Hard-Reload leeren. -->
+
+  <script>
+    (async function () {
+      'use strict';
+
+      /**
+       * Bekannte, erlaubte Export-/Render-Warnungen (Entwurfsseiten im Footer).
+       * Andere Warnungen → rot.
+       */
+      var KNOWN_WARNINGS = [
+        'data-link="impressum": Zielseite „Impressum“ ist Entwurf und fehlt im Export',
+        'data-link="datenschutz": Zielseite „Datenschutz“ ist Entwurf und fehlt im Export'
+      ];
+
+      var resultsEl = document.getElementById('results');
+      var summaryEl = document.getElementById('summary');
+      var passed = 0;
+      var failed = 0;
+
+      function add(kind, text) {
+        var div = document.createElement('div');
+        div.className = 'result ' + kind;
+        div.textContent = text;
+        resultsEl.appendChild(div);
+        if (kind === 'ok') {
+          passed += 1;
+        }
+        if (kind === 'err') {
+          failed += 1;
+        }
+      }
+
+      function isBinaryPath(path) {
+        return /\.(woff2|png|jpe?g|gif|webp|ico)$/i.test(path);
+      }
+
+      function unexpectedWarnings(warnings) {
+        return (warnings || []).filter(function (w) {
+          var s = String(w || '');
+          return KNOWN_WARNINGS.indexOf(s) === -1;
+        });
+      }
+
+      async function loadStandFiles(standName, fileList) {
+        var files = {};
+        for (var i = 0; i < fileList.length; i++) {
+          var rel = fileList[i];
+          var url = '../' + standName + '/' + rel;
+          if (isBinaryPath(rel)) {
+            files[rel] = 'x';
+            continue;
+          }
+          var res = await fetch(url);
+          if (!res.ok) {
+            throw new Error('Datei nicht ladbar: ' + url + ' (' + res.status + ')');
+          }
+          var text = await res.text();
+          if (/\.json$/i.test(rel)) {
+            files[rel] = JSON.parse(text);
+          } else {
+            files[rel] = text;
+          }
+        }
+        return files;
+      }
+
+      async function loadPages() {
+        var entries = await KBS.fs.list('content/pages');
+        var pages = [];
+        for (var i = 0; i < entries.length; i++) {
+          var e = entries[i];
+          if (e.kind !== 'file' || !/\.json$/i.test(e.name)) {
+            continue;
+          }
+          pages.push(await KBS.fs.readJSON('content/pages/' + e.name));
+        }
+        return pages;
+      }
+
+      async function renderPage(page, pages, site, globalContent, packed) {
+        var schema = await KBS.fs.readJSON('schemas/' + page.type + '.json');
+        var tplPath = 'templates/' + (schema.template || page.type + '.html');
+        var tplHtml = await KBS.fs.readText(tplPath);
+        return KBS.render.page({
+          templateHtml: tplHtml,
+          templatePath: tplPath,
+          page: page,
+          pages: pages,
+          site: site,
+          global: globalContent,
+          partials: packed.partials,
+          partialPaths: packed.partialPaths
+        });
+      }
+
+      async function compareStand(standName, cases) {
+        add('info', '— ' + standName + '/ —');
+        var files = await loadStandFiles(standName, manifest[standName]);
+        KBS.fs.attachRoot(KBS.testFs.createRoot(files));
+        var site = await KBS.fs.readJSON('config/site.json');
+        var globalContent = await KBS.fs.readJSON('content/global.json');
+        var pages = await loadPages();
+        var packed = await KBS.render.loadPartials();
+
+        for (var c = 0; c < cases.length; c++) {
+          var cas = cases[c];
+          var page = null;
+          for (var p = 0; p < pages.length; p++) {
+            if (pages[p].id === cas.id) {
+              page = pages[p];
+              break;
+            }
+          }
+          if (!page) {
+            add('err', '✗ ' + standName + ' / ' + cas.id + ' — Seite fehlt');
+            continue;
+          }
+          if (!(await KBS.fs.exists(cas.expectedPath))) {
+            add('err', '✗ ' + standName + ' / ' + cas.id + ' — erwartet fehlt: ' + cas.expectedPath);
+            continue;
+          }
+          var rendered = await renderPage(page, pages, site, globalContent, packed);
+          var expected = await KBS.fs.readText(cas.expectedPath);
+          var diff = KBS.testHelpers.compareHtml(rendered.html, expected);
+          var badWarn = unexpectedWarnings(rendered.warnings);
+          if (diff) {
+            add(
+              'err',
+              '✗ ' +
+                standName +
+                ' / ' +
+                cas.id +
+                ' — ' +
+                diff.path +
+                '\n' +
+                diff.message
+            );
+          } else if (badWarn.length) {
+            add(
+              'err',
+              '✗ ' +
+                standName +
+                ' / ' +
+                cas.id +
+                ' — unerwartete Warnungen:\n- ' +
+                badWarn.join('\n- ')
+            );
+          } else {
+            var known = (rendered.warnings || []).length;
+            add(
+              'ok',
+              '✓ ' +
+                standName +
+                ' / ' +
+                cas.id +
+                (known ? ' (bekannte Warnungen: ' + known + ')' : '')
+            );
+          }
+        }
+      }
+
+      async function renderOnlyStand(standName) {
+        add('info', '— ' + standName + '/ —');
+        var files = await loadStandFiles(standName, manifest[standName]);
+        KBS.fs.attachRoot(KBS.testFs.createRoot(files));
+        var site = await KBS.fs.readJSON('config/site.json');
+        var globalContent = await KBS.fs.readJSON('content/global.json');
+        var pages = await loadPages();
+        var packed = await KBS.render.loadPartials();
+        var published = pages.filter(function (p) {
+          return p && p.status === 'published';
+        });
+        var errors = [];
+        for (var i = 0; i < published.length; i++) {
+          try {
+            var r = await renderPage(published[i], pages, site, globalContent, packed);
+            var bad = unexpectedWarnings(r.warnings);
+            // beispiel-blog: kein Vergleich; Fehler = Exception. Bekannte Warnungen ok.
+            // Unerwartete Warnungen hier nicht als Rot werten? User: "nur Rendern ohne Fehler"
+            // Interpretiere Fehler als Throw / kaputter Render, nicht Draft-Warnungen.
+            void bad;
+            void r;
+          } catch (err) {
+            errors.push(
+              published[i].id +
+                ': ' +
+                (err && err.message ? err.message : String(err))
+            );
+          }
+        }
+        if (errors.length) {
+          add(
+            'err',
+            '✗ ' +
+              standName +
+              ' — nur Rendern ohne Fehler, kein Vergleich\n' +
+              errors.join('\n')
+          );
+        } else {
+          add(
+            'ok',
+            '✓ ' +
+              standName +
+              ' — nur Rendern ohne Fehler, kein Vergleich (' +
+              published.length +
+              ' veröffentlichte Seiten)'
+          );
+        }
+      }
+
+      var manifest;
+      try {
+        if (location.protocol === 'file:') {
+          add(
+            'err',
+            '✗ Bitte über HTTP öffnen (Werkstatt-Server), nicht per file:// – Fetch auf die Prüfstände sonst blockiert.'
+          );
+          summaryEl.textContent = '1 rot (HTTP nötig).';
+          return;
+        }
+        manifest = await (await fetch('pruefstand-manifest.json')).json();
+        await compareStand('beispiel', [
+          { id: 'start', expectedPath: 'erwartet/index.html' },
+          { id: 'ueber-uns', expectedPath: 'erwartet/ueber-uns/index.html' }
+        ]);
+        await renderOnlyStand('beispiel-blog');
+        await compareStand('beispiel-blog-2', [
+          { id: 'start', expectedPath: 'erwartet/index.html' },
+          { id: 'politik', expectedPath: 'erwartet/politik/index.html' },
+          {
+            id: 'beitrag-1',
+            expectedPath:
+              'erwartet/warum-komplexitaet-kein-grund-zur-resignation-ist/index.html'
+          }
+        ]);
+      } catch (err) {
+        add('err', '✗ Lauf — ' + (err && err.stack ? err.stack : err));
+      }
+
+      summaryEl.textContent =
+        failed === 0
+          ? 'Alle ' + passed + ' Prüfungen grün.'
+          : failed + ' rot, ' + passed + ' grün.';
+    })();
+  </script>
+</body>
+</html>
