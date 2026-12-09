@@ -27,7 +27,8 @@ Details: SPEC Abschnitte 1 und 2.
 | `beispiel/` | fester **Prüfstand** inkl. `erwartet/`; Backend öffnet ihn nur lesend |
 | `spielwiese/` | Ordner für **Handtests** (wie ein echtes Projekt) |
 | `_spike/` | frühe Machbarkeitstests / Spike |
-| `ki/` | Anleitung für die KI (Teil des Pakets; u. a. `SKILL.md`) |
+| `ki/` | Anleitung für die KI (Teil des Pakets; u. a. `SKILL.md`, `vorlagen/`) |
+| `werkzeuge/` | Hilfsskripte (z. B. Paketierung) |
 | `docs/` | Entwicklungsdokumentation (nicht Teil eines Nutzerprojekts) |
 | `docs/reviews/` | Review-Berichte (`review-*.md`) |
 | `SPEC.md` | Vertrag |
@@ -70,13 +71,21 @@ Aus SPEC („Später“ / Abschnitt 10) und Reviews, noch nicht umgesetzt:
 - **Migrationen** (`migrate.js`, `specVersion`)
 - weitere Feldtypen (z. B. `link`, `richtext` – SPEC nennt Platzhalter bis dahin)
 - SEO-Erweiterungen (Sitemap, Open Graph, optionaler SEO-Titel), Weiterleitungen bei Slug-Änderung, Mehrsprachigkeit
-- `PROJEKT.md`, `config/status.json`
-- Paketierung / Release-Schnitt des Cores für Projekte
+- Hilfe-Panel im Backend zum Einrichtungsfortschritt
 
 Bekannte Restthemen aus Reviews nur, soweit nicht bereits behoben: siehe `docs/reviews/review-backend.md` / `docs/reviews/review-backend-claude.md` und neuere Commits.
 
+## Paket erstellen
+
+Ein leeres Nutzerpaket (ohne Tests, Prüfstand und Entwicklungsdokumentation):
+
+```bash
+./werkzeuge/paket-erstellen.sh
+```
+
+Ergebnis: `build/kbs-paket/` (`build/` steht in `.gitignore`). Details und Abgrenzung Repository ↔ Paket: SPEC Abschnitt 3.
+
 ## Nächste Schritte
 
-1. Planung der **KI-Dokumente** (`ki/`, Einstiegstexte)
-2. **Schritt 5** – KI-Prozess und Einrichtungsmodus
-3. Weitere Feldtypen, Migrationen, SEO, Paketierung
+1. **Schritt 5** – Hilfe-Panel / Einrichtungsfortschritt im Backend
+2. Weitere Feldtypen, Migrationen, SEO

@@ -151,6 +151,12 @@ Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklu
 
 `docs/` (inkl. `docs/reviews/`) ist Entwicklungsdokumentation und gehört nicht zu einem Nutzerprojekt. `ki/` ist Anleitung für die KI und Teil des ausgelieferten Pakets. Einstieg für die KI: `ki/SKILL.md` (Kurzverweise: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/kbs.mdc`).
 
+### Repository (Werkstatt) und Nutzerpaket
+
+Das **Git-Repository** ist die Werkstatt: neben dem auslieferbaren Kern liegen hier `tests/`, `beispiel/`, `spielwiese/`, `_spike/`, `docs/`, `werkzeuge/`, Reviews und dieses Entwicklungs-`README.md`.
+
+Das **Nutzerpaket** (erzeugt mit `werkzeuge/paket-erstellen.sh` nach `build/kbs-paket/`) enthält nur, was ein Mensch für die Einrichtung braucht: `admin.html`, `start.html`, `pruefen.html`, `SPEC.md`, `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/`, `core/`, `ki/` sowie leere Projektordner (`_prototype/`, `assets/`, `templates/partials/`, `schemas/`, `content/…`, `static/`, `config/site.json`). Nicht enthalten: Tests, Prüfstand, Spike, Docs, Repository-README, `Editorial-UX-Skill/`, `.git`.
+
 ### config/status.json
 
 Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an und aktualisiert sie nach jeder Station und an jedem Haltepunkt. Feldbedeutung und Beispiel: `ki/vorlagen/status-erklaerung.md`. Kurz:
