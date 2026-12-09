@@ -1,0 +1,36 @@
+{
+  "id": "beitrag-7",
+  "type": "beitrag",
+  "title": "Warum gute Ideen selten laut sind",
+  "slug": "warum-gute-ideen-selten-laut-sind",
+  "description": "Die lautesten Stimmen im Raum haben selten die besten Ideen — eine Beobachtung.",
+  "parent": null,
+  "order": 170,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "kybernetik",
+    "datum": "2026-10-30",
+    "lesezeit": "5 Min",
+    "auszug": "Die lautesten Stimmen im Raum haben selten die besten Ideen — eine Beobachtung.",
+    "absaetze": [
+      {
+        "text": "Die lautesten Stimmen im Raum haben selten die besten Ideen — eine Beobachtung."
+      },
+      {
+        "text": "Arbeit ist mehr als die Summe ihrer Aufgaben. Sie ist auch die Geschichte, die wir uns über sie erzählen – und die wir selten hinterfragen."
+      },
+      {
+        "text": "Vielleicht beginnt Veränderung nicht mit neuen Methoden, sondern mit einer ehrlicheren Beschreibung dessen, was tatsächlich passiert."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Kybernetik"
+      },
+      {
+        "tag": "Reflexion"
+      }
+    ]
+  }
+}

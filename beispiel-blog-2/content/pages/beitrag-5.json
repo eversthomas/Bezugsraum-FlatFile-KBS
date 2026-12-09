@@ -1,0 +1,36 @@
+{
+  "id": "beitrag-5",
+  "type": "beitrag",
+  "title": "Stille als Produktivitätsfaktor",
+  "slug": "stille-als-produktivitaetsfaktor",
+  "description": "Was passiert, wenn ein Team eine Woche lang nicht über Produktivität spricht.",
+  "parent": null,
+  "order": 150,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "politik",
+    "datum": "2026-11-09",
+    "lesezeit": "4 Min",
+    "auszug": "Was passiert, wenn ein Team eine Woche lang nicht über Produktivität spricht.",
+    "absaetze": [
+      {
+        "text": "Was passiert, wenn ein Team eine Woche lang nicht über Produktivität spricht."
+      },
+      {
+        "text": "Gesellschaftliche Prozesse verändern sich oft leiser, als es die Schlagzeilen vermuten lassen. Wer genau hinschaut, erkennt Muster, die sich über Jahre wiederholen – und Momente, in denen sie plötzlich kippen."
+      },
+      {
+        "text": "Diese Beobachtung ist kein Aufruf zum Pessimismus, sondern eine Einladung, genauer hinzusehen, bevor man urteilt."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Politik"
+      },
+      {
+        "tag": "Denkanstoß"
+      }
+    ]
+  }
+}

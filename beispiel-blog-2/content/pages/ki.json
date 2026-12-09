@@ -1,0 +1,15 @@
+{
+  "id": "ki",
+  "type": "kategorie",
+  "title": "KI",
+  "slug": "ki",
+  "description": "Alle Beiträge der Kategorie KI auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 250,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "farbe": "#2F5FFF",
+    "textfarbe": "#1D3FD1"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "type": "ueber",
+  "label": "Über mich",
+  "template": "ueber.html",
+  "creatable": false,
+  "help": "Die Seite, auf der sich der Blog vorstellt. Der Titel der Seite ist die Überschrift.",
+  "groups": [
+    {
+      "label": "Text",
+      "help": "Zitat und zwei Absätze neben dem Porträt.",
+      "fields": [
+        {
+          "id": "ueber_zitat",
+          "type": "textarea",
+          "label": "Zitat",
+          "help": "Kursiver Satz unter der Überschrift, mit Anführungszeichen. Höchstens 160 Zeichen.",
+          "maxLength": 160,
+          "rows": 3
+        },
+        {
+          "id": "ueber_text_1",
+          "type": "textarea",
+          "label": "Erster Absatz",
+          "help": "Höchstens 300 Zeichen.",
+          "maxLength": 300,
+          "rows": 4
+        },
+        {
+          "id": "ueber_text_2",
+          "type": "textarea",
+          "label": "Zweiter Absatz",
+          "help": "Höchstens 300 Zeichen.",
+          "maxLength": 300,
+          "rows": 4
+        }
+      ]
+    },
+    {
+      "label": "Porträt",
+      "help": "Das Bild rechts neben dem Text.",
+      "fields": [
+        {
+          "id": "ueber_bild",
+          "type": "image",
+          "label": "Porträt",
+          "help": "Hochformat (4:5), mindestens 1000 px breit.",
+          "maxWidth": 1400
+        }
+      ]
+    }
+  ]
+}

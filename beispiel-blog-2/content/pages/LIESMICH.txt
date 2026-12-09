@@ -1,0 +1,1 @@
+Eine JSON-Datei pro Seite. Die KI befüllt sie nur bei der Erstbefüllung; danach pflegt die Redaktion.

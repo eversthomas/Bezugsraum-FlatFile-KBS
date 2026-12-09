@@ -1,0 +1,1 @@
+Baupläne der Seitentypen (JSON) und _global.json. Die KI legt Seitentypen bei der Einrichtung an.

@@ -1,0 +1,105 @@
+{
+  "type": "beitrag",
+  "label": "Beitrag",
+  "template": "beitrag.html",
+  "creatable": true,
+  "help": "Ein einzelner Blogbeitrag. Der Titel der Seite ist zugleich die Überschrift.",
+  "groups": [
+    {
+      "label": "Kopfzeile",
+      "help": "Kategorie, Datum und Lesezeit unter der Überschrift.",
+      "fields": [
+        {
+          "id": "kategorie",
+          "type": "reference",
+          "label": "Kategorie",
+          "help": "Welche Kategorie-Seite gehört zu diesem Beitrag?",
+          "targetType": "kategorie",
+          "required": true
+        },
+        {
+          "id": "datum",
+          "type": "date",
+          "label": "Datum",
+          "help": "Erscheinungsdatum; steuert die Reihenfolge in Listen.",
+          "required": true
+        },
+        {
+          "id": "lesezeit",
+          "type": "select",
+          "label": "Lesezeit",
+          "help": "Erscheint hinter dem Datum.",
+          "options": ["3 Min", "4 Min", "5 Min", "6 Min", "7 Min", "8 Min", "10 Min"],
+          "required": true
+        }
+      ]
+    },
+    {
+      "label": "Beitragsbild und Auszug",
+      "help": "Der breite Bereich unter der Überschrift.",
+      "fields": [
+        {
+          "id": "beitragsbild",
+          "type": "image",
+          "label": "Beitragsbild",
+          "help": "Breites Bild (21:9), mindestens 1600 px breit. Ohne Bild erscheint eine Farbfläche mit dem Auszug.",
+          "maxWidth": 2000
+        },
+        {
+          "id": "auszug",
+          "type": "textarea",
+          "label": "Auszug",
+          "help": "Ein Satz, der ohne Bild groß auf der Farbfläche steht und auf den Karten erscheint. Höchstens 160 Zeichen.",
+          "maxLength": 160,
+          "rows": 3,
+          "required": true
+        }
+      ]
+    },
+    {
+      "label": "Text",
+      "help": "Der Beitragstext und die Stichwörter darunter.",
+      "fields": [
+        {
+          "id": "absaetze",
+          "type": "repeater",
+          "label": "Absätze",
+          "help": "Jeder Eintrag ist ein Absatz.",
+          "itemName": "Absatz",
+          "itemLabel": "text",
+          "min": 1,
+          "max": 60,
+          "fields": [
+            {
+              "id": "text",
+              "type": "textarea",
+              "label": "Text",
+              "help": "Ein Absatz.",
+              "rows": 6,
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "tags",
+          "type": "repeater",
+          "label": "Stichwörter",
+          "help": "Kleine Marken unter dem Text.",
+          "itemName": "Stichwort",
+          "itemLabel": "tag",
+          "min": 0,
+          "max": 8,
+          "fields": [
+            {
+              "id": "tag",
+              "type": "text",
+              "label": "Stichwort",
+              "maxLength": 24,
+              "required": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

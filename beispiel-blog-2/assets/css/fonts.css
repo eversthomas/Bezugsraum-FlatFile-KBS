@@ -1,0 +1,16 @@
+/* Schrift Urbanist (SIL Open Font License), lokal eingebunden – kein Abruf bei Google.
+   Enthalten: lateinischer Zeichensatz, variabel 400–800 sowie Kursiv 500–600. */
+@font-face {
+  font-family: 'Urbanist';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(../fonts/urbanist-latin.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Urbanist';
+  font-style: italic;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url(../fonts/urbanist-italic-latin.woff2) format('woff2');
+}

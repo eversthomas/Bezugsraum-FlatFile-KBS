@@ -1,0 +1,15 @@
+{
+  "id": "kybernetik",
+  "type": "kategorie",
+  "title": "Kybernetik",
+  "slug": "kybernetik",
+  "description": "Alle Beiträge der Kategorie Kybernetik auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 240,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "farbe": "#0E9E63",
+    "textfarbe": "#0A7A4C"
+  }
+}

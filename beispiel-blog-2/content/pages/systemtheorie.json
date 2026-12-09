@@ -1,0 +1,15 @@
+{
+  "id": "systemtheorie",
+  "type": "kategorie",
+  "title": "Systemtheorie",
+  "slug": "systemtheorie",
+  "description": "Alle Beiträge der Kategorie Systemtheorie auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 230,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "farbe": "#E8392A",
+    "textfarbe": "#B82A1F"
+  }
+}

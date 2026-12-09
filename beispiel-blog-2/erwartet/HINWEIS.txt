@@ -1,0 +1,2 @@
+Soll-HTML für Renderer-Vergleich (Paket 3): Start, Kategorie Politik, Beitrag 1.
+beispiel-blog/ bleibt der Stand vor Paket 3.

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="de"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>interaktionen</title>
+<link rel="stylesheet" href="assets/css/fonts.css">
+<link rel="stylesheet" href="assets/css/site.css">
+<meta name="description" content="Kurze, klare Beiträge über das, was Organisationen und Menschen wirklich bewegt — ohne Lärm, ohne Floskeln, ne?"></head>
+<body>
+<div style="font-family:'Urbanist',sans-serif;background:#ffffff;color:#141414;min-height:100vh;display:flex;flex-direction:column;">
+
+  <header class="kbs-header" style="position:sticky;top:0;z-index:40;background:#ffffff;border-bottom:1px solid #ececec;">
+  <a href="#inhalt" class="kbs-skip">Zum Inhalt springen</a>
+  <div style="max-width:1800px;margin:0 auto;padding:22px clamp(20px,5vw,64px);display:flex;align-items:center;justify-content:space-between;gap:24px;">
+    <a href="./" style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+      <div style="display:flex;flex-direction:column;gap:3px;">
+        <span style="display:block;width:7px;height:7px;background:#2F5FFF;"></span>
+        <span style="display:block;width:7px;height:7px;background:#E8392A;"></span>
+        <span style="display:block;width:7px;height:7px;background:#0E9E63;"></span>
+      </div>
+      <span style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">interaktionen</span>
+    </a>
+
+    <nav class="kbs-nav-desktop" style="display:flex;align-items:center;gap:36px;position:relative;">
+      <a href="./" style="font-size:15px;font-weight:600;cursor:pointer;">Start</a>
+      <div style="position:relative;">
+        <a href="#" class="kbs-catmenu-toggle" style="font-size:15px;font-weight:600;cursor:pointer;">Kategorien</a>
+        <div class="kbs-catmenu" style="display:none;position:absolute;top:28px;left:0;background:#fff;border:1px solid #ececec;box-shadow:0 12px 32px rgba(0,0,0,0.08);min-width:200px;padding:8px 0;flex-direction:column;">
+            <a href="politik/" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+              <span style="width:7px;height:7px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+              Politik
+            </a>
+            <a href="systemtheorie/" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+              <span style="width:7px;height:7px;border-radius:50%;background:#E8392A;display:inline-block;"></span>
+              Systemtheorie
+            </a>
+            <a href="kybernetik/" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+              <span style="width:7px;height:7px;border-radius:50%;background:#0E9E63;display:inline-block;"></span>
+              Kybernetik
+            </a>
+            <a href="ki/" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+              <span style="width:7px;height:7px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+              KI
+            </a>
+        </div>
+      </div>
+      <a href="ueber-mich/" style="font-size:15px;font-weight:600;cursor:pointer;">Über mich</a>
+    </nav>
+
+    <div class="kbs-hamburger" style="display:none;align-items:center;gap:18px;">
+      <a href="#" class="kbs-menu-toggle" aria-label="Menü öffnen" style="cursor:pointer;display:flex;flex-direction:column;gap:5px;">
+        <span style="width:22px;height:2px;background:#141414;"></span>
+        <span style="width:22px;height:2px;background:#141414;"></span>
+        <span style="width:22px;height:2px;background:#141414;"></span>
+      </a>
+    </div>
+  </div>
+
+  <div class="kbs-overlay" style="display:none;position:fixed;inset:0;background:#fff;z-index:50;flex-direction:column;padding:28px clamp(20px,6vw,48px);">
+    <div style="display:flex;justify-content:flex-end;">
+      <a href="#" class="kbs-menu-toggle" aria-label="Menü schließen" style="cursor:pointer;font-size:28px;line-height:1;">×</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:28px;margin-top:40px;">
+      <a href="./" style="font-size:32px;font-weight:700;cursor:pointer;">Start</a>
+      <a href="ueber-mich/" style="font-size:32px;font-weight:700;cursor:pointer;">Über mich</a>
+      <div style="height:1px;background:#ececec;margin:4px 0;"></div>
+      <a href="politik/" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+        Politik
+      </a>
+      <a href="systemtheorie/" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#E8392A;display:inline-block;"></span>
+        Systemtheorie
+      </a>
+      <a href="kybernetik/" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#0E9E63;display:inline-block;"></span>
+        Kybernetik
+      </a>
+      <a href="ki/" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+        <span style="width:8px;height:8px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+        KI
+      </a>
+    </div>
+  </div>
+</header>
+
+
+  <main id="inhalt" style="flex:1;">
+    <div style="max-width:1800px;margin:0 auto;padding:0 clamp(20px,5vw,64px);">
+
+      <section style="padding:clamp(48px,9vw,120px) 0 clamp(40px,6vw,72px);max-width:880px;">
+        <h1 style="font-size:clamp(38px,5.6vw,68px);line-height:1.05;font-weight:800;letter-spacing:-0.02em;margin:0 0 20px;">Gedanken zu Gesellschaft,<br>Innovation &amp; Arbeit, sowie KI</h1>
+        <p style="font-size:clamp(16px,1.6vw,19px);line-height:1.6;color:#5a5a5a;margin:0;max-width:560px;">Kurze, klare Beiträge über das, was Organisationen und Menschen wirklich bewegt — ohne Lärm, ohne Floskeln.</p>
+      </section>
+
+      <section class="kbs-featured" style="display:grid;grid-template-columns:1.5fr 1fr;gap:clamp(20px,3vw,40px);padding-bottom:clamp(56px,7vw,96px);border-bottom:1px solid #ececec;">
+        <div>
+          <a href="warum-komplexitaet-kein-grund-zur-resignation-ist/" style="display:block;">
+            <div style="width:100%;aspect-ratio:16/10;position:relative;overflow:hidden;margin-bottom:22px;">
+              <div style="width:100%;height:100%;background:#2F5FFF;display:flex;align-items:flex-end;padding:28px;">
+                <span class="kbs-initial kbs-initial-lg" style="color:rgba(255,255,255,0.35);font-size:96px;font-weight:800;line-height:1;">Politik</span>
+              </div>
+              
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+              <span style="width:7px;height:7px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+              <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1D3FD1;">Politik</span>
+            </div>
+            <h2 style="font-size:clamp(26px,3vw,38px);font-weight:700;line-height:1.15;letter-spacing:-0.01em;margin:0 0 12px;">Warum Komplexität kein Grund zur Resignation ist</h2>
+            <p style="font-size:16px;line-height:1.6;color:#5a5a5a;margin:0 0 14px;max-width:560px;">Komplexe Systeme lassen sich nicht vereinfachen, aber man kann lernen, mit ihnen zu denken.</p>
+            <span style="font-size:13px;color:#9a9a9a;"><time datetime="2026-11-28">28. Nov 2026</time> · <span>7 Min</span></span>
+          </a>
+        </div>
+
+        <div style="display:flex;flex-direction:column;">
+          <a href="das-ende-der-selbstoptimierung/" style="display:flex;gap:18px;padding:20px 0;border-top:1px solid #ececec;">
+            <div style="width:110px;height:84px;flex:none;overflow:hidden;position:relative;">
+              <div style="width:100%;height:100%;background:#E8392A;"></div>
+              
+            </div>
+            <div style="min-width:0;">
+              <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(184, 42, 31);">Systemtheorie</span>
+              <h3 style="font-size:17px;font-weight:700;line-height:1.3;margin:6px 0 6px;">Das Ende der Selbstoptimierung</h3>
+              <span style="font-size:12px;color:#9a9a9a;">5 Min</span>
+            </div>
+          </a>
+          <a href="arbeit-die-sich-nicht-nach-arbeit-anfuehlt/" style="display:flex;gap:18px;padding:20px 0;border-top:1px solid #ececec;">
+            <div style="width:110px;height:84px;flex:none;overflow:hidden;position:relative;">
+              <div style="width: 100%; height: 100%; background: rgb(14, 158, 99);"></div>
+              
+            </div>
+            <div style="min-width:0;">
+              <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(10, 122, 76);">Kybernetik</span>
+              <h3 style="font-size:17px;font-weight:700;line-height:1.3;margin:6px 0 6px;">Arbeit, die sich nicht nach Arbeit anfühlt</h3>
+              <span style="font-size:12px;color:#9a9a9a;">6 Min</span>
+            </div>
+          </a>
+          <a href="wie-organisationen-lernen-loszulassen/" style="display:flex;gap:18px;padding:20px 0;border-top:1px solid #ececec;">
+            <div style="width:110px;height:84px;flex:none;overflow:hidden;position:relative;">
+              <div style="width: 100%; height: 100%; background: rgb(47, 95, 255);"></div>
+              
+            </div>
+            <div style="min-width:0;">
+              <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(29, 63, 209);">KI</span>
+              <h3 style="font-size:17px;font-weight:700;line-height:1.3;margin:6px 0 6px;">Wie Organisationen lernen, loszulassen</h3>
+              <span style="font-size:12px;color:#9a9a9a;">8 Min</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <section style="padding:clamp(48px,7vw,80px) 0;">
+        <h2 style="font-size:22px;font-weight:800;margin:0 0 32px;">Weitere Artikel</h2>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:clamp(28px,3vw,44px);">
+          <a href="stille-als-produktivitaetsfaktor/" style="display:block;">
+            <div style="width:100%;aspect-ratio:4/3;position:relative;overflow:hidden;margin-bottom:16px;">
+              <div style="width:100%;height:100%;background:#2F5FFF;display:flex;align-items:flex-end;padding:18px;">
+                <span class="kbs-initial kbs-initial-sm" style="color:rgba(255,255,255,0.35);font-size:52px;font-weight:800;line-height:1;">Politik</span>
+              </div>
+              
+            </div>
+            <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1D3FD1;">Politik</span>
+            <h3 style="font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 8px;">Stille als Produktivitätsfaktor</h3>
+            <p style="font-size:14px;line-height:1.55;color:#6b6b6b;margin:0 0 10px;">Was passiert, wenn ein Team eine Woche lang nicht über Produktivität spricht.</p>
+            <span style="font-size:12px;color:#9a9a9a;"><time datetime="2026-11-09">9. Nov 2026</time> · <span>4 Min</span></span>
+          </a>
+          <a href="die-illusion-der-kontrolle-in-teams/" style="display:block;">
+            <div style="width:100%;aspect-ratio:4/3;position:relative;overflow:hidden;margin-bottom:16px;">
+              <div style="width: 100%; height: 100%; background: rgb(232, 57, 42); display: flex; align-items: flex-end; padding: 18px;">
+                <span class="kbs-initial kbs-initial-sm" style="color:rgba(255,255,255,0.35);font-size:52px;font-weight:800;line-height:1;">Systemtheorie</span>
+              </div>
+              
+            </div>
+            <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(184, 42, 31);">Systemtheorie</span>
+            <h3 style="font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 8px;">Die Illusion der Kontrolle in Teams</h3>
+            <p style="font-size:14px;line-height:1.55;color:#6b6b6b;margin:0 0 10px;">Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.</p>
+            <span style="font-size:12px;color:#9a9a9a;"><time datetime="2026-11-05">5. Nov 2026</time> · <span>6 Min</span></span>
+          </a>
+          <a href="warum-gute-ideen-selten-laut-sind/" style="display:block;">
+            <div style="width:100%;aspect-ratio:4/3;position:relative;overflow:hidden;margin-bottom:16px;">
+              <div style="width: 100%; height: 100%; background: rgb(14, 158, 99); display: flex; align-items: flex-end; padding: 18px;">
+                <span class="kbs-initial kbs-initial-sm" style="color:rgba(255,255,255,0.35);font-size:52px;font-weight:800;line-height:1;">Kybernetik</span>
+              </div>
+              
+            </div>
+            <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: rgb(10, 122, 76);">Kybernetik</span>
+            <h3 style="font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 8px;">Warum gute Ideen selten laut sind</h3>
+            <p style="font-size:14px;line-height:1.55;color:#6b6b6b;margin:0 0 10px;">Die lautesten Stimmen im Raum haben selten die besten Ideen — eine Beobachtung.</p>
+            <span style="font-size:12px;color:#9a9a9a;"><time datetime="2026-10-30">30. Okt 2026</time> · <span>5 Min</span></span>
+          </a>
+          <a href="zwischen-effizienz-und-sinn/" style="display:block;">
+            <div style="width:100%;aspect-ratio:4/3;position:relative;overflow:hidden;margin-bottom:16px;">
+              <div style="width:100%;height:100%;background:#2F5FFF;display:flex;align-items:flex-end;padding:18px;">
+                <span class="kbs-initial kbs-initial-sm" style="color:rgba(255,255,255,0.35);font-size:52px;font-weight:800;line-height:1;">KI</span>
+              </div>
+              
+            </div>
+            <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1D3FD1;">KI</span>
+            <h3 style="font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 8px;">Zwischen Effizienz und Sinn</h3>
+            <p style="font-size:14px;line-height:1.55;color:#6b6b6b;margin:0 0 10px;">Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.</p>
+            <span style="font-size:12px;color:#9a9a9a;"><time datetime="2026-10-24">24. Okt 2026</time> · <span>7 Min</span></span>
+          </a>
+          <a href="was-wir-von-umwegen-lernen/" style="display:block;">
+            <div style="width:100%;aspect-ratio:4/3;position:relative;overflow:hidden;margin-bottom:16px;">
+              <div style="width:100%;height:100%;background:#2F5FFF;display:flex;align-items:flex-end;padding:18px;">
+                <span class="kbs-initial kbs-initial-sm" style="color:rgba(255,255,255,0.35);font-size:52px;font-weight:800;line-height:1;">Politik</span>
+              </div>
+              
+            </div>
+            <span style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1D3FD1;">Politik</span>
+            <h3 style="font-size:19px;font-weight:700;line-height:1.3;margin:8px 0 8px;">Was wir von Umwegen lernen</h3>
+            <p style="font-size:14px;line-height:1.55;color:#6b6b6b;margin:0 0 10px;">Der direkteste Weg ist selten der, der am meisten über uns verrät.</p>
+            <span style="font-size:12px;color:#9a9a9a;"><time datetime="2026-10-18">18. Okt 2026</time> · <span>5 Min</span></span>
+          </a>
+        </div>
+      </section>
+    </div>
+
+  </main>
+
+  <footer style="border-top:1px solid #ececec;margin-top:auto;">
+  <div class="kbs-footer-grid" style="max-width:1800px;margin:0 auto;padding:clamp(40px,6vw,64px) clamp(20px,5vw,64px) 32px;display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:40px;">
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <span style="display:block;width:6px;height:6px;background:#2F5FFF;"></span>
+          <span style="display:block;width:6px;height:6px;background:#E8392A;"></span>
+          <span style="display:block;width:6px;height:6px;background:#0E9E63;"></span>
+        </div>
+        <span style="font-size:18px;font-weight:800;">interaktionen</span>
+      </div>
+      <p style="font-size:14px;color:#9a9a9a;margin:0;max-width:280px;line-height:1.6;">Kurze, klare Beiträge über Gesellschaft, Innovation und Arbeit.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9a9a9a;margin-bottom:6px;">Kategorien</span>
+        <a href="politik/" style="font-size:14px;font-weight:600;cursor:pointer;">Politik</a>
+        <a href="systemtheorie/" style="font-size:14px;font-weight:600;cursor:pointer;">Systemtheorie</a>
+        <a href="kybernetik/" style="font-size:14px;font-weight:600;cursor:pointer;">Kybernetik</a>
+        <a href="ki/" style="font-size:14px;font-weight:600;cursor:pointer;">KI</a>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9a9a9a;margin-bottom:6px;">Mehr</span>
+      <a href="ueber-mich/" style="font-size:14px;font-weight:600;cursor:pointer;">Über mich</a>
+    </div>
+  </div>
+  <div style="max-width:1800px;margin:0 auto;padding:20px clamp(20px,5vw,64px);border-top:1px solid #ececec;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+    <span style="font-size:13px;color:#9a9a9a;">© 2026 interaktionen</span>
+    <div style="display:flex;gap:20px;">
+      
+      
+    </div>
+  </div>
+</footer>
+
+
+</div>
+<script src="assets/js/site.js"></script>
+
+
+</body></html>

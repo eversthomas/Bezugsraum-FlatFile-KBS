@@ -1,0 +1,15 @@
+{
+  "id": "start",
+  "type": "start",
+  "title": "Interaktionen",
+  "slug": "index",
+  "description": "Kurze, klare Beiträge über das, was Organisationen und Menschen wirklich bewegt — ohne Lärm, ohne Floskeln, ne?",
+  "parent": null,
+  "order": 10,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "hero_headline": "Gedanken zu Gesellschaft,\nInnovation & Arbeit, sowie KI",
+    "hero_intro": "Kurze, klare Beiträge über das, was Organisationen und Menschen wirklich bewegt — ohne Lärm, ohne Floskeln."
+  }
+}

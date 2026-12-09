@@ -1,0 +1,28 @@
+{
+  "label": "Globale Inhalte",
+  "groups": [
+    {
+      "label": "Fußzeile",
+      "help": "Erscheint unten auf jeder Seite.",
+      "fields": [
+        {
+          "id": "footer_text",
+          "type": "textarea",
+          "label": "Satz unter der Marke",
+          "help": "Kurze Beschreibung des Blogs, höchstens 100 Zeichen.",
+          "maxLength": 100,
+          "rows": 2,
+          "required": true
+        },
+        {
+          "id": "footer_copyright",
+          "type": "text",
+          "label": "Copyright-Zeile",
+          "help": "Zum Beispiel „© 2026 interaktionen“.",
+          "maxLength": 60,
+          "required": true
+        }
+      ]
+    }
+  ]
+}

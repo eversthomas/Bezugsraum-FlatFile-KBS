@@ -1,0 +1,15 @@
+{
+  "id": "politik",
+  "type": "kategorie",
+  "title": "Politik",
+  "slug": "politik",
+  "description": "Alle Beiträge der Kategorie Politik auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 220,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "farbe": "#2F5FFF",
+    "textfarbe": "#1D3FD1"
+  }
+}

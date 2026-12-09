@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>interaktionen</title>
+<link rel="stylesheet" href="../assets/css/fonts.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+</head>
+<body>
+<div style="font-family:'Urbanist',sans-serif;background:#ffffff;color:#141414;min-height:100vh;display:flex;flex-direction:column;">
+
+  <header data-partial="header" class="kbs-header" style="position:sticky;top:0;z-index:40;background:#ffffff;border-bottom:1px solid #ececec;">
+    <a href="#inhalt" class="kbs-skip">Zum Inhalt springen</a>
+    <div style="max-width:1800px;margin:0 auto;padding:22px clamp(20px,5vw,64px);display:flex;align-items:center;justify-content:space-between;gap:24px;">
+      <a href="#" data-attr="href:home" style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <div style="display:flex;flex-direction:column;gap:3px;">
+          <span style="display:block;width:7px;height:7px;background:#2F5FFF;"></span>
+          <span style="display:block;width:7px;height:7px;background:#E8392A;"></span>
+          <span style="display:block;width:7px;height:7px;background:#0E9E63;"></span>
+        </div>
+        <span data-field="site.name" style="font-size:22px;font-weight:800;letter-spacing:-0.02em;">interaktionen</span>
+      </a>
+
+      <nav class="kbs-nav-desktop" style="display:flex;align-items:center;gap:36px;position:relative;">
+        <a href="#" data-link="index" style="font-size:15px;font-weight:600;cursor:pointer;">Start</a>
+        <div style="position:relative;">
+          <a href="#" class="kbs-catmenu-toggle" style="font-size:15px;font-weight:600;cursor:pointer;">Kategorien</a>
+          <div class="kbs-catmenu" style="display:none;position:absolute;top:28px;left:0;background:#fff;border:1px solid #ececec;box-shadow:0 12px 32px rgba(0,0,0,0.08);min-width:200px;padding:8px 0;flex-direction:column;">
+              <a href="#" data-link="politik" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+                <span style="width:7px;height:7px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+                Politik
+              </a>
+              <a href="#" data-link="systemtheorie" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+                <span style="width:7px;height:7px;border-radius:50%;background:#E8392A;display:inline-block;"></span>
+                Systemtheorie
+              </a>
+              <a href="#" data-link="kybernetik" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+                <span style="width:7px;height:7px;border-radius:50%;background:#0E9E63;display:inline-block;"></span>
+                Kybernetik
+              </a>
+              <a href="#" data-link="ki" style="display:flex;align-items:center;gap:10px;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;">
+                <span style="width:7px;height:7px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+                KI
+              </a>
+          </div>
+        </div>
+        <a href="#" data-link="ueber-mich" style="font-size:15px;font-weight:600;cursor:pointer;">Über mich</a>
+      </nav>
+
+      <div class="kbs-hamburger" style="display:none;align-items:center;gap:18px;">
+        <a href="#" class="kbs-menu-toggle" aria-label="Menü öffnen" style="cursor:pointer;display:flex;flex-direction:column;gap:5px;">
+          <span style="width:22px;height:2px;background:#141414;"></span>
+          <span style="width:22px;height:2px;background:#141414;"></span>
+          <span style="width:22px;height:2px;background:#141414;"></span>
+        </a>
+      </div>
+    </div>
+
+    <div class="kbs-overlay" style="display:none;position:fixed;inset:0;background:#fff;z-index:50;flex-direction:column;padding:28px clamp(20px,6vw,48px);">
+      <div style="display:flex;justify-content:flex-end;">
+        <a href="#" class="kbs-menu-toggle" aria-label="Menü schließen" style="cursor:pointer;font-size:28px;line-height:1;">&times;</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:28px;margin-top:40px;">
+        <a href="#" data-link="index" style="font-size:32px;font-weight:700;cursor:pointer;">Start</a>
+        <a href="#" data-link="ueber-mich" style="font-size:32px;font-weight:700;cursor:pointer;">Über mich</a>
+        <div style="height:1px;background:#ececec;margin:4px 0;"></div>
+        <a href="#" data-link="politik" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+          <span style="width:8px;height:8px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+          Politik
+        </a>
+        <a href="#" data-link="systemtheorie" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+          <span style="width:8px;height:8px;border-radius:50%;background:#E8392A;display:inline-block;"></span>
+          Systemtheorie
+        </a>
+        <a href="#" data-link="kybernetik" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+          <span style="width:8px;height:8px;border-radius:50%;background:#0E9E63;display:inline-block;"></span>
+          Kybernetik
+        </a>
+        <a href="#" data-link="ki" style="display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;cursor:pointer;">
+          <span style="width:8px;height:8px;border-radius:50%;background:#2F5FFF;display:inline-block;"></span>
+          KI
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="inhalt" style="flex:1;">
+    <div style="max-width:880px;margin:0 auto;padding:clamp(40px,7vw,80px) clamp(20px,5vw,64px) clamp(60px,8vw,100px);">
+      <h1 data-field="page.title" style="font-size:clamp(32px,4.4vw,52px);font-weight:800;letter-spacing:-0.02em;margin:0 0 32px;">Impressum</h1>
+      <div data-if="absaetze" data-repeat="absaetze">
+        <p data-field="text" style="font-size:18px;line-height:1.75;color:#262626;margin:0 0 24px;">Hier steht der Text der Seite.</p>
+      </div>
+    </div>
+
+  </main>
+
+  <footer data-partial="footer" style="border-top:1px solid #ececec;margin-top:auto;">
+    <div class="kbs-footer-grid" style="max-width:1800px;margin:0 auto;padding:clamp(40px,6vw,64px) clamp(20px,5vw,64px) 32px;display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:40px;">
+      <div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <span style="display:block;width:6px;height:6px;background:#2F5FFF;"></span>
+            <span style="display:block;width:6px;height:6px;background:#E8392A;"></span>
+            <span style="display:block;width:6px;height:6px;background:#0E9E63;"></span>
+          </div>
+          <span data-field="site.name" style="font-size:18px;font-weight:800;">interaktionen</span>
+        </div>
+        <p data-field="global.footer_text" style="font-size:14px;color:#9a9a9a;margin:0;max-width:280px;line-height:1.6;">Kurze, klare Beiträge über Gesellschaft, Innovation und Arbeit.</p>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9a9a9a;margin-bottom:6px;">Kategorien</span>
+          <a href="#" data-link="politik" style="font-size:14px;font-weight:600;cursor:pointer;">Politik</a>
+          <a href="#" data-link="systemtheorie" style="font-size:14px;font-weight:600;cursor:pointer;">Systemtheorie</a>
+          <a href="#" data-link="kybernetik" style="font-size:14px;font-weight:600;cursor:pointer;">Kybernetik</a>
+          <a href="#" data-link="ki" style="font-size:14px;font-weight:600;cursor:pointer;">KI</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <span style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#9a9a9a;margin-bottom:6px;">Mehr</span>
+        <a href="#" data-link="ueber-mich" style="font-size:14px;font-weight:600;cursor:pointer;">Über mich</a>
+      </div>
+    </div>
+    <div style="max-width:1800px;margin:0 auto;padding:20px clamp(20px,5vw,64px);border-top:1px solid #ececec;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <span data-field="global.footer_copyright" style="font-size:13px;color:#9a9a9a;">© 2026 interaktionen</span>
+      <div style="display:flex;gap:20px;">
+        <a href="#" data-link="impressum" style="font-size:13px;color:#9a9a9a;">Impressum</a>
+        <a href="#" data-link="datenschutz" style="font-size:13px;color:#9a9a9a;">Datenschutz</a>
+      </div>
+    </div>
+  </footer>
+
+</div>
+<script src="../assets/js/site.js"></script>
+</body>
+</html>

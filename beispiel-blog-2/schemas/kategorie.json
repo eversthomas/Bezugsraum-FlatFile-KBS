@@ -1,0 +1,29 @@
+{
+  "type": "kategorie",
+  "label": "Kategorie",
+  "template": "kategorie.html",
+  "creatable": true,
+  "help": "Eine Themenseite. Beiträge werden über data-repeat=\"pages\" gelistet.",
+  "groups": [
+    {
+      "label": "Darstellung",
+      "help": "Farben für Marke und Karten ohne Bild.",
+      "fields": [
+        {
+          "id": "farbe",
+          "type": "color",
+          "label": "Farbe",
+          "help": "Hintergrund der Kategorie-Marke.",
+          "required": true
+        },
+        {
+          "id": "textfarbe",
+          "type": "color",
+          "label": "Textfarbe",
+          "help": "Etwas dunkler als die Farbe, für den Kategorienamen.",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

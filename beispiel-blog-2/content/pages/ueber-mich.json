@@ -1,0 +1,16 @@
+{
+  "id": "ueber-mich",
+  "type": "ueber",
+  "title": "Über diesen Blog",
+  "slug": "ueber-mich",
+  "description": "interaktionen ist ein Ort für kurze, klar geschriebene Beiträge über Gesellschaft, Innovation und Arbeit.",
+  "parent": null,
+  "order": 20,
+  "inMenu": true,
+  "status": "published",
+  "fields": {
+    "ueber_zitat": "„Kurze Texte, die lieber eine Frage gut stellen als eine Antwort laut behaupten.“",
+    "ueber_text_1": "interaktionen ist ein Ort für kurze, klar geschriebene Beiträge über Gesellschaft, Innovation und Arbeit — ohne Buzzwords, ohne Aufregung.",
+    "ueber_text_2": "Jeder Beitrag folgt derselben Idee: lieber selten und durchdacht schreiben als viel und beliebig."
+  }
+}

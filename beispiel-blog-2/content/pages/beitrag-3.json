@@ -1,0 +1,36 @@
+{
+  "id": "beitrag-3",
+  "type": "beitrag",
+  "title": "Arbeit, die sich nicht nach Arbeit anfühlt",
+  "slug": "arbeit-die-sich-nicht-nach-arbeit-anfuehlt",
+  "description": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen.",
+  "parent": null,
+  "order": 130,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "kybernetik",
+    "datum": "2026-11-19",
+    "lesezeit": "6 Min",
+    "auszug": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen.",
+    "absaetze": [
+      {
+        "text": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen."
+      },
+      {
+        "text": "Arbeit ist mehr als die Summe ihrer Aufgaben. Sie ist auch die Geschichte, die wir uns über sie erzählen – und die wir selten hinterfragen."
+      },
+      {
+        "text": "Vielleicht beginnt Veränderung nicht mit neuen Methoden, sondern mit einer ehrlicheren Beschreibung dessen, was tatsächlich passiert."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Kybernetik"
+      },
+      {
+        "tag": "Beobachtung"
+      }
+    ]
+  }
+}

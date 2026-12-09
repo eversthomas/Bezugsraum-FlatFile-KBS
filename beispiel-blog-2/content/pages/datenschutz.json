@@ -1,0 +1,18 @@
+{
+  "id": "datenschutz",
+  "type": "unterseite",
+  "title": "Datenschutz",
+  "slug": "datenschutz",
+  "description": "Datenschutzerklärung von interaktionen (Entwurf, Text folgt im Backend).",
+  "parent": null,
+  "order": 910,
+  "inMenu": false,
+  "status": "draft",
+  "fields": {
+    "absaetze": [
+      {
+        "text": "Dieser Text wird im Backend ergänzt."
+      }
+    ]
+  }
+}

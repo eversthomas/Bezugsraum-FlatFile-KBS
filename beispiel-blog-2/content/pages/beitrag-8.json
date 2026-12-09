@@ -1,0 +1,36 @@
+{
+  "id": "beitrag-8",
+  "type": "beitrag",
+  "title": "Zwischen Effizienz und Sinn",
+  "slug": "zwischen-effizienz-und-sinn",
+  "description": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.",
+  "parent": null,
+  "order": 180,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "ki",
+    "datum": "2026-10-24",
+    "lesezeit": "7 Min",
+    "auszug": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.",
+    "absaetze": [
+      {
+        "text": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen."
+      },
+      {
+        "text": "Digitalisierung wird oft als technisches Projekt verstanden, ist aber vor allem eine kulturelle Verschiebung. Werkzeuge ändern sich schnell, Gewohnheiten langsamer."
+      },
+      {
+        "text": "Der Unterschied zwischen Tool und Transformation liegt meist nicht im Code, sondern in der Haltung dahinter."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "KI"
+      },
+      {
+        "tag": "Ausblick"
+      }
+    ]
+  }
+}

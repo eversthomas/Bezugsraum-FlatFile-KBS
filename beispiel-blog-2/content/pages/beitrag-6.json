@@ -1,0 +1,36 @@
+{
+  "id": "beitrag-6",
+  "type": "beitrag",
+  "title": "Die Illusion der Kontrolle in Teams",
+  "slug": "die-illusion-der-kontrolle-in-teams",
+  "description": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",
+  "parent": null,
+  "order": 160,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "systemtheorie",
+    "datum": "2026-11-05",
+    "lesezeit": "6 Min",
+    "auszug": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",
+    "absaetze": [
+      {
+        "text": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält."
+      },
+      {
+        "text": "Innovation wird oft mit Geschwindigkeit verwechselt. Dabei entsteht das Neue selten im Sprint, sondern im geduldigen Umgang mit dem, was bereits da ist."
+      },
+      {
+        "text": "Die interessantesten Durchbrüche passieren dort, wo niemand hinschaut – abseits der Bühne."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Systemtheorie"
+      },
+      {
+        "tag": "Einblick"
+      }
+    ]
+  }
+}

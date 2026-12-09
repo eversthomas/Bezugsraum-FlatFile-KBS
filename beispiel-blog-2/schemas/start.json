@@ -1,0 +1,32 @@
+{
+  "type": "start",
+  "label": "Startseite",
+  "template": "start.html",
+  "creatable": false,
+  "help": "Die erste Seite. Beitragslisten kommen aus den Beitragsseiten.",
+  "groups": [
+    {
+      "label": "Oberer Bereich",
+      "help": "Überschrift und Einleitung ganz oben auf der Startseite.",
+      "fields": [
+        {
+          "id": "hero_headline",
+          "type": "textarea",
+          "label": "Große Überschrift oben",
+          "help": "Erscheint groß ganz oben. Höchstens 100 Zeichen.",
+          "maxLength": 100,
+          "rows": 2,
+          "required": true
+        },
+        {
+          "id": "hero_intro",
+          "type": "textarea",
+          "label": "Einleitungstext",
+          "help": "Ein bis zwei Sätze unter der Überschrift, höchstens 200 Zeichen.",
+          "maxLength": 200,
+          "rows": 3
+        }
+      ]
+    }
+  ]
+}
