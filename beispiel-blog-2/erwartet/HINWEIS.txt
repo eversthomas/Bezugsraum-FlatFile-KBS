@@ -1,2 +1,5 @@
-Soll-HTML für Renderer-Vergleich (Paket 3): Start, Kategorie Politik, Beitrag 1.
-beispiel-blog/ bleibt der Stand vor Paket 3.
+Soll-HTML für Renderer-Vergleich (SPEC v0.18 / review-ki-v4):
+Start, Kategorie Politik, Beitrag 1.
+Neu gegenüber v0.17: link-Knöpfe, data-if="pages" (Verwandte),
+feste Rubrik mit data-where-Literalen, Kategorie-Chips (Liste in Liste).
+beispiel-blog/ bleibt unverändert (Regression vor Paket 3).

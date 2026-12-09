@@ -100,6 +100,7 @@ Erledigt (laut Commits und SPEC):
 - Nach Testlauf 1 (SPEC v0.15): IndexedDB-Handle je Seitenordner, Prüfung ohne `data-link`-Fehlalarme, gebündelter Bericht (`report.js`), Export-Hinweise einklappbar
 - Backend-Oberfläche (SPEC v0.16): feste Kopfzeile, Spalten ziehen, Formulargruppen, `admin.accent`, Auto-Export, `projekt-aktualisieren.sh`
 - Blog-Fähigkeit (SPEC v0.17 / Paket 3): `date`, `reference`, `color`, `select`, `link`; `data-repeat="pages"` / `data-count`; Punktnotation; `data-style` / `data-format`; Prüfstand `beispiel-blog-2/`
+- SPEC v0.18: link-Ausgabe (`.url`/`.label`/`.target`), `data-if="pages"`, where-Literale, erlaubte Liste-in-Liste, Prüf-Fehlalarme behoben
 - Release-ZIP und Einstiegsanleitung (ab `KBS.version` 0.1.0)
 
 Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`, `date`, `reference`, `color`, `select`, `link`.
@@ -112,7 +113,6 @@ Aus SPEC („Später“ / Abschnitt 10) und Reviews:
 - **Migrationen** (`migrate.js` ist in SPEC 2a als geplant gekennzeichnet, Datei fehlt noch)
 - weitere Feldtypen (z. B. `richtext`, `boolean`)
 - SEO-Erweiterungen, Weiterleitungen bei Slug-Änderung, Mehrsprachigkeit
-- `ki/` kennt die Blog-Feldtypen/`pages`-Listen noch nicht (SPEC bereits)
 
 Reviews: `docs/reviews/`.
 

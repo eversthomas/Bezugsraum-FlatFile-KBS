@@ -357,6 +357,96 @@
         // Bericht selbst ändert Fingerprint nicht (ausgeschlossen)
         var fp2 = await KBS.check.projectFingerprint();
         assert('Fingerprint ohne pruefbericht', fp1 === fp2);
+
+        // C1: data-repeat auf Mehrfach-reference ist gültig
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/kategorie.json': {
+            type: 'kategorie', template: 'kategorie.html', creatable: true,
+            groups: [{ fields: [
+              { id: 'farbe', type: 'color', label: 'Farbe' },
+              { id: 'einleitung', type: 'textarea', label: 'Einleitung' }
+            ] }]
+          },
+          'schemas/beitrag.json': {
+            type: 'beitrag', template: 'beitrag.html', creatable: true,
+            groups: [{ fields: [
+              { id: 'kategorien', type: 'reference', label: 'Kats', targetType: 'kategorie', multiple: true },
+              { id: 'mehr', type: 'link', label: 'Mehr' },
+              { id: 'hauptkategorie', type: 'reference', label: 'Haupt', targetType: 'kategorie' }
+            ] }]
+          },
+          'templates/kategorie.html': '<p data-if="einleitung" data-field="einleitung"></p>',
+          'templates/beitrag.html':
+            '<ul data-repeat="kategorien"><li data-field="title" data-style="--f:farbe"><a data-attr="href:url" data-field="title">x</a></li></ul>' +
+            '<a data-if="mehr.url" data-attr="href:mehr.url" data-field="mehr.label">L</a>' +
+            '<div data-repeat="pages" data-type="beitrag" data-where="hauptkategorie=page.hauptkategorie" data-sort="-datum">' +
+            '<span data-style="background:hauptkategorie.farbe" data-field="title"></span></div>',
+          'content/global.json': { fields: {} },
+          'content/pages/a.json': {
+            id: 'a', type: 'beitrag', title: 'A', slug: 'a',
+            parent: null, order: 10, inMenu: false, status: 'draft',
+            description: 'd', fields: { kategorien: [], mehr: null, hauptkategorie: '' }
+          }
+        }));
+        var c1report = await KBS.check.runProject();
+        assert(
+          'C1 kein marking-unknown für Mehrfach-ref-Repeat',
+          !(c1report.findings || []).some(function (f) {
+            return f.level === 'error' && f.code === 'marking-unknown' &&
+              (/„title“|„url“|„farbe“/.test(f.message) && /beitrag/.test(f.message));
+          }),
+          (c1report.findings || []).filter(function (f) { return f.code === 'marking-unknown'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+
+        // C2: field-unused nicht bei Punktnotation/where/style/link
+        assert(
+          'C2 farbe nicht unused (über hauptkategorie.farbe)',
+          !(c1report.findings || []).some(function (f) {
+            return f.code === 'field-unused' && /„farbe“/.test(f.message) && /kategorie/.test(f.message);
+          }),
+          (c1report.findings || []).filter(function (f) { return f.code === 'field-unused'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+        assert(
+          'C2 hauptkategorie nicht unused (data-where)',
+          !(c1report.findings || []).some(function (f) {
+            return f.code === 'field-unused' && /hauptkategorie/.test(f.message);
+          }),
+          (c1report.findings || []).filter(function (f) { return f.code === 'field-unused'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+        assert(
+          'C2 mehr nicht unused (link-Punktnotation)',
+          !(c1report.findings || []).some(function (f) {
+            return f.code === 'field-unused' && /„mehr“/.test(f.message);
+          }),
+          (c1report.findings || []).filter(function (f) { return f.code === 'field-unused'; }).map(function (f) { return f.message; }).join(' | ')
+        );
+
+        // K2 check: data-if="pages" ohne data-type
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html':
+            '<h1 data-field="headline"></h1><section data-if="pages"><p>x</p></section>',
+          'content/global.json': { fields: {} },
+          'content/pages/a.json': {
+            id: 'a', type: 'seite', title: 'A', slug: 'index',
+            parent: null, order: 10, inMenu: true, status: 'draft',
+            description: 'd', fields: { headline: 'Hi' }
+          }
+        }));
+        var k2check = await KBS.check.runProject();
+        assert(
+          'K2 check if pages ohne type',
+          (k2check.findings || []).some(function (f) {
+            return f.level === 'err' &&
+              (f.code === 'pages-if-type' || /data-if="pages"/i.test(f.message)) &&
+              /data-type/i.test(f.message);
+          }),
+          (k2check.findings || []).map(function (f) { return f.code + ':' + f.message; }).join(' | ')
+        );
       } catch (err) {
         assert('Lauf', false, String(err && err.stack || err));
       }

@@ -69,6 +69,21 @@
             'data-attr: ungültiger Attributname „' + attrName + '“ (' +
             (err && err.message ? err.message : err) + ')'
           );
+          continue;
+        }
+
+        // K1: target="_blank" aus link-Feld → rel="noopener" ergänzen
+        if (
+          String(attrName).toLowerCase() === 'target' &&
+          str === '_blank' &&
+          /\.target$/.test(key)
+        ) {
+          var rel = element.getAttribute('rel') || '';
+          var relParts = rel.split(/\s+/).filter(Boolean);
+          if (relParts.indexOf('noopener') === -1) {
+            relParts.push('noopener');
+            element.setAttribute('rel', relParts.join(' '));
+          }
         }
       }
     }

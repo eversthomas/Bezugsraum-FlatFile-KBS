@@ -10,6 +10,9 @@
   "status": "published",
   "fields": {
     "kategorie": "politik",
+    "kategorien": [
+      "politik"
+    ],
     "datum": "2026-11-09",
     "lesezeit": "4 Min",
     "auszug": "Was passiert, wenn ein Team eine Woche lang nicht über Produktivität spricht.",

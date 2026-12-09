@@ -112,6 +112,69 @@
   }
 
   /**
+   * link-Objekt → .url / .label / .target (SPEC 7.3, K1).
+   * {page}: Seiten-URL wie data-link; Entwurf/fehlend → leer + Warnung.
+   * {url}: Adresse unverändert nach sicherer-URL-Prüfung.
+   */
+  function isLinkObject(val) {
+    return (
+      val &&
+      typeof val === 'object' &&
+      !Array.isArray(val) &&
+      (Object.prototype.hasOwnProperty.call(val, 'page') ||
+        Object.prototype.hasOwnProperty.call(val, 'url'))
+    );
+  }
+
+  function resolveLinkProp(baseVal, prop, ctx) {
+    if (!isLinkObject(baseVal)) {
+      return undefined;
+    }
+    if (prop === 'label') {
+      return baseVal.label != null ? String(baseVal.label) : '';
+    }
+    if (prop === 'target') {
+      return baseVal.newTab ? '_blank' : '';
+    }
+    if (prop !== 'url') {
+      return undefined;
+    }
+    var pageId =
+      typeof baseVal.page === 'string' ? baseVal.page.trim() : '';
+    var rawUrl =
+      typeof baseVal.url === 'string' ? baseVal.url.trim() : '';
+    if (pageId) {
+      var page = findPageById(ctx.pages, pageId);
+      if (!page) {
+        warnRefOnce(
+          ctx,
+          pageId,
+          'Verweisziel „' + pageId + '“ fehlt (keine Seite mit dieser ID).'
+        );
+        return undefined;
+      }
+      if (page.status !== 'published') {
+        warnRefOnce(
+          ctx,
+          pageId,
+          'Verweisziel „' +
+            (page.title || pageId) +
+            '“ ist Entwurf und fehlt in der Ausgabe.'
+        );
+        return undefined;
+      }
+      return ctx.fromPage
+        ? KBS.paths.pageUrl(ctx.fromPage, page)
+        : KBS.paths.pageUrl(page, page);
+    }
+    if (rawUrl) {
+      var safe = KBS.paths.sanitizeSafeUrl(rawUrl, ctx.warnings);
+      return safe == null ? undefined : safe;
+    }
+    return undefined;
+  }
+
+  /**
    * Wert auflösen. In Repeatern (scopes.length > 1) kein Rückgriff auf Seitenfelder.
    * Prefixe global./site./page.: nur eigene Schlüssel (kein Prototype).
    * Punktnotation über reference: eine Ebene (auch in Listen-Einträgen).
@@ -148,7 +211,7 @@
       return Object.prototype.hasOwnProperty.call(ctx.global, gk) ? ctx.global[gk] : undefined;
     }
 
-    // Punktnotation über Verweis (eine Ebene), auch innerhalb von Listen
+    // Punktnotation über Verweis oder link (eine Ebene), auch innerhalb von Listen
     var dot = key.indexOf('.');
     if (dot > 0) {
       var base = key.slice(0, dot);
@@ -157,6 +220,9 @@
         return undefined;
       }
       var baseVal = getFromScopes(base, ctx);
+      if (isLinkObject(baseVal)) {
+        return resolveLinkProp(baseVal, prop, ctx);
+      }
       return resolveReferenceProp(baseVal, prop, ctx);
     }
 
@@ -231,7 +297,41 @@
     return String(left) === String(right);
   }
 
-  function matchWhere(page, whereStr, lookupFn) {
+  /**
+   * Rechte Seite von data-where: 'literal' oder Lookup-Schlüssel (C3).
+   * @returns {{ ok: boolean, value: *, literal: boolean }}
+   */
+  function resolveWhereRight(rightExpr, lookupFn, warnOpts) {
+    var raw = String(rightExpr == null ? '' : rightExpr).trim();
+    if (
+      raw.length >= 2 &&
+      raw.charAt(0) === "'" &&
+      raw.charAt(raw.length - 1) === "'"
+    ) {
+      return { ok: true, value: raw.slice(1, -1), literal: true };
+    }
+    var right =
+      typeof lookupFn === 'function' ? lookupFn(raw) : undefined;
+    if (right === undefined || right === null || right === '') {
+      if (warnOpts && warnOpts.warnings && !warnOpts._warned) {
+        warnOpts._warned = true;
+        var path = warnOpts.templatePath ? String(warnOpts.templatePath) + ': ' : '';
+        var attr = warnOpts.whereAttr || 'data-where';
+        var full = warnOpts.whereStr ? attr + '="' + warnOpts.whereStr + '"' : attr;
+        warnOpts.warnings.push(
+          path +
+            full +
+            ': Schlüssel „' +
+            raw +
+            '“ konnte nicht aufgelöst werden (unbekannt oder leer).'
+        );
+      }
+      return { ok: false, value: undefined, literal: false };
+    }
+    return { ok: true, value: right, literal: false };
+  }
+
+  function matchWhere(page, whereStr, lookupFn, warnOpts) {
     var m = String(whereStr || '').match(
       /^\s*([A-Za-z0-9_.-]+)\s*(~=|!=|=)\s*(.+?)\s*$/
     );
@@ -242,7 +342,11 @@
     var op = m[2];
     var rightExpr = m[3];
     var left = fieldValueOnPage(page, leftName);
-    var right = typeof lookupFn === 'function' ? lookupFn(rightExpr) : rightExpr;
+    var rightRes = resolveWhereRight(rightExpr, lookupFn, warnOpts);
+    if (!rightRes.ok) {
+      return false;
+    }
+    var right = rightRes.value;
     if (op === '=') {
       if (left == null || left === '') {
         return false;
@@ -260,6 +364,56 @@
       return false;
     }
     return whereContains(left, right);
+  }
+
+  /** Filterattribute von data-repeat/count/if="pages" (eine Stelle). */
+  function pagesAttrsFromElement(element) {
+    if (!element || !element.getAttribute) {
+      return {};
+    }
+    return {
+      type: element.getAttribute('data-type') || '',
+      where: element.getAttribute('data-where') || '',
+      sort: element.getAttribute('data-sort') || '',
+      limit: element.getAttribute('data-limit'),
+      offset: element.getAttribute('data-offset'),
+      exclude: element.getAttribute('data-exclude') || ''
+    };
+  }
+
+  function queryPagesFromElement(element, context) {
+    var attrs = pagesAttrsFromElement(element);
+    return queryPages({
+      pages: context.pages,
+      fromPage: context.fromPage,
+      type: attrs.type || undefined,
+      where: attrs.where || undefined,
+      sort: attrs.sort || undefined,
+      limit: attrs.limit,
+      offset: attrs.offset,
+      exclude: attrs.exclude || undefined,
+      lookup: context.lookup,
+      warnings: context.warnings,
+      templatePath: context.templatePath,
+      whereAttr: 'data-where'
+    });
+  }
+
+  /** data-if="pages": Treffer? (count wie data-count, vor limit) */
+  function pagesHasHits(element, context) {
+    var attrs = pagesAttrsFromElement(element);
+    var q = queryPages({
+      pages: context.pages,
+      fromPage: context.fromPage,
+      type: attrs.type || undefined,
+      where: attrs.where || undefined,
+      exclude: attrs.exclude || undefined,
+      lookup: context.lookup,
+      warnings: context.warnings,
+      templatePath: context.templatePath,
+      whereAttr: 'data-where'
+    });
+    return q.count > 0;
   }
 
   function compareSortValues(a, b, descending) {
@@ -317,9 +471,28 @@
     }
 
     if (opts.where) {
-      list = list.filter(function (p) {
-        return matchWhere(p, opts.where, lookupFn);
-      });
+      var whereWarn = {
+        warnings: warnings,
+        templatePath: opts.templatePath || '',
+        whereAttr: opts.whereAttr || 'data-where',
+        whereStr: opts.where,
+        _warned: false
+      };
+      var rightProbe = String(opts.where).match(
+        /^\s*([A-Za-z0-9_.-]+)\s*(~=|!=|=)\s*(.+?)\s*$/
+      );
+      if (rightProbe) {
+        var rightCheck = resolveWhereRight(rightProbe[3], lookupFn, whereWarn);
+        if (!rightCheck.ok) {
+          list = [];
+        } else {
+          list = list.filter(function (p) {
+            return matchWhere(p, opts.where, lookupFn, whereWarn);
+          });
+        }
+      } else {
+        list = [];
+      }
     }
 
     if (opts.sort) {
@@ -655,6 +828,8 @@
       scopes: [pageData.fields || {}],
       warnings: warnings,
       repeatDepth: 0,
+      /** @type {Array<{ kind: string, key: string }>} */
+      repeatStack: [],
       partialChain: [],
       lookup: function (key) {
         return lookup(key, ctx);
@@ -796,6 +971,9 @@
     pageEntry: pageEntry,
     queryPages: queryPages,
     resolvePageIdList: resolvePageIdList,
+    pagesAttrsFromElement: pagesAttrsFromElement,
+    queryPagesFromElement: queryPagesFromElement,
+    pagesHasHits: pagesHasHits,
     loadPartials: loadPartials,
     collectPartialNames: collectPartialNames,
     missingPartialRefs: missingPartialRefs

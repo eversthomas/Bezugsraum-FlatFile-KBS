@@ -10,6 +10,9 @@
   "status": "published",
   "fields": {
     "kategorie": "politik",
+    "kategorien": ["politik", "systemtheorie"],
+    "cta_seite": { "page": "politik", "label": "Mehr zu Politik", "newTab": false },
+    "cta_extern": { "url": "https://example.com/komplexitaet", "label": "Weiterlesen extern", "newTab": true },
     "datum": "2026-11-28",
     "lesezeit": "7 Min",
     "auszug": "Komplexe Systeme lassen sich nicht vereinfachen, aber man kann lernen, mit ihnen zu denken.",

@@ -262,7 +262,17 @@
         var ifKey = String(el.getAttribute('data-if') || '').trim();
         if (ifKey) {
           out.ifKeys.push(ifKey);
-          pushKey(el, 'data-if', ifKey);
+          if (ifKey === 'pages') {
+            out.pagesQueries.push({
+              kind: 'if',
+              type: String(el.getAttribute('data-type') || '').trim(),
+              where: String(el.getAttribute('data-where') || '').trim(),
+              sort: String(el.getAttribute('data-sort') || '').trim(),
+              hasRepeatPages: el.getAttribute('data-repeat') === 'pages'
+            });
+          } else {
+            pushKey(el, 'data-if', ifKey);
+          }
         }
       }
       if (el.hasAttribute('data-repeat')) {
@@ -614,6 +624,57 @@
       }
     }
 
+    // Cross-Schema-Nutzung (C2a): z. B. hauptkategorie.farbe nutzt farbe am Zieltyp
+    var usedByType = Object.create(null);
+    function markUsedOnType(typeId, fieldId) {
+      if (!typeId || !fieldId || !schemas[typeId]) {
+        return;
+      }
+      if (!usedByType[typeId]) {
+        usedByType[typeId] = Object.create(null);
+      }
+      usedByType[typeId][fieldId] = true;
+    }
+
+    function markWhereSortUsage(pq, currentType) {
+      if (!pq) {
+        return;
+      }
+      if (pq.where) {
+        var wm = String(pq.where).match(
+          /^\s*([A-Za-z0-9_.-]+)\s*(~=|!=|=)\s*(.+?)\s*$/
+        );
+        if (wm) {
+          var left = wm[1];
+          var right = String(wm[3] || '').trim();
+          if (pq.type) {
+            markUsedOnType(pq.type, left);
+          }
+          if (right.indexOf('page.') === 0) {
+            markUsedOnType(currentType, right.slice(5));
+          }
+        }
+      }
+      if (pq.sort && pq.type) {
+        String(pq.sort)
+          .split(',')
+          .forEach(function (raw) {
+            var name = String(raw || '').trim();
+            if (!name) {
+              return;
+            }
+            if (name.charAt(0) === '-') {
+              name = name.slice(1);
+            }
+            markUsedOnType(pq.type, name);
+          });
+      }
+    }
+
+    var usedTopByType = Object.create(null);
+    var usedSubByType = Object.create(null);
+    var relevantByType = Object.create(null);
+
     // Markierung → Bauplan (Partials nur, wenn die Vorlage sie einbindet)
     Object.keys(schemas).forEach(function (type) {
       var schema = schemas[type];
@@ -621,10 +682,13 @@
       var tplName = schema.template || type + '.html';
       var tplPath = 'templates/' + String(tplName).replace(/^templates\//, '');
       var relevant = relevantScansForTemplate(tplPath, scans);
+      relevantByType[type] = relevant;
 
       var usedTop = Object.create(null);
       var usedGlobal = Object.create(null);
       var usedSub = Object.create(null);
+      usedTopByType[type] = usedTop;
+      usedSubByType[type] = usedSub;
 
       relevant.forEach(function (scan) {
         scan.keys.forEach(function (ref) {
@@ -674,10 +738,48 @@
             }
             var dotPages = key.indexOf('.');
             if (dotPages > 0) {
-              // z. B. kategorie.title in Beitragskarte – Base bleibt unchecked ohne Zielschema
+              var basePages = key.slice(0, dotPages);
+              var propPages = key.slice(dotPages + 1);
+              // In pages-Karte: Base ist Feld der gelisteten Seite (data-type)
+              // → Zielschema unbekannt hier; Punktnotation zählt Nutzung am Base-Feld
+              // des Listentyps später über pagesQueries.data-type nicht möglich ohne Schema-Join.
+              // Cross-ref: wenn Base in aktuellem Bauplan reference ist (selten in pages-Scope).
+              if (fieldMap[basePages] && fieldMap[basePages].type === 'reference') {
+                usedTop[basePages] = true;
+                var ttPages = fieldMap[basePages].targetType;
+                if (ttPages && propPages && !PAGE_ENTRY_KEYS[propPages]) {
+                  markUsedOnType(ttPages, propPages);
+                }
+              }
               return;
             }
             // Feld-IDs des Zieltyps werden nicht streng gegen dieses Schema geprüft
+            return;
+          }
+          // C1: Mehrfach-reference als Repeat-Quelle (wie pages-Eintrag)
+          if (
+            ref.repeat &&
+            fieldMap[ref.repeat] &&
+            fieldMap[ref.repeat].type === 'reference' &&
+            fieldMap[ref.repeat].multiple
+          ) {
+            usedTop[ref.repeat] = true;
+            if (PAGE_ENTRY_KEYS[key] || isBuiltinKey(key)) {
+              return;
+            }
+            var ttRef = fieldMap[ref.repeat].targetType;
+            if (ttRef) {
+              if (key.indexOf('.') === -1) {
+                markUsedOnType(ttRef, key);
+              } else {
+                var dotR = key.indexOf('.');
+                var baseR = key.slice(0, dotR);
+                var propR = key.slice(dotR + 1);
+                markUsedOnType(ttRef, baseR);
+                // eine Ebene am Ziel – prop am Zieltyp nur wenn Base dort reference wäre; hier Base ist Feld-ID
+                void propR;
+              }
+            }
             return;
           }
           if (ref.repeat && fieldMap[ref.repeat] && fieldMap[ref.repeat].type === 'repeater') {
@@ -731,12 +833,17 @@
           var dot = key.indexOf('.');
           if (dot > 0) {
             var base = key.slice(0, dot);
+            var prop = key.slice(dot + 1);
             if (fieldMap[base]) {
               usedTop[base] = true;
-              if (
-                fieldMap[base].type !== 'reference' &&
-                fieldMap[base].type !== 'link'
-              ) {
+              if (fieldMap[base].type === 'reference') {
+                var tt = fieldMap[base].targetType;
+                if (tt && prop && !PAGE_ENTRY_KEYS[prop]) {
+                  markUsedOnType(tt, prop);
+                }
+              } else if (fieldMap[base].type === 'link') {
+                // mehr.url / mehr.label / mehr.target → Base zählt (C2c)
+              } else {
                 add(
                   'warn',
                   'dot-not-ref',
@@ -744,7 +851,7 @@
                     key +
                     '“: Feld „' +
                     base +
-                    '“ ist kein Verweis (reference).',
+                    '“ ist kein Verweis (reference) und kein link.',
                   scan.source
                 );
               }
@@ -768,12 +875,16 @@
         });
 
         (scan.pagesQueries || []).forEach(function (pq) {
+          markWhereSortUsage(pq, type);
           if (!pq.type) {
+            if (pq.kind === 'if' && pq.hasRepeatPages) {
+              // Typ kann am selben Element fehlen → trotzdem Fehler
+            }
             add(
               'err',
-              'pages-type',
+              pq.kind === 'if' ? 'pages-if-type' : 'pages-type',
               'data-' +
-                pq.kind +
+                (pq.kind === 'if' ? 'if' : pq.kind) +
                 '="pages" ohne data-type (Seitentyp fehlt).',
               scan.source
             );
@@ -782,7 +893,7 @@
               'err',
               'pages-type-unknown',
               'data-' +
-                pq.kind +
+                (pq.kind === 'if' ? 'if' : pq.kind) +
                 '="pages" data-type="' +
                 pq.type +
                 '": kein Bauplan schemas/' +
@@ -794,11 +905,21 @@
         });
       });
 
-      // Unbenutzte Felder + optionale ohne data-if
+      // usedGlobal only counted above for errors; unused global below
+      void usedGlobal;
+    });
+
+    // Unbenutzte Felder / optionale ohne data-if – zweiter Durchlauf (C2: Cross-Schema)
+    Object.keys(schemas).forEach(function (type) {
+      var schema = schemas[type];
+      var fieldMap = KBS.schema.fieldMap(schema);
+      var relevant = relevantByType[type] || [];
+      var usedTop = usedTopByType[type] || Object.create(null);
+      var usedSub = usedSubByType[type] || Object.create(null);
+
       Object.keys(fieldMap).forEach(function (id) {
         var field = fieldMap[id];
-        if (!usedTop[id]) {
-          // repeater kann nur als data-repeat genutzt sein
+        if (!usedTop[id] && !(usedByType[type] && usedByType[type][id])) {
           var usedAsRepeat = relevant.some(function (scan) {
             return scan.repeats.indexOf(id) !== -1;
           });
@@ -866,9 +987,6 @@
           });
         }
       });
-
-      // usedGlobal only counted above for errors; unused global below
-      void usedGlobal;
     });
 
     if (globalSchema) {

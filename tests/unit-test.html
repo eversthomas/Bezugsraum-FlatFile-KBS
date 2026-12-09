@@ -273,13 +273,14 @@
         assert('S12 kein Seiten-Fallback', res.doc.querySelector('li').textContent === '', 'text=' + res.doc.querySelector('li').textContent);
       })();
 
-      // S13
+      // S13 / C6: verschachtelte Repeater (Objektlisten) – entfernen + Warnung
       (function () {
         var res = r(
           '<div data-repeat="a"><div><ul data-repeat="b"><li>d</li></ul></div></div>',
           { a: [{ b: [{}] }] }
         );
-        assert('S13 verschachtelt', res.w.some(function (w) { return /verschachtelt/i.test(w); }), res.w.join('; '));
+        assert('S13 verschachtelt Warnung', res.w.some(function (w) { return /verschachtelt|nicht erlaubt|Liste in Liste/i.test(w); }), res.w.join('; '));
+        assert('S13 verschachtelt entfernt', !res.doc.querySelector('ul') && !res.doc.querySelector('li'));
       })();
 
       // S14
@@ -1047,6 +1048,325 @@
         var applied = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
         assert('helle Accent wird abgedunkelt', applied && applied !== '#eeeeee', 'accent=' + applied);
         KBS.admin.theme.reset();
+      })();
+
+      // v0.18: K1 link-Punktnotation, K2 data-if=pages, C3 where-Literale, C6 Liste in Liste
+      (function () {
+        function pg(id, extra) {
+          return Object.assign(
+            {
+              id: id,
+              type: 'beitrag',
+              title: id,
+              slug: id,
+              description: '',
+              status: 'published',
+              order: 1,
+              inMenu: false,
+              fields: {}
+            },
+            extra || {}
+          );
+        }
+        var pages = [
+          pg('start', { type: 'start', slug: 'index', title: 'Start' }),
+          pg('politik', { type: 'kategorie', title: 'Politik', fields: { farbe: '#2F5FFF' } }),
+          pg('ki', { type: 'kategorie', title: 'KI', fields: { farbe: '#E4572E' } }),
+          pg('entwurf-kat', {
+            type: 'kategorie',
+            title: 'EntwurfKat',
+            status: 'draft',
+            fields: { farbe: '#000' }
+          }),
+          pg('b1', {
+            title: 'Eins',
+            fields: {
+              kategorie: 'politik',
+              kategorien: ['politik', 'ki'],
+              datum: '2026-11-09',
+              mehr: { page: 'politik', label: 'Zur Politik', newTab: false },
+              extern: {
+                url: 'https://example.com/x',
+                label: 'Extern',
+                newTab: true
+              }
+            }
+          }),
+          pg('b2', {
+            title: 'Zwei',
+            fields: {
+              kategorie: 'politik',
+              kategorien: ['politik'],
+              datum: '2026-10-01'
+            }
+          }),
+          pg('b3', {
+            title: 'Drei',
+            fields: {
+              kategorie: 'ki',
+              kategorien: ['ki'],
+              datum: '2026-11-20',
+              mehr: { page: 'entwurf-kat', label: 'Entwurf', newTab: false }
+            }
+          })
+        ];
+
+        // K1 – link page
+        var k1 = r(
+          '<a data-if="mehr.url" data-attr="href:mehr.url; target:mehr.target" data-field="mehr.label" rel="nofollow">x</a>' +
+            '<a data-if="extern.url" data-attr="href:extern.url; target:extern.target" data-field="extern.label">y</a>',
+          pages[4].fields,
+          { pages: pages, slug: 'b1' }
+        );
+        var aIntern = k1.doc.querySelectorAll('a')[0];
+        var aExtern = k1.doc.querySelectorAll('a')[1];
+        assert(
+          'K1 page.url relativ',
+          aIntern && /politik/.test(aIntern.getAttribute('href') || ''),
+          aIntern && aIntern.getAttribute('href')
+        );
+        assert(
+          'K1 page.label',
+          aIntern && aIntern.textContent === 'Zur Politik',
+          aIntern && aIntern.textContent
+        );
+        assert(
+          'K1 page.target leer',
+          aIntern && !aIntern.hasAttribute('target'),
+          aIntern && aIntern.getAttribute('target')
+        );
+        assert(
+          'K1 url.href',
+          aExtern && aExtern.getAttribute('href') === 'https://example.com/x',
+          aExtern && aExtern.getAttribute('href')
+        );
+        assert(
+          'K1 url.target _blank',
+          aExtern && aExtern.getAttribute('target') === '_blank'
+        );
+        assert(
+          'K1 rel noopener ergänzt',
+          aExtern && /\bnoopener\b/.test(aExtern.getAttribute('rel') || ''),
+          aExtern && aExtern.getAttribute('rel')
+        );
+        assert(
+          'K1 rel nofollow erhalten (intern ohne target)',
+          aIntern && aIntern.getAttribute('rel') === 'nofollow',
+          aIntern && aIntern.getAttribute('rel')
+        );
+
+        var k1draft = r(
+          '<a data-if="mehr.url" data-attr="href:mehr.url" data-field="mehr.label">x</a>',
+          pages[6].fields,
+          { pages: pages, slug: 'b3' }
+        );
+        assert('K1 Entwurf .url → if weg', !k1draft.doc.querySelector('a'));
+        assert(
+          'K1 Entwurf Warnung',
+          k1draft.w.some(function (w) {
+            return /Entwurf/.test(w);
+          }),
+          k1draft.w.join('|')
+        );
+
+        var k1miss = r(
+          '<a data-if="mehr.url" data-field="mehr.label">x</a>',
+          { mehr: { page: 'gibt-es-nicht', label: 'X', newTab: false } },
+          { pages: pages }
+        );
+        assert('K1 fehlende Seite if weg', !k1miss.doc.querySelector('a'));
+        assert(
+          'K1 fehlende Seite Warnung',
+          k1miss.w.some(function (w) {
+            return /fehlt/.test(w);
+          })
+        );
+
+        var k1list = r(
+          '<div data-repeat="pages" data-type="beitrag">' +
+            '<a data-if="mehr.url" data-attr="href:mehr.url" data-field="mehr.label">x</a></div>',
+          {},
+          { pages: pages, slug: 'index' }
+        );
+        assert(
+          'K1 link in pages-Liste',
+          k1list.doc.querySelectorAll('a').length === 1 &&
+            k1list.doc.querySelector('a').textContent === 'Zur Politik',
+          String(k1list.doc.querySelectorAll('a').length)
+        );
+
+        // K2 – data-if="pages"
+        var k2hit = r(
+          '<section data-if="pages" data-type="beitrag" data-where="kategorie=page.id">' +
+            '<h2>H</h2>' +
+            '<div data-repeat="pages" data-type="beitrag" data-where="kategorie=page.id">' +
+            '<span data-field="title"></span></div></section>',
+          {},
+          { pages: pages, slug: 'politik' }
+        );
+        // fromPage must be politik – r() uses slug but page id is 'x' by default
+        var k2hit2 = KBS.render.page({
+          templateHtml:
+            '<body><section data-if="pages" data-type="beitrag" data-where="kategorie=page.id">' +
+            '<h2>H</h2>' +
+            '<div data-repeat="pages" data-type="beitrag" data-where="kategorie=page.id">' +
+            '<span data-field="title"></span></div></section></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2doc = new DOMParser().parseFromString(k2hit2.html, 'text/html');
+        assert(
+          'K2 if pages mit Treffer',
+          !!k2doc.querySelector('section') && k2doc.querySelectorAll('span').length >= 1,
+          String(k2doc.querySelectorAll('span').length)
+        );
+
+        var k2empty = KBS.render.page({
+          templateHtml:
+            '<body><section data-if="pages" data-type="beitrag" data-where="kategorie=page.id">' +
+            '<h2>H</h2></section></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pg('leer-kat', { type: 'kategorie', title: 'Leer' }),
+          pages: pages.concat([pg('leer-kat', { type: 'kategorie', title: 'Leer' })]),
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2edoc = new DOMParser().parseFromString(k2empty.html, 'text/html');
+        assert('K2 if pages ohne Treffer weg', !k2edoc.querySelector('section'));
+
+        var k2same = KBS.render.page({
+          templateHtml:
+            '<body><div data-if="pages" data-repeat="pages" data-type="beitrag" data-where="kategorie=page.id" data-limit="2">' +
+            '<span data-field="title"></span></div></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2sdoc = new DOMParser().parseFromString(k2same.html, 'text/html');
+        assert(
+          'K2 if+repeat gleiches Element',
+          !!k2sdoc.querySelector('div') && k2sdoc.querySelectorAll('span').length >= 1
+        );
+
+        var k2bad = r(
+          '<section data-if="pages"><h2>x</h2></section>',
+          {},
+          { pages: pages }
+        );
+        assert('K2 if pages ohne type weg', !k2bad.doc.querySelector('section'));
+        assert(
+          'K2 if pages ohne type Warnung',
+          k2bad.w.some(function (w) {
+            return /data-if="pages".*data-type|data-type.*data-if="pages"|ohne data-type/i.test(w);
+          }),
+          k2bad.w.join('|')
+        );
+
+        // C3 – Literale in data-where
+        var c3 = KBS.render.queryPages({
+          pages: pages,
+          fromPage: pages[0],
+          type: 'beitrag',
+          where: "kategorien~='politik'",
+          lookup: function () {
+            return undefined;
+          },
+          warnings: []
+        });
+        assert(
+          'C3 Literal politik',
+          c3.count === 2 && c3.items.every(function (i) {
+            return (i.kategorien || []).indexOf('politik') !== -1;
+          }),
+          String(c3.count)
+        );
+
+        var c3warn = [];
+        var c3bad = KBS.render.queryPages({
+          pages: pages,
+          fromPage: pages[0],
+          type: 'beitrag',
+          where: 'kategorien~=unbekanntes.feld',
+          lookup: function () {
+            return undefined;
+          },
+          warnings: c3warn,
+          templatePath: 'templates/start.html'
+        });
+        assert('C3 unbekannter Schlüssel → leer', c3bad.count === 0);
+        assert(
+          'C3 Warnung mit Pfad',
+          c3warn.some(function (w) {
+            return /templates\/start\.html/.test(w) && /unbekanntes\.feld/.test(w);
+          }),
+          c3warn.join('|')
+        );
+
+        // C6 – erlaubt: Mehrfach-reference in pages-Karte
+        var c6ok = r(
+          '<div data-repeat="pages" data-type="beitrag">' +
+            '<article><ul data-repeat="kategorien"><li data-field="title">x</li></ul></article></div>',
+          {},
+          { pages: pages, slug: 'index' }
+        );
+        var chipTitles = Array.prototype.map.call(c6ok.doc.querySelectorAll('li'), function (li) {
+          return li.textContent;
+        });
+        assert(
+          'C6 chips in pages-Karte',
+          chipTitles.indexOf('Politik') !== -1 && chipTitles.indexOf('KI') !== -1,
+          chipTitles.join(',')
+        );
+        assert(
+          'C6 erlaubt ohne Nest-Warnung',
+          !c6ok.w.some(function (w) {
+            return /verschachtelt|nicht erlaubt/i.test(w);
+          }),
+          c6ok.w.join('|')
+        );
+
+        var c6bad = r(
+          '<div data-repeat="pages" data-type="beitrag">' +
+            '<div data-repeat="pages" data-type="kategorie"><span data-field="title">x</span></div></div>',
+          {},
+          { pages: pages, slug: 'index' }
+        );
+        assert(
+          'C6 pages in pages entfernt',
+          c6bad.doc.querySelectorAll('span').length === 0,
+          String(c6bad.doc.querySelectorAll('span').length)
+        );
+        assert(
+          'C6 pages in pages Warnung',
+          c6bad.w.some(function (w) {
+            return /verschachtelt|nicht erlaubt|Liste in Liste/i.test(w);
+          }),
+          c6bad.w.join('|')
+        );
+
+        var c6rep = r(
+          '<ul data-repeat="items"><li><div data-repeat="pages" data-type="beitrag"><span data-field="title">x</span></div></li></ul>',
+          { items: [{}] },
+          { pages: pages }
+        );
+        assert(
+          'C6 pages im repeater entfernt',
+          c6rep.doc.querySelectorAll('span').length === 0
+        );
+        assert(
+          'C6 pages im repeater Warnung',
+          c6rep.w.some(function (w) {
+            return /verschachtelt|nicht erlaubt|Liste in Liste/i.test(w);
+          })
+        );
       })();
 
       summaryEl.textContent = failed === 0

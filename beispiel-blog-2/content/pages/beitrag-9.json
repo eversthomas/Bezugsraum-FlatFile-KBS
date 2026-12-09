@@ -10,6 +10,9 @@
   "status": "published",
   "fields": {
     "kategorie": "politik",
+    "kategorien": [
+      "politik"
+    ],
     "datum": "2026-10-18",
     "lesezeit": "5 Min",
     "auszug": "Der direkteste Weg ist selten der, der am meisten über uns verrät.",

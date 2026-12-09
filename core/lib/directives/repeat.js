@@ -1,9 +1,9 @@
 /**
  * data-repeat – erstes Kind als Vorlage; Dummys entfernen.
  * Leerzeilen zwischen Dummys entfernen; Klone mit Einrückung der Vorlage.
- * Verschachtelung in v1 verboten. Scope ohne Rückgriff auf Seitenfelder.
  * Quelle „pages“: Abfrage über KBS.render.queryPages (SPEC 7.2).
  * Mehrfach-reference (ID-Liste) wird zu Seiteneinträgen aufgelöst.
+ * Verschachtelung (C6): nur Mehrfach-reference innerhalb von pages-Einträgen.
  */
 (function (KBS) {
   'use strict';
@@ -16,25 +16,29 @@
     );
   }
 
-  function parsePagesAttrs(element) {
-    return {
-      type: element.getAttribute('data-type') || '',
-      where: element.getAttribute('data-where') || '',
-      sort: element.getAttribute('data-sort') || '',
-      limit: element.getAttribute('data-limit'),
-      offset: element.getAttribute('data-offset'),
-      exclude: element.getAttribute('data-exclude') || ''
-    };
-  }
-
-  function isIdList(value) {
+  function isPageIdList(value) {
     return (
       Array.isArray(value) &&
-      value.length > 0 &&
       value.every(function (v) {
         return typeof v === 'string';
       })
     );
+  }
+
+  function nestWarning(context, key) {
+    var path = context.templatePath ? context.templatePath + ': ' : '';
+    return (
+      path +
+      'data-repeat="' +
+      key +
+      '": Liste in Liste nicht erlaubt (nur Mehrfach-Verweis innerhalb von data-repeat="pages")'
+    );
+  }
+
+  function removeElement(element) {
+    if (element.parentNode) {
+      element.parentNode.removeChild(element);
+    }
   }
 
   KBS.directives.register('repeat', {
@@ -42,44 +46,68 @@
     apply: function (element, context) {
       var key = element.getAttribute('data-repeat');
       var value;
+      var kind = 'field';
+
+      // K2: data-if="pages" am selben Element vor dem Expandieren auswerten
+      if (
+        key === 'pages' &&
+        element.getAttribute('data-if') === 'pages'
+      ) {
+        var typeIf = element.getAttribute('data-type') || '';
+        if (!typeIf) {
+          context.warnings.push(
+            (context.templatePath ? context.templatePath + ': ' : '') +
+              'data-if="pages" ohne data-type (Seitentyp fehlt)'
+          );
+          removeElement(element);
+          return;
+        }
+        if (!KBS.render.pagesHasHits(element, context)) {
+          removeElement(element);
+          return;
+        }
+        element.removeAttribute('data-if');
+      }
 
       if (key === 'pages') {
-        var attrs = parsePagesAttrs(element);
+        kind = 'pages';
+        var attrs = KBS.render.pagesAttrsFromElement(element);
         if (!attrs.type) {
           context.warnings.push(
             'data-repeat="pages": data-type (Seitentyp) fehlt'
           );
         }
-        var q = KBS.render.queryPages({
-          pages: context.pages,
-          fromPage: context.fromPage,
-          type: attrs.type || undefined,
-          where: attrs.where || undefined,
-          sort: attrs.sort || undefined,
-          limit: attrs.limit,
-          offset: attrs.offset,
-          exclude: attrs.exclude || undefined,
-          lookup: context.lookup,
-          warnings: context.warnings
-        });
+        var q = KBS.render.queryPagesFromElement(element, context);
         value = q.items;
       } else {
         value = context.lookup(key);
         // Mehrfach-reference: Liste von Seiten-IDs → Seiteneinträge
-        if (isIdList(value)) {
+        if (isPageIdList(value)) {
+          kind = 'ref';
           value = KBS.render.resolvePageIdList(
             value,
             context.pages,
             context.fromPage,
             context.warnings
           );
+        } else {
+          kind = 'repeater';
         }
       }
 
+      var stack = context.repeatStack || [];
       if (context.repeatDepth > 0) {
-        context.warnings.push(
-          'data-repeat="' + key + '": verschachtelte Repeater sind in v1 nicht erlaubt'
-        );
+        var parent = stack.length ? stack[stack.length - 1] : null;
+        var allowed =
+          parent &&
+          parent.kind === 'pages' &&
+          kind === 'ref' &&
+          key !== 'pages';
+        if (!allowed) {
+          context.warnings.push(nestWarning(context, key));
+          removeElement(element);
+          return;
+        }
       }
 
       if (key !== 'pages' && value === undefined) {
@@ -120,6 +148,7 @@
       }
 
       var doc = element.ownerDocument;
+      stack.push({ kind: kind, key: key });
       for (var n = 0; n < items.length; n++) {
         if (indent) {
           element.appendChild(doc.createTextNode(indent));
@@ -139,6 +168,7 @@
           context.scopes.pop();
         }
       }
+      stack.pop();
 
       if (trailing) {
         element.appendChild(doc.createTextNode(trailing));

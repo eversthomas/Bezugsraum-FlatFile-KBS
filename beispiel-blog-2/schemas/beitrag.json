@@ -18,6 +18,27 @@
           "required": true
         },
         {
+          "id": "kategorien",
+          "type": "reference",
+          "label": "Weitere Kategorien",
+          "help": "Zusätzliche Kategorie-Marken (Chips). Die Hauptkategorie zusätzlich hier wählen, wenn der Beitrag auf mehreren Kategorie-Seiten erscheinen soll.",
+          "targetType": "kategorie",
+          "multiple": true,
+          "max": 6
+        },
+        {
+          "id": "cta_seite",
+          "type": "link",
+          "label": "Knopf (interne Seite)",
+          "help": "Optionaler Link auf eine Seite der Website."
+        },
+        {
+          "id": "cta_extern",
+          "type": "link",
+          "label": "Knopf (externe Adresse)",
+          "help": "Optionaler Link auf eine Adresse (https/mailto/tel)."
+        },
+        {
           "id": "datum",
           "type": "date",
           "label": "Datum",

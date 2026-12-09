@@ -10,6 +10,9 @@
   "status": "published",
   "fields": {
     "kategorie": "systemtheorie",
+    "kategorien": [
+      "systemtheorie"
+    ],
     "datum": "2026-11-05",
     "lesezeit": "6 Min",
     "auszug": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",

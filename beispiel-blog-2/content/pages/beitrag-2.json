@@ -10,6 +10,9 @@
   "status": "published",
   "fields": {
     "kategorie": "systemtheorie",
+    "kategorien": [
+      "systemtheorie"
+    ],
     "datum": "2026-11-24",
     "lesezeit": "5 Min",
     "auszug": "Vielleicht ist die beste Version von uns selbst gar keine Version, sondern ein Zustand.",

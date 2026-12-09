@@ -22,15 +22,7 @@
         context.warnings.push('data-count="pages": data-type (Seitentyp) fehlt');
       }
 
-      var q = KBS.render.queryPages({
-        pages: context.pages,
-        fromPage: context.fromPage,
-        type: type || undefined,
-        where: element.getAttribute('data-where') || undefined,
-        exclude: element.getAttribute('data-exclude') || undefined,
-        lookup: context.lookup,
-        warnings: context.warnings
-      });
+      var q = KBS.render.queryPagesFromElement(element, context);
 
       element.textContent = String(q.count);
 

@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.17 (Blog: date/reference/color/select/link, Seitenlisten, data-style/format)
+Stand: v0.18 (link-Ausgabe, data-if=pages, where-Literale, Liste-in-Liste, Prüf-Fehlalarme)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -389,6 +389,7 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 | `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width`, `height`, `srcset` und `sizes`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. Ist der Wert leer, wird das ganze `<img>` entfernt – ein Dummy-Bild bleibt nie stehen. |
 | `data-attr="href:url; title:titel"` | setzt Attribute aus Werten. Leere Werte (siehe „leer“) entfernen das Attribut. Ungültige Attributnamen erzeugen eine Warnung, keinen Abbruch. Verboten sind Attribute, die mit `on` beginnen, sowie `srcdoc` – sie werden mit Warnung übersprungen. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
+| `data-if="pages"` | wahr, wenn die **gefilterte** Seitenliste mindestens einen Eintrag hat (K2). Dieselbe Abfrage wie `data-count` (`data-type`, `data-where`, `data-exclude`; Trefferzahl **vor** `data-limit`/`data-offset`). Steht es am Element mit `data-repeat="pages"`, gelten dessen Filterattribute; die Bedingung wird **vor** dem Expandieren der Liste ausgewertet. Ohne `data-type` an einem Element ohne `data-repeat="pages"`: Fehler in der Prüfung, Element ausgeblendet + Warnung. |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
 | `data-repeat="pages"` | Schleife über **veröffentlichte** Seiten. Filter und Sortierung über begleitende Attribute (siehe unten). Pro Eintrag: flache Felder der Seite plus `title`, `slug`, `url`, `description`, `current`, `id`. |
 | `data-count="pages"` | setzt den Textinhalt auf die **Anzahl** der Seiten nach denselben Filtern wie `data-repeat="pages"` (`data-type`, `data-where`, `data-exclude`; **vor** `data-limit`/`data-offset`). |
@@ -398,16 +399,20 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 | `data-style="background:farbe; color:textfarbe"` | setzt erlaubte Inline-CSS-Eigenschaften aus Werten. Erlaubt: `color`, `background`, `background-color`, `border-color` und **eigene Variablen** `--name`. Werte nur Farben: Hex (`#rgb`/`#rrggbb`), `transparent`, `currentColor`, `rgb()`/`rgba()`/`hsl()`. Kein `url()`, keine anderen Werte. `background` nur mit Farbwert. Ungültig → Eigenschaft weglassen + Warnung. |
 | `data-format="d. MMM yyyy"` | formatiert den Wert eines `date`-Felds (ISO) am Element. Platzhalter: `d`, `dd`, `M`, `MM`, `MMM`, `MMMM`, `yy`, `yyyy`. Monatsnamen aus `site.language` (mindestens `de`, `en`). Unbekanntes Muster → ISO-Rohwert + Warnung. |
 
-**Attribute nur an `data-repeat="pages"` bzw. `data-count="pages"`:**
-- `data-type="beitrag"` – Seitentyp (bei `pages` **Pflicht**)
+**Attribute an `data-repeat="pages"`, `data-count="pages"` und `data-if="pages"`:**
+- `data-type="beitrag"` – Seitentyp (**Pflicht**, außer die Prüfung/Warnung greift)
 - `data-where="kategorie~=page.id"` – Filter mit `=`, `!=`, `~=` (`~=` = enthält, für Mehrfach-`reference`; bei Einfach-`reference` wie `=`)
-- `data-sort="-datum,title"` – Sortierschlüssel; `-` = absteigend; fehlende/ungültige Werte ans Ende
-- `data-limit` / `data-offset` – Begrenzung / Versatz (ganze Zahlen ≥ 0); nur bei `data-repeat`
+- `data-sort="-datum,title"` – Sortierschlüssel; `-` = absteigend; fehlende/ungültige Werte ans Ende (nur Repeat/Count)
+- `data-limit` / `data-offset` – Begrenzung / Versatz (ganze Zahlen ≥ 0); nur bei `data-repeat` (Count/`data-if` zählen **vor** Limit)
 - `data-exclude="self"` – aktuelle Seite aus der Liste nehmen
 
-`data-repeat="pages"` und `data-count="pages"` nutzen **dieselbe** Abfrage in `lib` (eine Implementierung für Renderer, Export, Prüfung, Vorschau). Nur `status === "published"`. Leere Liste: mit `data-if` auf demselben Element ausblendbar. Soft-Limit der Abfrage: 500 Treffer + Warnung.
+`data-repeat="pages"`, `data-count="pages"` und `data-if="pages"` nutzen **dieselbe** Abfrage in `lib` (eine Implementierung für Renderer, Export, Prüfung, Vorschau). Nur `status === "published"`. Leere Liste: mit `data-if="pages"` auf demselben Element (oder einem Elternelement mit denselben Filtern) ausblendbar. Soft-Limit der Abfrage: 500 Treffer + Warnung.
 
-**Mehrfach-`reference` als Repeat-Quelle:** `data-repeat="kategorie"` (Feld-ID) durchläuft die referenzierten **veröffentlichten** Seiten; Kontext je Eintrag wie bei `pages`. Entwurf-Ziele entfallen (Wert leer) mit gebündelter Warnung je Ziel.
+**`data-where` rechte Seite (C3):** Wert in **einfachen Anführungszeichen** ist wörtlich (`kategorien~='politik'`). Ohne Anführungszeichen: Lookup-Schlüssel (`page.id`, `page.hauptkategorie`, …). Ein Schlüssel, der nicht auflösbar ist (unbekannt oder leer): **Warnung** mit Vorlagenpfad und Attribut; die Liste ist leer (kein stilles Leerlaufen).
+
+**Mehrfach-`reference` als Repeat-Quelle:** `data-repeat="kategorien"` (Feld-ID) durchläuft die referenzierten **veröffentlichten** Seiten; Kontext je Eintrag wie bei `pages`. Entwurf-Ziele entfallen (Wert leer) mit gebündelter Warnung je Ziel.
+
+**Liste in Liste (C6):** Erlaubt ist **genau ein** Fall: Innerhalb eines Eintrags von `data-repeat="pages"` darf `data-repeat="<feld>"` stehen, wenn `<feld>` ein **Mehrfach-`reference`** des Eintrags ist (z. B. Kategorie-Chips). Entwürfe/fehlende Ziele entfallen wie gewohnt. **Jede andere** Verschachtelung (`pages` in `pages`, `repeater` in `pages`, `pages` im `repeater`, Objekt-Repeater in Repeater) wird **nicht gerendert** (Element entfernt) und erzeugt eine Warnung mit Vorlagenpfad.
 
 Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
@@ -427,7 +432,7 @@ Nur die Direktiven-Namen zählen als Markierungen. Alle anderen `data-`-Attribut
 
 **Sichere URLs:** Für URL-Attribute (`href`, `src`, `action`, `formaction`, `poster`, `cite`) aus Inhaltswerten werden vor der Prüfung Steuerzeichen und Leerraum am Rand entfernt. Erlaubt sind nur relative Pfade sowie `http:`, `https:`, `mailto:`, `tel:` und Anker (`#…`). Alles andere (z. B. `javascript:`, `data:`) wird mit Warnung entfernt. Bei Feldtyp `link` entscheidet die Form: `page` → interne Seiten-URL; `url` → sichere URL wie oben – **kein Raten** zwischen ID und Pfad.
 
-**Werte, die nicht passen, warnen immer:** ein fehlender Schlüssel, ein Objekt in `data-field`, keine Liste in `data-repeat`, ein verschachtelter Repeater („verschachtelte Repeater sind in v1 nicht erlaubt“).
+**Werte, die nicht passen, warnen immer:** ein fehlender Schlüssel, ein Objekt in `data-field` (außer erlaubte Punktnotation), keine Liste in `data-repeat`, unerlaubte Listen-Verschachtelung (siehe C6 oben).
 
 **Gültigkeitsbereich im Repeater:** Innerhalb eines `data-repeat` beziehen sich Namen ohne Präfix nur auf das aktuelle Element. Es gibt keinen Rückgriff auf Felder der Seite. Erreichbar bleiben `page.*`, `global.*`, `site.*`, `home`. **Punktnotation über Verweise** funktioniert auch **innerhalb von Listen-Einträgen** – eine Ebene ab dem Eintrag (z. B. `kategorie.title` in einer Beitragskarte aus `data-repeat="pages"`).
 
@@ -446,6 +451,7 @@ Nur die Direktiven-Namen zählen als Markierungen. Alle anderen `data-`-Attribut
 - `nav` – Liste der Menüseiten für `data-repeat="nav"`. Jedes Element hat `title`, `url` und `current` (`"page"` bei der aktuellen Seite, sonst leer).
 - `home` – URL der Startseite. Für Logo- oder Brand-Links: `<a href="../../index.html" data-attr="href:home">`.
 - **Punktnotation über `reference`:** `kategorie.title`, `kategorie.url`, `kategorie.farbe` → Meta bzw. Felder der referenzierten Seite. Bei `multiple` ist der Schlüssel eine Liste (`data-repeat` darauf). Nur **eine** Lookup-Ebene (kein `kategorie.eltern.title`). Entwurf-Ziel → leer + gebündelte Warnung; fehlend/falscher Typ → Fehler bei veröffentlichter Quelle (7.2 / 8).
+- **Punktnotation über `link` (K1):** `<feld>.url` = fertige Adresse (`page` → Seiten-URL relativ zur Ausgabeseite wie `data-link`; `url` → Adresse nach sicherer-URL-Prüfung). `<feld>.label` = Text. `<feld>.target` = `"_blank"` wenn `newTab`, sonst leer (leeres `target` wird nicht ausgegeben). Setzt ein `<a>` `target="_blank"` aus einem link-Feld, ergänzt der Renderer `rel="noopener"` (vorhandenes `rel` wird erweitert). Entwurf/fehlende `{page}` → `.url` leer + Warnung/Fehler wie bei `reference` → `data-if="mehr.url"` blendet aus. Gilt im Seitenkontext, im `repeater` und in `data-repeat="pages"`.
 - **`pages`-Eintrag:** flache Felder + `title`, `slug`, `url`, `description`, `current`, `id`. Anzahl über `data-count="pages"`, nicht über `pages.count`.
 
 `nav[].url` und `home` liegen im Kontext in Stamm-Form vor (siehe 7.5). Die Tabelle unten beschreibt, was **in der fertigen Ausgabe** steht, nachdem der Renderer einmal auf die Ausgabeseite umgerechnet hat.
@@ -806,3 +812,10 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Verweis auf Entwurf: nicht blockierend (leer + Warnung); fehlend/falscher Typ blockiert Export nur bei veröffentlichter Quelle; `link` zwei Formen `page`/`url` ohne Raten; `select.options` auch Stringliste; `specVersion` bleibt 1 | Paket 3 Freigabe |
 | 2026-12-09 | Prüfstand: `beispiel-blog/` vor Paket 3 belassen; neu `beispiel-blog-2/` mit `erwartet/` | Paket 3 |
 | 2026-12-09 | Backend: Löschwarnung bei referenzierten Seiten; Entwürfe in Seitenauswahl mit „(Entwurf)“ | Paket 3 |
+| 2026-12-09 | **K1** link-Punktnotation `.url`/`.label`/`.target` + `rel="noopener"` | review-ki-v4 |
+| 2026-12-09 | **K2** `data-if="pages"` = Trefferbedingung (gemeinsame Abfrage mit count) | review-ki-v4 |
+| 2026-12-09 | **C3** `data-where` mit wörtlichen Werten in `'…'`; unauflösbarer Schlüssel → Warnung | review-ki-v4 |
+| 2026-12-09 | **C6** Liste in Liste: nur Mehrfach-reference in `pages`-Eintrag; sonst entfernen + Warnung | review-ki-v4 |
+| 2026-12-09 | **C1** check: Mehrfach-reference als `data-repeat` kein marking-unknown | review-ki-v4 |
+| 2026-12-09 | **C2** check: field-unused berücksichtigt Punktnotation/where/sort/style/link | review-ki-v4 |
+| 2026-12-09 | SPEC v0.18; Prüfstand `beispiel-blog-2/` um link/if-pages/where-Literal/Chips ergänzt | review-ki-v4 |
