@@ -368,12 +368,14 @@
     },
 
     /**
-     * Leeres / unfertiges Projekt: keine Seitenart-Schemas oder keine Seiten.
+     * Noch nicht eingerichtet: weder Seiten-Vorlagen noch Baupläne noch Seiten.
      * @returns {Promise<{
      *   notSetup: boolean,
      *   hasPrototype: boolean,
+     *   hasTemplates: boolean,
      *   typeCount: number,
      *   pageCount: number,
+     *   templateCount: number,
      *   message: string
      * }>}
      */
@@ -390,7 +392,21 @@
       } catch (errPages) {
         pages = [];
       }
-      var notSetup = types.length === 0 || pages.length === 0;
+      var templateCount = 0;
+      try {
+        if (await KBS.fs.exists('templates')) {
+          var top = await KBS.fs.list('templates');
+          top.forEach(function (e) {
+            if (e.kind === 'file' && /\.html$/i.test(e.name)) {
+              templateCount += 1;
+            }
+          });
+        }
+      } catch (errTpl) {
+        templateCount = 0;
+      }
+      var notSetup =
+        types.length === 0 && templateCount === 0 && pages.length === 0;
       var hasPrototype = false;
       try {
         if (await KBS.fs.exists('_prototype')) {
@@ -412,8 +428,10 @@
       return {
         notSetup: notSetup,
         hasPrototype: hasPrototype,
+        hasTemplates: templateCount > 0,
         typeCount: types.length,
         pageCount: pages.length,
+        templateCount: templateCount,
         message: message
       };
     }

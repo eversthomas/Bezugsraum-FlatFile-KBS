@@ -210,8 +210,9 @@
           emptyReport.notSetup === true &&
             emptyReport.summary &&
             emptyReport.summary.err === 0 &&
+            emptyReport.summary.warn >= 1 &&
             (emptyReport.findings || []).some(function (f) {
-              return f.level === 'ok' && f.code === 'not-setup' && /noch nicht eingerichtet/.test(f.message);
+              return f.level === 'warn' && f.code === 'not-setup' && /noch nicht eingerichtet/.test(f.message);
             }),
           JSON.stringify(emptyReport.summary) + ' | ' +
             (emptyReport.findings || []).map(function (f) { return f.code + ':' + f.message; }).join(' | ')
@@ -235,6 +236,39 @@
               return f.code === 'not-setup' && /liegt schon ein Prototyp/.test(f.message);
             }),
           (protoReport.findings || []).map(function (f) { return f.message; }).join(' | ')
+        );
+
+        // K2: Vorlagen + Baupläne ohne Seiten → echte Prüfung (nicht notSetup)
+        KBS.fs.attachRoot(KBS.testFs.createRoot({
+          'config/site.json': { specVersion: 1, name: 'T', language: 'de', baseUrl: '' },
+          'schemas/_global.json': { groups: [{ fields: [] }] },
+          'schemas/seite.json': seiteSchema,
+          'templates/seite.html':
+            '<h1 data-field="headline"></h1><img data-image="bild" data-if="bild" alt="">',
+          'content/global.json': { fields: {} },
+          'content/pages/LIESMICH.txt': 'noch keine Seiten'
+        }));
+        var partialSetup = await KBS.check.runProject();
+        assert(
+          'Teilstand nicht notSetup',
+          partialSetup.notSetup !== true,
+          JSON.stringify(partialSetup.summary)
+        );
+        assert(
+          'Teilstand Markierung↔Bauplan',
+          (partialSetup.findings || []).some(function (f) {
+            return f.code === 'schema-ok' || f.code === 'field-unused';
+          }) &&
+            !(partialSetup.findings || []).some(function (f) {
+              return f.code === 'not-setup';
+            }),
+          (partialSetup.findings || []).map(function (f) { return f.code; }).join(',')
+        );
+        assert(
+          'data-if am selben Element ok',
+          !(partialSetup.findings || []).some(function (f) {
+            return f.code === 'optional-no-if' && /bild/.test(f.message);
+          })
         );
 
         // K1: Prüfbericht schreiben

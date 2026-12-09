@@ -360,14 +360,20 @@
       findings.push(finding(level, code, message, where));
     }
 
-    // Leeres / unfertiges Projekt: ruhig melden, nicht rot
+    // Noch nicht eingerichtet: weder Vorlagen noch Baupläne noch Seiten (nie grün)
     if (KBS.content && KBS.content.assessSetup) {
       var setup = await KBS.content.assessSetup();
       if (setup.notSetup) {
-        add('ok', 'not-setup', setup.message, 'Projekt');
+        add(
+          'warn',
+          'not-setup',
+          setup.message,
+          'Projekt',
+          'Prototyp in _prototype/ ablegen und Einrichtung mit der KI starten (start.html).'
+        );
         return {
           findings: findings,
-          summary: { ok: 1, warn: 0, err: 0 },
+          summary: { ok: 0, warn: 1, err: 0 },
           exportProbe: null,
           notSetup: true,
           hasPrototype: setup.hasPrototype
@@ -646,12 +652,13 @@
                   id +
                   '“ (' +
                   (field.label || id) +
-                  ') ohne data-if am umschließenden Element in „' +
+                  ') ohne data-if am Element oder einem Elternelement in „' +
                   u.scan.source +
                   '“. Leere Werte können leere Kästen hinterlassen – data-if="' +
                   id +
-                  '" ergänzen.',
-                u.scan.source
+                  '" am selben Element oder darüber ergänzen.',
+                u.scan.source,
+                'data-if="' + id + '" am Element oder einem Elternelement ergänzen.'
               );
             }
           });

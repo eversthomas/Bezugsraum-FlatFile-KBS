@@ -634,6 +634,8 @@
             Object.keys(emptyGData.fields).length === 0 &&
             emptyPages.length === 0 &&
             emptySetup.notSetup === true &&
+            emptySetup.templateCount === 0 &&
+            emptySetup.typeCount === 0 &&
             /noch nicht eingerichtet/.test(emptySetup.message),
           JSON.stringify(emptySetup)
         );
