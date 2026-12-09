@@ -399,21 +399,32 @@
     });
   }
 
-  /** data-if="pages": Treffer? (count wie data-count, vor limit) */
+  /**
+   * data-if="pages": wahr, wenn die Liste wie ausgegeben ≥1 Eintrag hätte (K2).
+   * Offset zählt; Limit ignorieren, außer data-limit="0" → falsch.
+   * (data-count bleibt: Anzahl ohne Offset/Limit.)
+   */
   function pagesHasHits(element, context) {
     var attrs = pagesAttrsFromElement(element);
+    if (attrs.limit != null && attrs.limit !== '') {
+      var lim = Number(attrs.limit);
+      if (isFinite(lim) && lim === 0) {
+        return false;
+      }
+    }
     var q = queryPages({
       pages: context.pages,
       fromPage: context.fromPage,
       type: attrs.type || undefined,
       where: attrs.where || undefined,
       exclude: attrs.exclude || undefined,
+      offset: attrs.offset,
       lookup: context.lookup,
       warnings: context.warnings,
       templatePath: context.templatePath,
       whereAttr: 'data-where'
     });
-    return q.count > 0;
+    return q.items.length > 0;
   }
 
   function compareSortValues(a, b, descending) {

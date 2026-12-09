@@ -389,7 +389,7 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 | `data-image="hero_bild"` | setzt bei `<img>` die Attribute `src` und `alt` und **entfernt `width`, `height`, `srcset` und `sizes`**, weil sie zum Dummy-Bild gehörten. Alle anderen Attribute (`class`, `loading`, …) bleiben. Ist der Wert leer, wird das ganze `<img>` entfernt – ein Dummy-Bild bleibt nie stehen. |
 | `data-attr="href:url; title:titel"` | setzt Attribute aus Werten. Leere Werte (siehe „leer“) entfernen das Attribut. Ungültige Attributnamen erzeugen eine Warnung, keinen Abbruch. Verboten sind Attribute, die mit `on` beginnen, sowie `srcdoc` – sie werden mit Warnung übersprungen. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
-| `data-if="pages"` | wahr, wenn die **gefilterte** Seitenliste mindestens einen Eintrag hat (K2). Dieselbe Abfrage wie `data-count` (`data-type`, `data-where`, `data-exclude`; Trefferzahl **vor** `data-limit`/`data-offset`). Steht es am Element mit `data-repeat="pages"`, gelten dessen Filterattribute; die Bedingung wird **vor** dem Expandieren der Liste ausgewertet. Ohne `data-type` an einem Element ohne `data-repeat="pages"`: Fehler in der Prüfung, Element ausgeblendet + Warnung. |
+| `data-if="pages"` | wahr, wenn die Liste **so wie ausgegeben** mindestens einen Eintrag hätte (K2 / v0.18 Präzisierung). Filter: `data-type`, `data-where`, `data-exclude`; **`data-offset` zählt** (Offset größer als die Trefferzahl → falsch). **`data-limit` spielt keine Rolle**, außer `data-limit="0"` → falsch. Steht es am Element mit `data-repeat="pages"`, gelten dessen Attribute; Auswertung **vor** dem Expandieren. Ohne `data-type` an einem Element ohne `data-repeat="pages"`: Fehler in der Prüfung, Element ausgeblendet + Warnung. |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
 | `data-repeat="pages"` | Schleife über **veröffentlichte** Seiten. Filter und Sortierung über begleitende Attribute (siehe unten). Pro Eintrag: flache Felder der Seite plus `title`, `slug`, `url`, `description`, `current`, `id`. |
 | `data-count="pages"` | setzt den Textinhalt auf die **Anzahl** der Seiten nach denselben Filtern wie `data-repeat="pages"` (`data-type`, `data-where`, `data-exclude`; **vor** `data-limit`/`data-offset`). |
@@ -403,7 +403,7 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 - `data-type="beitrag"` – Seitentyp (**Pflicht**, außer die Prüfung/Warnung greift)
 - `data-where="kategorie~=page.id"` – Filter mit `=`, `!=`, `~=` (`~=` = enthält, für Mehrfach-`reference`; bei Einfach-`reference` wie `=`)
 - `data-sort="-datum,title"` – Sortierschlüssel; `-` = absteigend; fehlende/ungültige Werte ans Ende (nur Repeat/Count)
-- `data-limit` / `data-offset` – Begrenzung / Versatz (ganze Zahlen ≥ 0); nur bei `data-repeat` (Count/`data-if` zählen **vor** Limit)
+- `data-limit` / `data-offset` – Begrenzung / Versatz (ganze Zahlen ≥ 0); bei `data-repeat` beide wirksam; bei `data-count` ignoriert; bei `data-if="pages"`: Offset wirksam, Limit nur als Sonderfall `0` (sonst ignoriert)
 - `data-exclude="self"` – aktuelle Seite aus der Liste nehmen
 
 `data-repeat="pages"`, `data-count="pages"` und `data-if="pages"` nutzen **dieselbe** Abfrage in `lib` (eine Implementierung für Renderer, Export, Prüfung, Vorschau). Nur `status === "published"`. Leere Liste: mit `data-if="pages"` auf demselben Element (oder einem Elternelement mit denselben Filtern) ausblendbar. Soft-Limit der Abfrage: 500 Treffer + Warnung.
@@ -814,6 +814,7 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Backend: Löschwarnung bei referenzierten Seiten; Entwürfe in Seitenauswahl mit „(Entwurf)“ | Paket 3 |
 | 2026-12-09 | **K1** link-Punktnotation `.url`/`.label`/`.target` + `rel="noopener"` | review-ki-v4 |
 | 2026-12-09 | **K2** `data-if="pages"` = Trefferbedingung (gemeinsame Abfrage mit count) | review-ki-v4 |
+| 2026-12-09 | **v0.18, Präzisierung K2:** `data-if="pages"` wie Ausgabeliste (Offset zählt; Limit nur bei `0` falsch); `data-count` unverändert ohne Offset/Limit | Klärung nach Implementierung |
 | 2026-12-09 | **C3** `data-where` mit wörtlichen Werten in `'…'`; unauflösbarer Schlüssel → Warnung | review-ki-v4 |
 | 2026-12-09 | **C6** Liste in Liste: nur Mehrfach-reference in `pages`-Eintrag; sonst entfernen + Warnung | review-ki-v4 |
 | 2026-12-09 | **C1** check: Mehrfach-reference als `data-repeat` kein marking-unknown | review-ki-v4 |

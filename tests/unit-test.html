@@ -1270,6 +1270,77 @@
           k2bad.w.join('|')
         );
 
+        // K2 Präzisierung: Offset zählt, Limit nur bei 0
+        var k2offBig = KBS.render.page({
+          templateHtml:
+            '<body><section data-if="pages" data-type="beitrag" data-where="kategorie=page.id" data-offset="10">' +
+            '<h2>H</h2></section></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2offBigDoc = new DOMParser().parseFromString(k2offBig.html, 'text/html');
+        assert(
+          'K2 offset > Treffer → weg',
+          !k2offBigDoc.querySelector('section'),
+          'warnings=' + k2offBig.warnings.join('|')
+        );
+
+        var k2offSmall = KBS.render.page({
+          templateHtml:
+            '<body><section data-if="pages" data-type="beitrag" data-where="kategorie=page.id" data-offset="1">' +
+            '<h2>H</h2>' +
+            '<div data-repeat="pages" data-type="beitrag" data-where="kategorie=page.id" data-offset="1">' +
+            '<span data-field="title"></span></div></section></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2offSmallDoc = new DOMParser().parseFromString(k2offSmall.html, 'text/html');
+        assert(
+          'K2 offset < Treffer → bleibt',
+          !!k2offSmallDoc.querySelector('section') &&
+            k2offSmallDoc.querySelectorAll('span').length >= 1,
+          String(k2offSmallDoc.querySelectorAll('span').length)
+        );
+
+        var k2lim0 = KBS.render.page({
+          templateHtml:
+            '<body><div data-if="pages" data-repeat="pages" data-type="beitrag" data-where="kategorie=page.id" data-limit="0">' +
+            '<span data-field="title"></span></div></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2lim0Doc = new DOMParser().parseFromString(k2lim0.html, 'text/html');
+        assert('K2 limit=0 → weg', !k2lim0Doc.querySelector('div'));
+
+        var k2limKeep = KBS.render.page({
+          templateHtml:
+            '<body><section data-if="pages" data-type="beitrag" data-where="kategorie=page.id" data-limit="1">' +
+            '<h2>H</h2></section></body>',
+          templatePath: 'templates/kategorie.html',
+          page: pages[1],
+          pages: pages,
+          partials: {},
+          global: {},
+          site: { name: 'S' }
+        });
+        var k2limKeepDoc = new DOMParser().parseFromString(k2limKeep.html, 'text/html');
+        assert(
+          'K2 limit>0 ändert if nicht',
+          !!k2limKeepDoc.querySelector('section')
+        );
+
         // C3 – Literale in data-where
         var c3 = KBS.render.queryPages({
           pages: pages,
