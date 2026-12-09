@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.16 (Backend-Oberfläche, Accent, Auto-Export, Projekt-Update)
+Stand: v0.17 (Blog: date/reference/color/select/link, Seitenlisten, data-style/format)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -41,7 +41,7 @@ core/
 │   ├── slugs.js           # Slug-Regeln: Format, Umschrift, Eindeutigkeit, reservierte Namen
 │   ├── schema.js          # Schemas lesen und prüfen
 │   ├── content.js         # Inhalte lesen, schreiben, gegen Schema prüfen
-│   ├── pages.js           # Seiten anlegen, duplizieren, Papierkorb, Sortieren (3c)
+│   ├── pages.js           # Seiten anlegen/duplizieren/Papierkorb/Sortieren; Abfrage queryPages (pages/count)
 │   ├── validators.js      # Prüfregeln je Feldtyp (Register)
 │   ├── render.js          # Renderer-Kern: lädt Template, ruft Direktiven auf
 │   ├── directives/        # ein Baustein pro data-Markierung
@@ -53,7 +53,10 @@ core/
 │   │   ├── repeat.js      # data-repeat
 │   │   ├── partial.js     # data-partial
 │   │   ├── link.js        # data-link
-│   │   └── class.js       # data-class
+│   │   ├── class.js       # data-class
+│   │   ├── style.js       # data-style
+│   │   ├── format.js      # data-format
+│   │   └── count.js       # data-count
 │   ├── paths.js           # Umrechnung relativer Pfade
 │   ├── export.js          # Export nach dist/ (inkl. dryRun für pruefen.html)
 │   ├── check.js           # Projektprüfung Templates ↔ Schemas ↔ Inhalt
@@ -71,7 +74,12 @@ core/
         ├── text.js
         ├── textarea.js
         ├── image.js
-        └── repeater.js    # ab Schritt 3b
+        ├── repeater.js
+        ├── date.js
+        ├── reference.js
+        ├── color.js
+        ├── select.js
+        └── link.js
 ```
 
 Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `lib` setzt voraus, dass `admin` geladen ist. Innerhalb von `lib` greift nur `fs.js` auf Dateien und Browser-Speicher zu.
@@ -80,7 +88,7 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 
 - **Direktiven:** Jede Datei in `directives/` meldet sich selbst an:
   `KBS.directives.register('field', { phase: 'value', apply(element, context) { … } })`.
-  Phasen in fester Reihenfolge: `partial` → `structure` (repeat) → `condition` (if) → `value` (field, html, image, attr). Danach folgt die Pfad-Umrechnung durch den Renderer selbst. Innerhalb einer Phase gilt die Reihenfolge der Registrierung.
+  Phasen in fester Reihenfolge: `partial` → `structure` (repeat) → `condition` (if) → `value` (field, html, image, attr, class, link, style, format, count). Danach folgt die Pfad-Umrechnung durch den Renderer selbst. Innerhalb einer Phase gilt die Reihenfolge der Registrierung.
   Der Renderer kennt keine einzelne Markierung, er arbeitet nur das Register Phase für Phase ab. Eine neue Markierung ist eine neue Datei, die sich mit Phase registriert – ohne Änderung an `render.js`.
   Reserviert sind genau die Namen, die im Register stehen (`data-<name>`). Andere `data-`-Attribute werden ignoriert, nicht gewarnt.
 - **Feldtypen:** Jede Datei in `fieldtypes/` meldet sich selbst an:
@@ -148,10 +156,11 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 └── dist/               # Export-Ergebnis – gehört allein dem Export, wird bei jedem Export vollständig neu erzeugt
 ```
 
-**Während der Entwicklung** liegen im Repository die Prüfstände `beispiel/` und `beispiel-blog/`. Beide sind Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm). Das Backend öffnet sie nur lesend, sobald `erwartet/` vorhanden ist (Prüfstand-Schutz).
+**Während der Entwicklung** liegen im Repository die Prüfstände `beispiel/`, `beispiel-blog/` und `beispiel-blog-2/`. Es sind Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm). Das Backend öffnet sie nur lesend, sobald `erwartet/` vorhanden ist (Prüfstand-Schutz).
 
 - `beispiel/` – schlichte Praxis-Site inkl. Soll-HTML in `erwartet/` (Renderer-/Export-Vergleich).
-- `beispiel-blog/` – Blog aus Testlauf 1 (Regressions-Prüfstand für Prüfung/Markierungen); `erwartet/` enthält nur einen Hinweis.
+- `beispiel-blog/` – Blog aus Testlauf 1 **vor** Paket 3 (Regression; manuelle Listen/Text-Übergänge); `erwartet/` enthält nur einen Hinweis.
+- `beispiel-blog-2/` – derselbe Blog **mit** Paket-3-Mitteln (`reference`, `pages`-Listen, `date`/`color`, …) inkl. Soll-HTML in `erwartet/` für Start, eine Kategorie und einen Beitrag.
 
 Für manuelle Schreibtests dient `spielwiese/`.
 
@@ -264,14 +273,24 @@ Schema-Optionen auf Seitentyp-Ebene: `creatable` (siehe 5.1).
 | `textarea` | `"string"` (Zeilenumbrüche erlaubt) | `maxLength`, `rows` | 3 |
 | `image` | `{ "src": "media/datei.jpg", "alt": "…" }` | `maxWidth` (Standard 1600) | 3 |
 | `repeater` | `[ { … }, { … } ]` | `fields`, `min`, `max`, `itemLabel` (ID des Unterfelds für die Kurzbeschriftung), `itemName` (Bezeichnung eines Eintrags, z. B. „Leistung“) | 3b |
-| `link` | `{ "url": "…", "label": "…", "newTab": false }` | – | später |
+| `date` | `"2026-11-28"` (ISO `YYYY-MM-DD`) | `required` | Blog |
+| `reference` | Seiten-**ID** (String) bzw. mit `multiple: true` eine Liste von IDs | `targetType` (Seitentyp-ID, Pflicht), `multiple`, `max` | Blog |
+| `color` | `"#2F5FFF"` (Hex, 3 oder 6 Stellen) | `required` | Blog |
+| `select` | einer der Options-Werte (String) | `options` (Liste von Strings **oder** `{ value, label }`), `required` | Blog |
+| `link` | siehe unten – zwei eindeutige Formen | – | Blog |
 | `richtext` | `"<p>…</p>"` (eingeschränktes HTML) | – | später |
-| `select` | `"wert"` | `options` | später |
 | `boolean` | `true/false` | – | später |
-| `date` | `"2026-12-07"` | – | später |
-| `reference` | `"seiten-id"` | `targetType` | später |
 
-Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerhalb des Repeaters eindeutig sein (`titel`, `text`). Verschachtelte Repeater sind in v1 nicht erlaubt.
+**`link` – genau eine von zwei Formen** (kein Raten zwischen ID und Pfad):
+- Intern: `{ "page": "<seiten-id>", "label": "…", "newTab": false }`
+- Extern: `{ "url": "https://…\|mailto:…\|tel:…\|#…", "label": "…", "newTab": false }`  
+  Erlaubte `url`-Schemata wie bei sicheren URLs (7.2). Relative Projektpfade sind in `url` nicht vorgesehen.
+
+**`reference`:** speichert immer die Seiten-`id`, nie den Slug. `targetType` begrenzt die Auswahlliste im Backend.
+
+**`select.options`:** entweder `["a","b"]` (dann `value = label`) oder `[{ "value": "a", "label": "Anzeige A" }, …]`.
+
+Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerhalb des Repeaters eindeutig sein (`titel`, `text`). Verschachtelte Repeater sind in v1 nicht erlaubt. `specVersion` bleibt `1` (keine Migration).
 
 ---
 
@@ -327,6 +346,8 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 - **Unpassender Wert in einem Pflichtfeld:** Der Platzhalter bietet „Wert ersetzen“. Nach Rückfrage („Der bisherige Inhalt geht verloren“) wird das Feld leer und bearbeitbar. Ohne diese ausdrückliche Handlung bleibt der Wert erhalten.
 - **Zeilenumbrüche:** `\r\n` bleibt erhalten, solange das Feld nicht bearbeitet wird. Ein `text`-Feld, dessen gespeicherter Wert Zeilenumbrüche enthält, wird als `textarea` angezeigt, damit Bearbeiten keine Umbrüche löscht.
 - Ein leeres, nicht verpflichtendes Bildfeld wird als „kein Bild“ gespeichert (Schlüssel fehlt oder `null`), nie als `{ "src": "", "alt": "" }`. Ein gesetztes Bild lässt sich im Formular wieder entfernen.
+- **Leer bei den Blog-Feldtypen** (gleiche Funktion wie 7.2): `date` / `select` / `color` / einfaches `reference`: fehlender Schlüssel, `null` oder `""`. Mehrfach-`reference`: fehlend, `null` oder `[]`. `link`: fehlend, `null`, oder Objekt ohne brauchbares `page` bzw. `url` (leerer String zählt als unbrauchbar).
+- **`reference` speichert IDs**, nie Slugs. Verwaiste oder falsch typisierte Ziele bleiben im Wert erhalten; Backend zeigt einen Hinweis. Ob Export blockiert, regelt Abschnitt 8.
 
 ### 6.2 Globale Inhalte – `content/global.json`
 
@@ -369,9 +390,24 @@ Ein `repeater` enthält eine eigene `fields`-Liste. Deren IDs müssen nur innerh
 | `data-attr="href:url; title:titel"` | setzt Attribute aus Werten. Leere Werte (siehe „leer“) entfernen das Attribut. Ungültige Attributnamen erzeugen eine Warnung, keinen Abbruch. Verboten sind Attribute, die mit `on` beginnen, sowie `srcdoc` – sie werden mit Warnung übersprungen. |
 | `data-if="hero_bild"` | entfernt das Element, wenn der Wert leer ist |
 | `data-repeat="leistungen"` | Schleife: Das **erste Kind-Element** ist die Vorlage für jeden Eintrag, alle weiteren Kinder (Dummy-Kopien aus dem Prototyp) werden entfernt. Innerhalb gelten die Feld-IDs des Repeaters (`data-field="titel"`). |
+| `data-repeat="pages"` | Schleife über **veröffentlichte** Seiten. Filter und Sortierung über begleitende Attribute (siehe unten). Pro Eintrag: flache Felder der Seite plus `title`, `slug`, `url`, `description`, `current`, `id`. |
+| `data-count="pages"` | setzt den Textinhalt auf die **Anzahl** der Seiten nach denselben Filtern wie `data-repeat="pages"` (`data-type`, `data-where`, `data-exclude`; **vor** `data-limit`/`data-offset`). |
 | `data-partial="header"` | ersetzt das Element vollständig durch den Inhalt von `templates/partials/header.html`. Das Platzhalter-Element selbst (inklusive seiner Attribute) verschwindet. Ein Partial darf mehrere Wurzelelemente haben. |
 | `data-link="kontakt"` | setzt `href` auf die veröffentlichte Seite mit diesem Slug in Stamm-Form (`index` → `/`, sonst `<slug>/`); danach normale Pfadumrechnung. Fehlt die Zielseite oder ist sie Entwurf: Warnung und Element wird entfernt (kein toter `#`-Link). |
 | `data-class="active:current"` | fügt die CSS-Klasse hinzu, wenn der Wert nicht leer ist, und entfernt sie sonst – auch wenn sie schon im Template steht. Mehrere Paare mit Semikolon (`klasse:schlüssel; …`). |
+| `data-style="background:farbe; color:textfarbe"` | setzt erlaubte Inline-CSS-Eigenschaften aus Werten. Erlaubt: `color`, `background`, `background-color`, `border-color` und **eigene Variablen** `--name`. Werte nur Farben: Hex (`#rgb`/`#rrggbb`), `transparent`, `currentColor`, `rgb()`/`rgba()`/`hsl()`. Kein `url()`, keine anderen Werte. `background` nur mit Farbwert. Ungültig → Eigenschaft weglassen + Warnung. |
+| `data-format="d. MMM yyyy"` | formatiert den Wert eines `date`-Felds (ISO) am Element. Platzhalter: `d`, `dd`, `M`, `MM`, `MMM`, `MMMM`, `yy`, `yyyy`. Monatsnamen aus `site.language` (mindestens `de`, `en`). Unbekanntes Muster → ISO-Rohwert + Warnung. |
+
+**Attribute nur an `data-repeat="pages"` bzw. `data-count="pages"`:**
+- `data-type="beitrag"` – Seitentyp (bei `pages` **Pflicht**)
+- `data-where="kategorie~=page.id"` – Filter mit `=`, `!=`, `~=` (`~=` = enthält, für Mehrfach-`reference`; bei Einfach-`reference` wie `=`)
+- `data-sort="-datum,title"` – Sortierschlüssel; `-` = absteigend; fehlende/ungültige Werte ans Ende
+- `data-limit` / `data-offset` – Begrenzung / Versatz (ganze Zahlen ≥ 0); nur bei `data-repeat`
+- `data-exclude="self"` – aktuelle Seite aus der Liste nehmen
+
+`data-repeat="pages"` und `data-count="pages"` nutzen **dieselbe** Abfrage in `lib` (eine Implementierung für Renderer, Export, Prüfung, Vorschau). Nur `status === "published"`. Leere Liste: mit `data-if` auf demselben Element ausblendbar. Soft-Limit der Abfrage: 500 Treffer + Warnung.
+
+**Mehrfach-`reference` als Repeat-Quelle:** `data-repeat="kategorie"` (Feld-ID) durchläuft die referenzierten **veröffentlichten** Seiten; Kontext je Eintrag wie bei `pages`. Entwurf-Ziele entfallen (Wert leer) mit gebündelter Warnung je Ziel.
 
 Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
@@ -379,23 +415,27 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 
 **Tests räumen auf:** Testfälle, die Direktiven registrieren, entfernen sie danach wieder (`KBS.directives.unregister(name)`), damit Tests sich nicht gegenseitig beeinflussen.
 
-**Reservierte Namen:** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link`, `data-class`. Nur diese sind Direktiven. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
+**Reservierte Namen (Direktiven):** `data-field`, `data-html`, `data-image`, `data-attr`, `data-if`, `data-repeat`, `data-partial`, `data-link`, `data-class`, `data-style`, `data-format`, `data-count`.  
+**Reservierte Begleit-Attribute** (nur an `data-repeat="pages"` / `data-count="pages"` gültig, keine eigenen Direktiven): `data-type`, `data-where`, `data-sort`, `data-limit`, `data-offset`, `data-exclude`.  
+Nur die Direktiven-Namen zählen als Markierungen. Alle anderen `data-`-Attribute (z. B. vom Prototyp-JavaScript genutzte) bleiben unangetastet erhalten. Die KI prüft in Station 1, ob der Prototyp reservierte Namen bereits für eigene Zwecke verwendet, und meldet das.
 
 **Relative `.html`-Links** in Vorlagen und Partials (Prototyp-Rest, z. B. `href="karte.html"`), die keine Projektdatei meinen, erzeugen in Export und Prüfung eine deutliche Warnung mit Quelldatei und Ziel. Für interne Seitenlinks `data-link` oder stamm-relative Pfade (`/karte/`) verwenden.
 
-**Was als „leer“ gilt** (für `data-if`, `data-attr`, `data-image` und für die Prüfung von Pflichtfeldern – überall dieselbe Funktion): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Objekt ohne Schlüssel, ein Objekt mit Schlüssel `src`, aber leerem `src` oder ein Objekt nur mit `alt`. Die Zahl `0` gilt als vorhanden.
+**Was als „leer“ gilt** (für `data-if`, `data-attr`, `data-image` und für die Prüfung von Pflichtfeldern – überall dieselbe Funktion): `undefined`, `null`, `false`, ein leerer oder nur aus Leerzeichen bestehender String, eine leere Liste, ein Objekt ohne Schlüssel, ein Objekt mit Schlüssel `src`, aber leerem `src` oder ein Objekt nur mit `alt`, sowie `link`-Objekte ohne brauchbares `page`/`url`. Die Zahl `0` gilt als vorhanden.
 
-**Sichere URLs:** Für URL-Attribute (`href`, `src`, `action`, `formaction`, `poster`, `cite`) aus Inhaltswerten werden vor der Prüfung Steuerzeichen und Leerraum am Rand entfernt. Erlaubt sind nur relative Pfade sowie `http:`, `https:`, `mailto:`, `tel:` und Anker (`#…`). Alles andere (z. B. `javascript:`, `data:`) wird mit Warnung entfernt.
+**Verweis auf Entwurf beim Lookup** (Punktnotation, Listen, `data-if`): Das Ziel gilt als **leer** (nicht blockierend). Pro Ziel eine gebündelte Warnung. Elemente mit `data-if` auf diesem Wert entfallen. **Fehlendes** Ziel oder **falscher Typ** (`targetType`): Fehler – blockiert den Export, aber nur wenn die **Quellseite veröffentlicht** ist (gleiche Regel für Punktnotation und Listen).
+
+**Sichere URLs:** Für URL-Attribute (`href`, `src`, `action`, `formaction`, `poster`, `cite`) aus Inhaltswerten werden vor der Prüfung Steuerzeichen und Leerraum am Rand entfernt. Erlaubt sind nur relative Pfade sowie `http:`, `https:`, `mailto:`, `tel:` und Anker (`#…`). Alles andere (z. B. `javascript:`, `data:`) wird mit Warnung entfernt. Bei Feldtyp `link` entscheidet die Form: `page` → interne Seiten-URL; `url` → sichere URL wie oben – **kein Raten** zwischen ID und Pfad.
 
 **Werte, die nicht passen, warnen immer:** ein fehlender Schlüssel, ein Objekt in `data-field`, keine Liste in `data-repeat`, ein verschachtelter Repeater („verschachtelte Repeater sind in v1 nicht erlaubt“).
 
-**Gültigkeitsbereich im Repeater:** Innerhalb eines `data-repeat` beziehen sich Namen ohne Präfix nur auf das aktuelle Element. Es gibt keinen Rückgriff auf Felder der Seite. Erreichbar bleiben `page.*`, `global.*`, `site.*`, `home`.
+**Gültigkeitsbereich im Repeater:** Innerhalb eines `data-repeat` beziehen sich Namen ohne Präfix nur auf das aktuelle Element. Es gibt keinen Rückgriff auf Felder der Seite. Erreichbar bleiben `page.*`, `global.*`, `site.*`, `home`. **Punktnotation über Verweise** funktioniert auch **innerhalb von Listen-Einträgen** – eine Ebene ab dem Eintrag (z. B. `kategorie.title` in einer Beitragskarte aus `data-repeat="pages"`).
 
 **Partials:** Ein Partial wird in einen `<template>`-Wrapper geparst, damit auch Tabellenzeilen und andere Fragmente erhalten bleiben. Rekursionsschutz über die Kette der eingebundenen Namen: Taucht ein Name in seiner eigenen Kette erneut auf, wird mit Warnung abgebrochen. Maximale Tiefe 10. Die Anzahl gleicher Partials auf einer Seite ist unbegrenzt.
 
 **`data-html`:** Markierungen innerhalb eingefügter HTML-Inhalte werden nicht ausgewertet. Die Bereinigung des HTML selbst folgt mit dem Feldtyp `richtext`.
 
-**Reihenfolge beim Rendern:** zuerst `data-partial` (rekursiv, damit Partials selbst Markierungen enthalten dürfen), danach `data-repeat`, `data-if`, dann alle übrigen Markierungen, zuletzt die Pfad-Umrechnung.
+**Reihenfolge beim Rendern:** zuerst `data-partial` (rekursiv, damit Partials selbst Markierungen enthalten dürfen), danach `data-repeat`, `data-if`, dann alle übrigen Markierungen (`data-field`, `data-attr`, `data-style`, `data-format`, `data-count`, …), zuletzt die Pfad-Umrechnung. Phasen: `data-format` und `data-style` in Phase `value`; `data-count` in Phase `value`.
 
 ### 7.3 Verfügbare Werte
 
@@ -405,6 +445,8 @@ Alle `data-`-Markierungen werden beim Rendern aus dem Ergebnis entfernt.
 - `site.name`, `site.language`
 - `nav` – Liste der Menüseiten für `data-repeat="nav"`. Jedes Element hat `title`, `url` und `current` (`"page"` bei der aktuellen Seite, sonst leer).
 - `home` – URL der Startseite. Für Logo- oder Brand-Links: `<a href="../../index.html" data-attr="href:home">`.
+- **Punktnotation über `reference`:** `kategorie.title`, `kategorie.url`, `kategorie.farbe` → Meta bzw. Felder der referenzierten Seite. Bei `multiple` ist der Schlüssel eine Liste (`data-repeat` darauf). Nur **eine** Lookup-Ebene (kein `kategorie.eltern.title`). Entwurf-Ziel → leer + gebündelte Warnung; fehlend/falscher Typ → Fehler bei veröffentlichter Quelle (7.2 / 8).
+- **`pages`-Eintrag:** flache Felder + `title`, `slug`, `url`, `description`, `current`, `id`. Anzahl über `data-count="pages"`, nicht über `pages.count`.
 
 `nav[].url` und `home` liegen im Kontext in Stamm-Form vor (siehe 7.5). Die Tabelle unten beschreibt, was **in der fertigen Ausgabe** steht, nachdem der Renderer einmal auf die Ausgabeseite umgerechnet hat.
 
@@ -486,8 +528,9 @@ Der Renderer setzt in jedem Dokument automatisch:
 4. **Verweise:** fehlende Ziele unter `assets/` und `media/`.
 5. **`static/`:** enthält `assets/`, `media/` oder `index.html` in der obersten Ebene.
 6. **Seitendateien, die nicht lesbar sind** (ungültiges JSON) – weil ihr Status nicht feststellbar ist.
+7. **`reference` und `link.page` auf veröffentlichten Quellseiten:** Ziel **fehlt** oder hat **falschen Typ** (`targetType`). Gleiches gilt für Punktnotation und Listen, die solche Ziele auflösen.
 
-**Nicht blockierend** (nur Warnung): Fehler in Entwürfen (auch fehlendes Schema, Slug-Format), abweichende `id` (6.1), Warnungen des Renderers, Verweise auf `static/`, Seiten oder andere lokale Ziele, die nicht gefunden werden.
+**Nicht blockierend** (nur Warnung): Fehler in Entwürfen (auch fehlendes Schema, Slug-Format), abweichende `id` (6.1), Warnungen des Renderers, Verweise auf `static/`, Seiten oder andere lokale Ziele, die nicht gefunden werden, **`reference`/`link.page` auf ein Entwurfs-Ziel** (Wert gilt als leer; gebündelte Warnung je Ziel; Elemente mit `data-if` entfallen).
 
 **Warnungen** werden nach dem Export vollständig aufgelistet.
 
@@ -549,6 +592,11 @@ Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Sk
 - `maxLength` mit Zeichenzähler.
 - **Bildfeld:** Datei wählen → per Canvas auf `maxWidth` verkleinern → als bereinigter Dateiname in `content/media/` speichern (bei Namensgleichheit Suffix `-2`, `-3`, …). Vorschaubild im Formular. Alt-Text-Feld direkt darunter. Fehlt der Alt-Text, erscheint ein Hinweis zur Barrierefreiheit.
 - **Slug ändern:** Hinweis, dass sich damit die Adresse der Seite ändert.
+- **`date`:** natives Datumsfeld; Speichern als ISO `YYYY-MM-DD`.
+- **`reference`:** Auswahlliste der Seiten mit `targetType`; Entwürfe mit Zusatz „(Entwurf)“. Mehrfach: Chips + Hinzufügen, begrenzt durch `max`. Ziel-Entwurf → Warnung am Feld, kein Speichern-Block.
+- **`color`:** Hex-Textfeld + nativer Farbwähler, synchron.
+- **`select`:** Dropdown aus `options` (Strings oder `{ value, label }`).
+- **`link`:** Umschalter **Seite / Adresse** – genau eine Form (`page` oder `url`), plus Label und „In neuem Tab“. Kein Raten zwischen ID und Pfad.
 
 ### Speichern
 - Ausdrücklicher Button „Speichern“ und `Cmd/Strg+S`. Ungespeicherte Änderungen sind sichtbar markiert. Beim Seitenwechsel oder Schließen mit offenen Änderungen wird nachgefragt.
@@ -583,7 +631,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Sk
 - Links in der Vorschau sind deaktiviert. Die Logik bleibt vollständig in `preview.js`, damit sie später ausgetauscht werden kann.
 
 ### Präzisierungen nach dem Plan zu Schritt 3
-- **Noch nicht unterstützte Feldtypen** (z. B. `link` oder `richtext`, solange sie nicht gebaut sind): Das Formular zeigt einen ruhigen Platzhalter („Dieses Feld kann ab einer späteren Version hier bearbeitet werden“). Der Wert wird beim Speichern **unverändert** übernommen. Gleiches gilt für unbekannte Feldtypen, dann zusätzlich mit Warnung.
+- **Noch nicht unterstützte Feldtypen** (z. B. `richtext` oder `boolean`, solange sie nicht gebaut sind): Das Formular zeigt einen ruhigen Platzhalter („Dieses Feld kann ab einer späteren Version hier bearbeitet werden“). Der Wert wird beim Speichern **unverändert** übernommen. Gleiches gilt für unbekannte Feldtypen, dann zusätzlich mit Warnung.
 - **Wann Fehler erscheinen:** Zeichenzähler laufen live mit. Fehlermeldungen am Feld erscheinen erst beim Verlassen des Feldes oder beim Speichern, nicht bei jedem Tastendruck. Ist ein Fehler einmal sichtbar, verschwindet er live, sobald er behoben ist.
 - **Seiten mit Hinweisen** sind in der Seitenliste markiert, damit „gespeichert mit Hinweisen“ nicht wie „fertig“ wirkt.
 - **Bildschirmbreite:** Schritt 3 ist für Desktop ab ca. 1280 px gebaut. Die Vorschau lässt sich ein- und ausblenden, damit das Formular auf kleineren Bildschirmen Platz bekommt.
@@ -621,6 +669,7 @@ Die Gestaltung folgt dem Editorial-UX-Skill (Entwicklungsordner `Editorial-UX-Sk
 - In den Seiteneigenschaften: „Seite löschen“, **mit Bestätigung**, die den Seitentitel nennt.
 - Die Startseite (`index`) kann nicht gelöscht werden.
 - Eine Seite mit Unterseiten kann nicht gelöscht werden; die Meldung bittet, die Unterseiten zuerst zu verschieben oder zu löschen.
+- **Verweise:** Wird die Seite von anderen Seiten per `reference` oder `link.page` referenziert, warnt die Bestätigung mit **Anzahl und Liste** der verweisenden Seiten (Titel), bevor der Papierkorb greift.
 - **Papierkorb statt endgültigem Löschen:** Die Datei wird nach `content/_trash/<id>-<datum>.json` verschoben. Medien bleiben unangetastet.
 - In der Seitenliste gibt es unten einen Eintrag „Papierkorb“ mit „Wiederherstellen“. Wiederhergestellte Seiten kommen als Entwurf zurück; ist ihr Slug inzwischen vergeben, wird er mit Suffix ergänzt.
 - Fehlt die ehemalige Elternseite, landet die wiederhergestellte Seite auf der **obersten Ebene** mit Hinweis („Elternseite fehlt“).
@@ -753,3 +802,7 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Optionaler Auto-Export nach Speichern (Probe zuerst, dist/ nur ohne Fehler) | Testbericht 1 (D10.5) |
 | 2026-12-09 | `werkzeuge/projekt-aktualisieren.sh`; README Update-Pfad; Version auf start.html | Testbericht 1 |
 | 2026-12-09 | SPEC v0.16: Backend-Oberfläche, Accent, Auto-Export, Projekt-Update | Testbericht 1 (Paket 2) |
+| 2026-12-09 | Blog-Feldtypen `date`/`reference`/`color`/`select`/`link`; `data-repeat="pages"` + `data-count`; Punktnotation über Verweise (eine Ebene, auch in Listen); `data-style` inkl. `--vars`; `data-format` mit festem Platzhaltersatz | Paket 3 |
+| 2026-12-09 | Verweis auf Entwurf: nicht blockierend (leer + Warnung); fehlend/falscher Typ blockiert Export nur bei veröffentlichter Quelle; `link` zwei Formen `page`/`url` ohne Raten; `select.options` auch Stringliste; `specVersion` bleibt 1 | Paket 3 Freigabe |
+| 2026-12-09 | Prüfstand: `beispiel-blog/` vor Paket 3 belassen; neu `beispiel-blog-2/` mit `erwartet/` | Paket 3 |
+| 2026-12-09 | Backend: Löschwarnung bei referenzierten Seiten; Entwürfe in Seitenauswahl mit „(Entwurf)“ | Paket 3 |
