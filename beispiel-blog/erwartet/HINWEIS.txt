@@ -1,0 +1,1 @@
+Prüfstand beispiel-blog (Blog „interaktionen“ aus Testlauf 1). Nur lesen. Erwartung nach Korrekturen: Prüfung 0 rot, höchstens 1 gelber Befund (Links auf Entwürfe, gebündelt).

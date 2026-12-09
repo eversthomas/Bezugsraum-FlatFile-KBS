@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-4",
+  "type": "beitrag",
+  "title": "Wie Organisationen lernen, loszulassen",
+  "slug": "wie-organisationen-lernen-loszulassen",
+  "description": "Kontrolle abzugeben ist schwerer als sie zu behalten — und meist klüger.",
+  "parent": null,
+  "order": 140,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "KI",
+    "farbe": "#2F5FFF",
+    "textfarbe": "#1D3FD1",
+    "datum": "14. Nov 2026",
+    "lesezeit": "8 Min",
+    "auszug": "Kontrolle abzugeben ist schwerer als sie zu behalten — und meist klüger.",
+    "absaetze": [
+      {
+        "text": "Kontrolle abzugeben ist schwerer als sie zu behalten — und meist klüger."
+      },
+      {
+        "text": "Digitalisierung wird oft als technisches Projekt verstanden, ist aber vor allem eine kulturelle Verschiebung. Werkzeuge ändern sich schnell, Gewohnheiten langsamer."
+      },
+      {
+        "text": "Der Unterschied zwischen Tool und Transformation liegt meist nicht im Code, sondern in der Haltung dahinter."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "KI"
+      },
+      {
+        "tag": "Essay"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Zwischen Effizienz und Sinn",
+        "farbe": "#2F5FFF",
+        "adresse": "zwischen-effizienz-und-sinn/"
+      },
+      {
+        "titel": "Warum Komplexität kein Grund zur Resignation ist",
+        "farbe": "#2F5FFF",
+        "adresse": "warum-komplexitaet-kein-grund-zur-resignation-ist/"
+      },
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "farbe": "#E8392A",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      }
+    ]
+  }
+}

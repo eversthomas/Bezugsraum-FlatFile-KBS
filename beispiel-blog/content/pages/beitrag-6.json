@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-6",
+  "type": "beitrag",
+  "title": "Die Illusion der Kontrolle in Teams",
+  "slug": "die-illusion-der-kontrolle-in-teams",
+  "description": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",
+  "parent": null,
+  "order": 160,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "Systemtheorie",
+    "farbe": "#E8392A",
+    "textfarbe": "#B8291B",
+    "datum": "5. Nov 2026",
+    "lesezeit": "6 Min",
+    "auszug": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",
+    "absaetze": [
+      {
+        "text": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält."
+      },
+      {
+        "text": "Innovation wird oft mit Geschwindigkeit verwechselt. Dabei entsteht das Neue selten im Sprint, sondern im geduldigen Umgang mit dem, was bereits da ist."
+      },
+      {
+        "text": "Die interessantesten Durchbrüche passieren dort, wo niemand hinschaut – abseits der Bühne."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Systemtheorie"
+      },
+      {
+        "tag": "Einblick"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "farbe": "#E8392A",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      },
+      {
+        "titel": "Warum Komplexität kein Grund zur Resignation ist",
+        "farbe": "#2F5FFF",
+        "adresse": "warum-komplexitaet-kein-grund-zur-resignation-ist/"
+      },
+      {
+        "titel": "Arbeit, die sich nicht nach Arbeit anfühlt",
+        "farbe": "#0E9E63",
+        "adresse": "arbeit-die-sich-nicht-nach-arbeit-anfuehlt/"
+      }
+    ]
+  }
+}

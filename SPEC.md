@@ -146,11 +146,12 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 └── dist/               # Export-Ergebnis – gehört allein dem Export, wird bei jedem Export vollständig neu erzeugt
 ```
 
-**Während der Entwicklung** liegt im Repository zusätzlich der Ordner `beispiel/`. Er ist ein Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm) und dient als Testgrundlage. Das Backend wählt ihn als Projektordner.
+**Während der Entwicklung** liegen im Repository die Prüfstände `beispiel/` und `beispiel-blog/`. Beide sind Projektordner mit `config/`, `schemas/`, `templates/`, `assets/`, `content/` (ohne `core/`, `admin.html`, `SPEC.md`, `_prototype/` – die liegen im Repository-Stamm). Das Backend öffnet sie nur lesend, sobald `erwartet/` vorhanden ist (Prüfstand-Schutz).
 
-Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklungsartefakt mit von Hand geschriebenen Soll-Ausgaben. Er gehört nicht zur Projektstruktur, wird nie exportiert und vom Backend ignoriert.
+- `beispiel/` – schlichte Praxis-Site inkl. Soll-HTML in `erwartet/` (Renderer-/Export-Vergleich).
+- `beispiel-blog/` – Blog aus Testlauf 1 (Regressions-Prüfstand für Prüfung/Markierungen); `erwartet/` enthält nur einen Hinweis.
 
-`beispiel/` ist ein fester Prüfstand und wird nur zusammen mit `erwartet/` geändert. Für manuelle Tests dient `spielwiese/`.
+Für manuelle Schreibtests dient `spielwiese/`.
 
 `docs/` (inkl. `docs/reviews/`) ist Entwicklungsdokumentation und gehört nicht zu einem Nutzerprojekt. `ki/` ist Anleitung für die KI und Teil des ausgelieferten Pakets. Einstieg für die KI: `ki/SKILL.md` (Kurzverweise: `CLAUDE.md`, `AGENTS.md`, `.cursor/rules/kbs.mdc`).
 
@@ -722,3 +723,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-08 | „Wert ersetzen“ (6.1b) gilt auch für Pflicht-Unterfelder im Repeater | Review-Widerspruch geklärt |
 | 2026-12-09 | `pruefen.html` + `check.js`; Einstieg über `ki/SKILL.md` statt `START.md`; `status.json` / `PROJEKT.md` / `REDAKTION.md` in der Ordnerstruktur | KI-Einrichtungsdokumente |
 | 2026-12-09 | Prüfmonitor → `config/pruefbericht.md`; Teilstände ohne Seiten prüfbar; `data-link` / `data-class`; `schritt` in `status.json`; Paket ohne LIESMICH in assets/media/static | Review KI-Dokumente (K1–K4, S9/S10/S13, N8) |
+| 2026-12-09 | Prüfstand `beispiel-blog/` (Blog aus Testlauf 1) als zweiter lesender Regressions-Prüfstand | Testbericht 1 |

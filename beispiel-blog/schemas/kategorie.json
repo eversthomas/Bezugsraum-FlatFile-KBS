@@ -1,0 +1,89 @@
+{
+  "type": "kategorie",
+  "label": "Kategorie",
+  "template": "kategorie.html",
+  "creatable": true,
+  "help": "Eine Themenseite mit den Beiträgen dieser Kategorie. Der Titel der Seite ist der Kategoriename.",
+  "groups": [
+    {
+      "label": "Kopf der Kategorie",
+      "help": "Das Farbquadrat vor dem Namen. Die Farbe gilt auch für die Flächen ohne Bild.",
+      "fields": [
+        {
+          "id": "kat_farbe",
+          "type": "text",
+          "label": "Farbe der Kategorie",
+          "help": "Quadrat vor dem Namen und Farbfläche der Karten ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+          "maxLength": 20,
+          "required": true,
+          "placeholder": "#2F5FFF"
+        }
+      ]
+    },
+    {
+      "label": "Beiträge",
+      "help": "Die Karten unter dem Kopf. Die Anzahl oben berechnet sich von selbst.",
+      "fields": [
+        {
+          "id": "beitraege",
+          "type": "repeater",
+          "label": "Beiträge dieser Kategorie",
+          "help": "Jeder Eintrag erscheint als Karte im Raster.",
+          "itemName": "Beitrag",
+          "itemLabel": "titel",
+          "min": 0,
+          "max": 60,
+          "fields": [
+            {
+              "id": "titel",
+              "type": "text",
+              "label": "Titel",
+              "help": "Überschrift des Beitrags, höchstens 80 Zeichen.",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "adresse",
+              "type": "text",
+              "label": "Adresse des Beitrags",
+              "help": "Adresse der Beitragsseite mit Schrägstrich am Ende, so wie sie im Backend unter „Adresse“ steht. Beispiel: das-ende-der-selbstoptimierung/",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "auszug",
+              "type": "textarea",
+              "label": "Auszug",
+              "help": "Ein bis zwei Sätze zum Beitrag, höchstens 120 Zeichen.",
+              "maxLength": 120,
+              "rows": 3
+            },
+            {
+              "id": "datum",
+              "type": "text",
+              "label": "Datum",
+              "help": "Erscheint unter dem Titel. Zum Beispiel „28. Nov 2026“.",
+              "maxLength": 20,
+              "required": true
+            },
+            {
+              "id": "lesezeit",
+              "type": "text",
+              "label": "Lesezeit",
+              "help": "Erscheint hinter dem Datum. Zum Beispiel „7 Min“.",
+              "maxLength": 12,
+              "required": true
+            },
+            {
+              "id": "bild",
+              "type": "image",
+              "label": "Bild",
+              "help": "Querformat (4:3), mindestens 800 px breit. Ohne Bild erscheint eine Farbfläche.",
+              "maxWidth": 1200
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "kybernetik",
+  "type": "kategorie",
+  "title": "Kybernetik",
+  "slug": "kybernetik",
+  "description": "Alle Beiträge der Kategorie Kybernetik auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 240,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kat_farbe": "#0E9E63",
+    "beitraege": [
+      {
+        "titel": "Arbeit, die sich nicht nach Arbeit anfühlt",
+        "auszug": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen.",
+        "datum": "19. Nov 2026",
+        "lesezeit": "6 Min",
+        "adresse": "arbeit-die-sich-nicht-nach-arbeit-anfuehlt/"
+      },
+      {
+        "titel": "Warum gute Ideen selten laut sind",
+        "auszug": "Die lautesten Stimmen im Raum haben selten die besten Ideen — eine Beobachtung.",
+        "datum": "30. Okt 2026",
+        "lesezeit": "5 Min",
+        "adresse": "warum-gute-ideen-selten-laut-sind/"
+      }
+    ]
+  }
+}

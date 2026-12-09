@@ -1,0 +1,18 @@
+{
+  "id": "impressum",
+  "type": "unterseite",
+  "title": "Impressum",
+  "slug": "impressum",
+  "description": "Impressum von interaktionen (Entwurf, Text folgt im Backend).",
+  "parent": null,
+  "order": 900,
+  "inMenu": false,
+  "status": "draft",
+  "fields": {
+    "absaetze": [
+      {
+        "text": "Dieser Text wird im Backend ergänzt."
+      }
+    ]
+  }
+}

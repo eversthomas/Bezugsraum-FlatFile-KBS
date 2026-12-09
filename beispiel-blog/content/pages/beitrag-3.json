@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-3",
+  "type": "beitrag",
+  "title": "Arbeit, die sich nicht nach Arbeit anfühlt",
+  "slug": "arbeit-die-sich-nicht-nach-arbeit-anfuehlt",
+  "description": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen.",
+  "parent": null,
+  "order": 130,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "Kybernetik",
+    "farbe": "#0E9E63",
+    "textfarbe": "#0A7A4C",
+    "datum": "19. Nov 2026",
+    "lesezeit": "6 Min",
+    "auszug": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen.",
+    "absaetze": [
+      {
+        "text": "Ein Blick auf Teams, die erfolgreich sind, ohne dauernd von Erfolg zu sprechen."
+      },
+      {
+        "text": "Arbeit ist mehr als die Summe ihrer Aufgaben. Sie ist auch die Geschichte, die wir uns über sie erzählen – und die wir selten hinterfragen."
+      },
+      {
+        "text": "Vielleicht beginnt Veränderung nicht mit neuen Methoden, sondern mit einer ehrlicheren Beschreibung dessen, was tatsächlich passiert."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Kybernetik"
+      },
+      {
+        "tag": "Beobachtung"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Warum gute Ideen selten laut sind",
+        "farbe": "#0E9E63",
+        "adresse": "warum-gute-ideen-selten-laut-sind/"
+      },
+      {
+        "titel": "Warum Komplexität kein Grund zur Resignation ist",
+        "farbe": "#2F5FFF",
+        "adresse": "warum-komplexitaet-kein-grund-zur-resignation-ist/"
+      },
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "farbe": "#E8392A",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      }
+    ]
+  }
+}

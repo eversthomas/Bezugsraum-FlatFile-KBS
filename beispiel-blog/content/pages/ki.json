@@ -1,0 +1,30 @@
+{
+  "id": "ki",
+  "type": "kategorie",
+  "title": "KI",
+  "slug": "ki",
+  "description": "Alle Beiträge der Kategorie KI auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 250,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kat_farbe": "#2F5FFF",
+    "beitraege": [
+      {
+        "titel": "Wie Organisationen lernen, loszulassen",
+        "auszug": "Kontrolle abzugeben ist schwerer als sie zu behalten — und meist klüger.",
+        "datum": "14. Nov 2026",
+        "lesezeit": "8 Min",
+        "adresse": "wie-organisationen-lernen-loszulassen/"
+      },
+      {
+        "titel": "Zwischen Effizienz und Sinn",
+        "auszug": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.",
+        "datum": "24. Okt 2026",
+        "lesezeit": "7 Min",
+        "adresse": "zwischen-effizienz-und-sinn/"
+      }
+    ]
+  }
+}

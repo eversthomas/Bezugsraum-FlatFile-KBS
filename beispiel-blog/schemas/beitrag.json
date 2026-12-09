@@ -1,0 +1,175 @@
+{
+  "type": "beitrag",
+  "label": "Beitrag",
+  "template": "beitrag.html",
+  "creatable": true,
+  "help": "Ein einzelner Blogbeitrag. Der Titel der Seite ist zugleich die Überschrift.",
+  "groups": [
+    {
+      "label": "Kopfzeile",
+      "help": "Kategorie, Datum und Lesezeit unter der Überschrift.",
+      "fields": [
+        {
+          "id": "kategorie",
+          "type": "text",
+          "label": "Kategorie",
+          "help": "Zum Beispiel „Politik“. Erscheint auch im Kopf und in der Seitenleiste.",
+          "maxLength": 30,
+          "required": true
+        },
+        {
+          "id": "farbe",
+          "type": "text",
+          "label": "Farbe der Kategorie",
+          "help": "Farbpunkt und Farbfläche ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+          "maxLength": 20,
+          "required": true,
+          "placeholder": "#2F5FFF"
+        },
+        {
+          "id": "textfarbe",
+          "type": "text",
+          "label": "Textfarbe der Kategorie",
+          "help": "Etwas dunkler als die Farbe, für den Kategorienamen. Farbe als Hex-Code, z. B. #2F5FFF.",
+          "maxLength": 20,
+          "required": true,
+          "placeholder": "#1D3FD1"
+        },
+        {
+          "id": "datum",
+          "type": "text",
+          "label": "Datum",
+          "help": "Erscheint unter dem Titel. Zum Beispiel „28. Nov 2026“.",
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "id": "lesezeit",
+          "type": "text",
+          "label": "Lesezeit",
+          "help": "Erscheint hinter dem Datum. Zum Beispiel „7 Min“.",
+          "maxLength": 12,
+          "required": true
+        }
+      ]
+    },
+    {
+      "label": "Beitragsbild und Auszug",
+      "help": "Der breite Bereich unter der Überschrift.",
+      "fields": [
+        {
+          "id": "beitragsbild",
+          "type": "image",
+          "label": "Beitragsbild",
+          "help": "Breites Bild (21:9), mindestens 1600 px breit. Ohne Bild erscheint eine Farbfläche mit dem Auszug.",
+          "maxWidth": 2000
+        },
+        {
+          "id": "auszug",
+          "type": "textarea",
+          "label": "Auszug",
+          "help": "Ein Satz, der ohne Bild groß auf der Farbfläche steht und auf den Karten erscheint. Höchstens 160 Zeichen.",
+          "maxLength": 160,
+          "rows": 3,
+          "required": true
+        }
+      ]
+    },
+    {
+      "label": "Text",
+      "help": "Der Beitragstext und die Stichwörter darunter.",
+      "fields": [
+        {
+          "id": "absaetze",
+          "type": "repeater",
+          "label": "Absätze",
+          "help": "Jeder Eintrag ist ein Absatz. Formatierungen und Links im Text sind noch nicht möglich.",
+          "itemName": "Absatz",
+          "itemLabel": "text",
+          "min": 1,
+          "max": 60,
+          "fields": [
+            {
+              "id": "text",
+              "type": "textarea",
+              "label": "Text",
+              "help": "Ein Absatz.",
+              "rows": 6,
+              "required": true
+            }
+          ]
+        },
+        {
+          "id": "tags",
+          "type": "repeater",
+          "label": "Stichwörter",
+          "help": "Kleine Marken unter dem Text. Zwei bis vier genügen.",
+          "itemName": "Stichwort",
+          "itemLabel": "tag",
+          "min": 0,
+          "max": 8,
+          "fields": [
+            {
+              "id": "tag",
+              "type": "text",
+              "label": "Stichwort",
+              "help": "Ein Wort oder kurzer Begriff.",
+              "maxLength": 24,
+              "required": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Verwandte Artikel",
+      "help": "Die Liste in der Seitenleiste rechts. Drei wirken am besten.",
+      "fields": [
+        {
+          "id": "verwandte",
+          "type": "repeater",
+          "label": "Verwandte Artikel",
+          "help": "Jeder Eintrag erscheint mit kleinem Bild und Titel. Er verlinkt noch nicht.",
+          "itemName": "Artikel",
+          "itemLabel": "titel",
+          "min": 0,
+          "max": 5,
+          "fields": [
+            {
+              "id": "titel",
+              "type": "text",
+              "label": "Titel",
+              "help": "Überschrift des Beitrags, höchstens 70 Zeichen.",
+              "maxLength": 70,
+              "required": true
+            },
+            {
+              "id": "adresse",
+              "type": "text",
+              "label": "Adresse des Beitrags",
+              "help": "Adresse der Beitragsseite mit Schrägstrich am Ende, so wie sie im Backend unter „Adresse“ steht. Beispiel: das-ende-der-selbstoptimierung/",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "farbe",
+              "type": "text",
+              "label": "Farbe",
+              "help": "Farbfläche ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+              "maxLength": 20,
+              "required": true,
+              "placeholder": "#2F5FFF"
+            },
+            {
+              "id": "bild",
+              "type": "image",
+              "label": "Bild",
+              "help": "Kleines Bild, Querformat, mindestens 300 px breit.",
+              "maxWidth": 600
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

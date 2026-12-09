@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-2",
+  "type": "beitrag",
+  "title": "Das Ende der Selbstoptimierung",
+  "slug": "das-ende-der-selbstoptimierung",
+  "description": "Vielleicht ist die beste Version von uns selbst gar keine Version, sondern ein Zustand.",
+  "parent": null,
+  "order": 120,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "Systemtheorie",
+    "farbe": "#E8392A",
+    "textfarbe": "#B8291B",
+    "datum": "24. Nov 2026",
+    "lesezeit": "5 Min",
+    "auszug": "Vielleicht ist die beste Version von uns selbst gar keine Version, sondern ein Zustand.",
+    "absaetze": [
+      {
+        "text": "Vielleicht ist die beste Version von uns selbst gar keine Version, sondern ein Zustand."
+      },
+      {
+        "text": "Innovation wird oft mit Geschwindigkeit verwechselt. Dabei entsteht das Neue selten im Sprint, sondern im geduldigen Umgang mit dem, was bereits da ist."
+      },
+      {
+        "text": "Die interessantesten Durchbrüche passieren dort, wo niemand hinschaut – abseits der Bühne."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Systemtheorie"
+      },
+      {
+        "tag": "Impuls"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Die Illusion der Kontrolle in Teams",
+        "farbe": "#E8392A",
+        "adresse": "die-illusion-der-kontrolle-in-teams/"
+      },
+      {
+        "titel": "Warum Komplexität kein Grund zur Resignation ist",
+        "farbe": "#2F5FFF",
+        "adresse": "warum-komplexitaet-kein-grund-zur-resignation-ist/"
+      },
+      {
+        "titel": "Arbeit, die sich nicht nach Arbeit anfühlt",
+        "farbe": "#0E9E63",
+        "adresse": "arbeit-die-sich-nicht-nach-arbeit-anfuehlt/"
+      }
+    ]
+  }
+}

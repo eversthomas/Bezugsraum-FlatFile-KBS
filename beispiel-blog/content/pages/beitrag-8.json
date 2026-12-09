@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-8",
+  "type": "beitrag",
+  "title": "Zwischen Effizienz und Sinn",
+  "slug": "zwischen-effizienz-und-sinn",
+  "description": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.",
+  "parent": null,
+  "order": 180,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "KI",
+    "farbe": "#2F5FFF",
+    "textfarbe": "#1D3FD1",
+    "datum": "24. Okt 2026",
+    "lesezeit": "7 Min",
+    "auszug": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen.",
+    "absaetze": [
+      {
+        "text": "Warum schnellere Prozesse nicht automatisch bessere Ergebnisse bringen."
+      },
+      {
+        "text": "Digitalisierung wird oft als technisches Projekt verstanden, ist aber vor allem eine kulturelle Verschiebung. Werkzeuge ändern sich schnell, Gewohnheiten langsamer."
+      },
+      {
+        "text": "Der Unterschied zwischen Tool und Transformation liegt meist nicht im Code, sondern in der Haltung dahinter."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "KI"
+      },
+      {
+        "tag": "Ausblick"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Wie Organisationen lernen, loszulassen",
+        "farbe": "#2F5FFF",
+        "adresse": "wie-organisationen-lernen-loszulassen/"
+      },
+      {
+        "titel": "Warum Komplexität kein Grund zur Resignation ist",
+        "farbe": "#2F5FFF",
+        "adresse": "warum-komplexitaet-kein-grund-zur-resignation-ist/"
+      },
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "farbe": "#E8392A",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      }
+    ]
+  }
+}

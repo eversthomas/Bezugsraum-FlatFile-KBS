@@ -1,0 +1,30 @@
+{
+  "id": "systemtheorie",
+  "type": "kategorie",
+  "title": "Systemtheorie",
+  "slug": "systemtheorie",
+  "description": "Alle Beiträge der Kategorie Systemtheorie auf interaktionen – kurze, klar geschriebene Texte.",
+  "parent": null,
+  "order": 230,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kat_farbe": "#E8392A",
+    "beitraege": [
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "auszug": "Vielleicht ist die beste Version von uns selbst gar keine Version, sondern ein Zustand.",
+        "datum": "24. Nov 2026",
+        "lesezeit": "5 Min",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      },
+      {
+        "titel": "Die Illusion der Kontrolle in Teams",
+        "auszug": "Je mehr Prozesse, desto mehr Sicherheit? Ein Mythos, der sich hartnäckig hält.",
+        "datum": "5. Nov 2026",
+        "lesezeit": "6 Min",
+        "adresse": "die-illusion-der-kontrolle-in-teams/"
+      }
+    ]
+  }
+}

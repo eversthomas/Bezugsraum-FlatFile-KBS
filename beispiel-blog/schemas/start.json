@@ -1,0 +1,283 @@
+{
+  "type": "start",
+  "label": "Startseite",
+  "template": "start.html",
+  "creatable": false,
+  "help": "Die erste Seite, die Besucher sehen.",
+  "groups": [
+    {
+      "label": "Oberer Bereich",
+      "help": "Überschrift und Einleitung ganz oben auf der Startseite.",
+      "fields": [
+        {
+          "id": "hero_headline",
+          "type": "textarea",
+          "label": "Große Überschrift oben",
+          "help": "Erscheint groß ganz oben. Ein Zeilenumbruch erzeugt eine neue Zeile. Höchstens 100 Zeichen.",
+          "maxLength": 100,
+          "rows": 2,
+          "required": true
+        },
+        {
+          "id": "hero_intro",
+          "type": "textarea",
+          "label": "Einleitungstext",
+          "help": "Ein bis zwei Sätze unter der Überschrift, höchstens 200 Zeichen.",
+          "maxLength": 200,
+          "rows": 3
+        }
+      ]
+    },
+    {
+      "label": "Hauptbeitrag",
+      "help": "Der große Beitrag links neben den drei Nebenbeiträgen.",
+      "fields": [
+        {
+          "id": "haupt_titel",
+          "type": "text",
+          "label": "Titel des Hauptbeitrags",
+          "help": "Erscheint groß unter dem Bild, höchstens 90 Zeichen.",
+          "maxLength": 90,
+          "required": true
+        },
+        {
+          "id": "haupt_adresse",
+          "type": "text",
+          "label": "Adresse des Beitrags",
+          "help": "Adresse der Beitragsseite mit Schrägstrich am Ende, so wie sie im Backend unter „Adresse“ steht. Beispiel: das-ende-der-selbstoptimierung/",
+          "maxLength": 80,
+          "required": true
+        },
+        {
+          "id": "haupt_auszug",
+          "type": "textarea",
+          "label": "Auszug",
+          "help": "Ein bis zwei Sätze unter dem Titel, höchstens 160 Zeichen.",
+          "maxLength": 160,
+          "rows": 3
+        },
+        {
+          "id": "haupt_datum",
+          "type": "text",
+          "label": "Datum",
+          "help": "Zum Beispiel „28. Nov 2026“.",
+          "maxLength": 20,
+          "required": true
+        },
+        {
+          "id": "haupt_lesezeit",
+          "type": "text",
+          "label": "Lesezeit",
+          "help": "Zum Beispiel „7 Min“.",
+          "maxLength": 12,
+          "required": true
+        },
+        {
+          "id": "haupt_bild",
+          "type": "image",
+          "label": "Beitragsbild",
+          "help": "Querformat (16:10), mindestens 1200 px breit. Ohne Bild erscheint eine Farbfläche.",
+          "maxWidth": 1600
+        }
+      ]
+    },
+    {
+      "label": "Hauptbeitrag – Kategorie",
+      "help": "Kategorie und Farben des Hauptbeitrags.",
+      "fields": [
+        {
+          "id": "haupt_kategorie",
+          "type": "text",
+          "label": "Kategorie",
+          "help": "Zum Beispiel „Politik“.",
+          "maxLength": 30,
+          "required": true
+        },
+        {
+          "id": "haupt_farbe",
+          "type": "text",
+          "label": "Farbe der Kategorie",
+          "help": "Farbpunkt und Farbfläche ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+          "maxLength": 20,
+          "required": true,
+          "placeholder": "#2F5FFF"
+        },
+        {
+          "id": "haupt_textfarbe",
+          "type": "text",
+          "label": "Textfarbe der Kategorie",
+          "help": "Etwas dunkler als die Farbe, für den Kategorienamen. Farbe als Hex-Code, z. B. #2F5FFF.",
+          "maxLength": 20,
+          "required": true,
+          "placeholder": "#1D3FD1"
+        }
+      ]
+    },
+    {
+      "label": "Nebenbeiträge",
+      "help": "Die Liste rechts neben dem Hauptbeitrag. Drei wirken am besten.",
+      "fields": [
+        {
+          "id": "neben_beitraege",
+          "type": "repeater",
+          "label": "Nebenbeiträge",
+          "help": "Jeder Eintrag erscheint als kleine Zeile mit Bild. Drei wirken am besten.",
+          "itemName": "Nebenbeitrag",
+          "itemLabel": "titel",
+          "min": 0,
+          "max": 6,
+          "fields": [
+            {
+              "id": "titel",
+              "type": "text",
+              "label": "Titel",
+              "help": "Überschrift des Beitrags, höchstens 70 Zeichen.",
+              "maxLength": 70,
+              "required": true
+            },
+            {
+              "id": "adresse",
+              "type": "text",
+              "label": "Adresse des Beitrags",
+              "help": "Adresse der Beitragsseite mit Schrägstrich am Ende, so wie sie im Backend unter „Adresse“ steht. Beispiel: das-ende-der-selbstoptimierung/",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "kategorie",
+              "type": "text",
+              "label": "Kategorie",
+              "help": "Name der Kategorie, erscheint klein über dem Titel. Zum Beispiel „Politik“.",
+              "maxLength": 30,
+              "required": true
+            },
+            {
+              "id": "farbe",
+              "type": "text",
+              "label": "Farbe der Kategorie",
+              "help": "Farbpunkt und Farbfläche ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+              "maxLength": 20,
+              "required": true,
+              "placeholder": "#2F5FFF"
+            },
+            {
+              "id": "textfarbe",
+              "type": "text",
+              "label": "Textfarbe der Kategorie",
+              "help": "Etwas dunkler als die Farbe, für den Kategorienamen. Farbe als Hex-Code, z. B. #2F5FFF.",
+              "maxLength": 20,
+              "required": true,
+              "placeholder": "#1D3FD1"
+            },
+            {
+              "id": "lesezeit",
+              "type": "text",
+              "label": "Lesezeit",
+              "help": "Erscheint hinter dem Datum. Zum Beispiel „7 Min“.",
+              "maxLength": 12,
+              "required": true
+            },
+            {
+              "id": "bild",
+              "type": "image",
+              "label": "Bild",
+              "help": "Kleines Bild, Querformat, mindestens 400 px breit. Ohne Bild erscheint eine Farbfläche.",
+              "maxWidth": 800
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "label": "Weitere Artikel",
+      "help": "Das Raster unter dem Hauptbeitrag. Die ersten vier sind sofort sichtbar, die übrigen erscheinen nach „Mehr laden“.",
+      "fields": [
+        {
+          "id": "weitere_artikel",
+          "type": "repeater",
+          "label": "Weitere Artikel",
+          "help": "Jeder Eintrag erscheint als Karte im Raster.",
+          "itemName": "Artikel",
+          "itemLabel": "titel",
+          "min": 0,
+          "max": 40,
+          "fields": [
+            {
+              "id": "titel",
+              "type": "text",
+              "label": "Titel",
+              "help": "Überschrift des Beitrags, höchstens 80 Zeichen.",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "adresse",
+              "type": "text",
+              "label": "Adresse des Beitrags",
+              "help": "Adresse der Beitragsseite mit Schrägstrich am Ende, so wie sie im Backend unter „Adresse“ steht. Beispiel: das-ende-der-selbstoptimierung/",
+              "maxLength": 80,
+              "required": true
+            },
+            {
+              "id": "auszug",
+              "type": "textarea",
+              "label": "Auszug",
+              "help": "Ein bis zwei Sätze zum Beitrag, höchstens 120 Zeichen.",
+              "maxLength": 120,
+              "rows": 3
+            },
+            {
+              "id": "kategorie",
+              "type": "text",
+              "label": "Kategorie",
+              "help": "Name der Kategorie, erscheint klein über dem Titel. Zum Beispiel „Politik“.",
+              "maxLength": 30,
+              "required": true
+            },
+            {
+              "id": "farbe",
+              "type": "text",
+              "label": "Farbe der Kategorie",
+              "help": "Farbpunkt und Farbfläche ohne Bild. Farbe als Hex-Code, z. B. #2F5FFF.",
+              "maxLength": 20,
+              "required": true,
+              "placeholder": "#2F5FFF"
+            },
+            {
+              "id": "textfarbe",
+              "type": "text",
+              "label": "Textfarbe der Kategorie",
+              "help": "Etwas dunkler als die Farbe, für den Kategorienamen. Farbe als Hex-Code, z. B. #2F5FFF.",
+              "maxLength": 20,
+              "required": true,
+              "placeholder": "#1D3FD1"
+            },
+            {
+              "id": "datum",
+              "type": "text",
+              "label": "Datum",
+              "help": "Erscheint unter dem Titel. Zum Beispiel „28. Nov 2026“.",
+              "maxLength": 20,
+              "required": true
+            },
+            {
+              "id": "lesezeit",
+              "type": "text",
+              "label": "Lesezeit",
+              "help": "Erscheint hinter dem Datum. Zum Beispiel „7 Min“.",
+              "maxLength": 12,
+              "required": true
+            },
+            {
+              "id": "bild",
+              "type": "image",
+              "label": "Bild",
+              "help": "Querformat (4:3), mindestens 800 px breit. Ohne Bild erscheint eine Farbfläche.",
+              "maxWidth": 1200
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

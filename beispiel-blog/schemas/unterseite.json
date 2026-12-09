@@ -1,0 +1,35 @@
+{
+  "type": "unterseite",
+  "label": "Unterseite",
+  "template": "unterseite.html",
+  "creatable": true,
+  "help": "Für einfache Textseiten wie Impressum und Datenschutz. Der Titel der Seite ist die Überschrift.",
+  "groups": [
+    {
+      "label": "Text",
+      "help": "Der Inhalt der Seite.",
+      "fields": [
+        {
+          "id": "absaetze",
+          "type": "repeater",
+          "label": "Absätze",
+          "help": "Jeder Eintrag ist ein Absatz. Formatierungen und Links im Text sind noch nicht möglich.",
+          "itemName": "Absatz",
+          "itemLabel": "text",
+          "min": 0,
+          "max": 80,
+          "fields": [
+            {
+              "id": "text",
+              "type": "textarea",
+              "label": "Text",
+              "help": "Ein Absatz.",
+              "rows": 6,
+              "required": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

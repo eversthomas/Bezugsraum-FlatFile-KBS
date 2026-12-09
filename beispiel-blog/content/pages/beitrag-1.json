@@ -1,0 +1,55 @@
+{
+  "id": "beitrag-1",
+  "type": "beitrag",
+  "title": "Warum Komplexität kein Grund zur Resignation ist",
+  "slug": "warum-komplexitaet-kein-grund-zur-resignation-ist",
+  "description": "Komplexe Systeme lassen sich nicht vereinfachen, aber man kann lernen, mit ihnen zu denken.",
+  "parent": null,
+  "order": 110,
+  "inMenu": false,
+  "status": "published",
+  "fields": {
+    "kategorie": "Politik",
+    "farbe": "#2F5FFF",
+    "textfarbe": "#1D3FD1",
+    "datum": "28. Nov 2026",
+    "lesezeit": "7 Min",
+    "auszug": "Komplexe Systeme lassen sich nicht vereinfachen, aber man kann lernen, mit ihnen zu denken.",
+    "absaetze": [
+      {
+        "text": "Komplexe Systeme lassen sich nicht vereinfachen, aber man kann lernen, mit ihnen zu denken."
+      },
+      {
+        "text": "Gesellschaftliche Prozesse verändern sich oft leiser, als es die Schlagzeilen vermuten lassen. Wer genau hinschaut, erkennt Muster, die sich über Jahre wiederholen – und Momente, in denen sie plötzlich kippen."
+      },
+      {
+        "text": "Diese Beobachtung ist kein Aufruf zum Pessimismus, sondern eine Einladung, genauer hinzusehen, bevor man urteilt."
+      }
+    ],
+    "tags": [
+      {
+        "tag": "Politik"
+      },
+      {
+        "tag": "Analyse"
+      }
+    ],
+    "verwandte": [
+      {
+        "titel": "Stille als Produktivitätsfaktor",
+        "farbe": "#2F5FFF",
+        "adresse": "stille-als-produktivitaetsfaktor/"
+      },
+      {
+        "titel": "Was wir von Umwegen lernen",
+        "farbe": "#2F5FFF",
+        "adresse": "was-wir-von-umwegen-lernen/"
+      },
+      {
+        "titel": "Das Ende der Selbstoptimierung",
+        "farbe": "#E8392A",
+        "adresse": "das-ende-der-selbstoptimierung/"
+      }
+    ]
+  }
+}
