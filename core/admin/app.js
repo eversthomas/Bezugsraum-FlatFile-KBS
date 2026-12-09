@@ -680,13 +680,28 @@
       return;
     }
     var title = source.title || pageKey(source);
-    var choice = await KBS.admin.shell.confirmChoices(
-      'Seite „' + title + '“ wirklich löschen? Sie landet im Papierkorb.',
-      [
-        { id: 'delete', label: 'Löschen', primary: true },
-        { id: 'cancel', label: 'Abbrechen' }
-      ]
-    );
+    var referrers =
+      KBS.pages.findReferrers &&
+      KBS.pages.findReferrers(pageKey(source), state.pages, state.schemas);
+    var msg =
+      'Seite „' + title + '“ wirklich löschen? Sie landet im Papierkorb.';
+    if (referrers && referrers.length) {
+      var names = referrers
+        .map(function (p) {
+          return p.title || pageKey(p);
+        })
+        .join(', ');
+      msg +=
+        '\n\nAchtung: ' +
+        referrers.length +
+        ' Seite(n) verweisen darauf: ' +
+        names +
+        '.';
+    }
+    var choice = await KBS.admin.shell.confirmChoices(msg, [
+      { id: 'delete', label: 'Löschen', primary: true },
+      { id: 'cancel', label: 'Abbrechen' }
+    ]);
     if (choice !== 'delete') {
       return;
     }

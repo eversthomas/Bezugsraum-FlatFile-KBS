@@ -59,6 +59,115 @@
     return { errors: errors, orphans: orphans };
   }
 
+  /**
+   * reference / link.page: fehlendes Ziel oder falscher Typ blockieren
+   * bei veröffentlichter Quellseite (SPEC 8). Entwurf-Ziele nicht.
+   */
+  function validateReferences(page, schema, pages) {
+    var errors = [];
+    if (!isPublished(page) || !schema) {
+      return errors;
+    }
+    var byId = Object.create(null);
+    (pages || []).forEach(function (p) {
+      if (p && p.id && !p._damaged) {
+        byId[p.id] = p;
+      }
+    });
+    var map = KBS.schema.fieldMap(schema);
+
+    function checkIds(field, ids, pathPrefix) {
+      (ids || []).forEach(function (rid, idx) {
+        if (typeof rid !== 'string' || !rid.trim()) {
+          return;
+        }
+        var path =
+          pathPrefix +
+          (field.multiple ? '[' + idx + ']' : '');
+        var target = byId[rid];
+        var label = field.label || field.id;
+        if (!target) {
+          pushError(
+            errors,
+            path,
+            '„' + label + '“: Zielseite „' + rid + '“ fehlt.'
+          );
+          return;
+        }
+        if (
+          field.targetType &&
+          target.type &&
+          target.type !== field.targetType
+        ) {
+          pushError(
+            errors,
+            path,
+            '„' +
+              label +
+              '“: Ziel „' +
+              (target.title || rid) +
+              '“ hat den Typ „' +
+              target.type +
+              '“, erwartet wird „' +
+              field.targetType +
+              '“.'
+          );
+        }
+      });
+    }
+
+    function walkField(field, value, path) {
+      if (!field) {
+        return;
+      }
+      if (field.type === 'reference') {
+        var ids = field.multiple
+          ? Array.isArray(value)
+            ? value
+            : []
+          : typeof value === 'string' && value
+            ? [value]
+            : [];
+        checkIds(field, ids, path);
+        return;
+      }
+      if (field.type === 'link' && value && typeof value === 'object') {
+        if (typeof value.page === 'string' && value.page.trim()) {
+          checkIds(
+            {
+              id: field.id,
+              label: field.label || field.id,
+              targetType: null,
+              multiple: false
+            },
+            [value.page],
+            path + '.page'
+          );
+        }
+        return;
+      }
+      if (field.type === 'repeater' && Array.isArray(value)) {
+        value.forEach(function (item, i) {
+          if (!item || typeof item !== 'object') {
+            return;
+          }
+          (field.fields || []).forEach(function (sub) {
+            walkField(sub, item[sub.id], path + '[' + i + '].' + sub.id);
+          });
+        });
+      }
+    }
+
+    Object.keys(map).forEach(function (id) {
+      var field = map[id];
+      var value = page.fields && Object.prototype.hasOwnProperty.call(page.fields, id)
+        ? page.fields[id]
+        : undefined;
+      walkField(field, value, 'fields.' + id);
+    });
+    return errors;
+  }
+
   function validatePageMeta(page, opts) {
     opts = opts || {};
     var errors = [];
@@ -160,10 +269,12 @@
      * @param {{ pages?: object[], reservedExtra?: string[] }} [opts]
      */
     validatePage: function (page, schema, opts) {
+      opts = opts || {};
       var meta = validatePageMeta(page, opts);
       var fieldResult = validateFields(page && page.fields, schema);
+      var refErrors = validateReferences(page, schema, opts.pages || []);
       return {
-        errors: meta.concat(fieldResult.errors),
+        errors: meta.concat(fieldResult.errors, refErrors),
         orphans: fieldResult.orphans
       };
     },

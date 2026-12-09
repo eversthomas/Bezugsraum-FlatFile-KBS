@@ -10,13 +10,23 @@
 
   var BUILTIN_KEYS = {
     nav: true,
-    home: true
+    home: true,
+    pages: true
   };
 
   var NAV_ITEM_KEYS = {
     title: true,
     url: true,
     current: true
+  };
+
+  var PAGE_ENTRY_KEYS = {
+    title: true,
+    slug: true,
+    url: true,
+    description: true,
+    current: true,
+    id: true
   };
 
   function finding(level, code, message, where, fix) {
@@ -148,6 +158,7 @@
       links: [],
       ifKeys: [],
       htmlLinks: [],
+      pagesQueries: [],
       source: sourcePath || ''
     };
     if (html == null || html === '') {
@@ -210,7 +221,7 @@
 
     var all = root.querySelectorAll
       ? root.querySelectorAll(
-          '[data-field],[data-html],[data-image],[data-attr],[data-if],[data-repeat],[data-partial],[data-link],[data-class]'
+          '[data-field],[data-html],[data-image],[data-attr],[data-if],[data-repeat],[data-partial],[data-link],[data-class],[data-style],[data-format],[data-count]'
         )
       : [];
     if (root.nodeType === 1) {
@@ -258,7 +269,29 @@
         var rk = String(el.getAttribute('data-repeat') || '').trim();
         if (rk) {
           out.repeats.push(rk);
-          pushKey(el, 'data-repeat', rk);
+          if (rk !== 'pages') {
+            pushKey(el, 'data-repeat', rk);
+          } else {
+            out.pagesQueries.push({
+              kind: 'repeat',
+              type: String(el.getAttribute('data-type') || '').trim(),
+              where: String(el.getAttribute('data-where') || '').trim(),
+              sort: String(el.getAttribute('data-sort') || '').trim()
+            });
+          }
+        }
+      }
+      if (el.hasAttribute('data-count')) {
+        var ck = String(el.getAttribute('data-count') || '').trim();
+        if (ck === 'pages') {
+          out.pagesQueries.push({
+            kind: 'count',
+            type: String(el.getAttribute('data-type') || '').trim(),
+            where: String(el.getAttribute('data-where') || '').trim(),
+            sort: String(el.getAttribute('data-sort') || '').trim()
+          });
+        } else if (ck) {
+          pushKey(el, 'data-count', ck);
         }
       }
       if (el.hasAttribute('data-partial')) {
@@ -301,6 +334,21 @@
           pushKey(el, 'data-class', part.slice(ccolon + 1).trim());
         });
       }
+      if (el.hasAttribute('data-style')) {
+        var sspec = String(el.getAttribute('data-style') || '');
+        sspec.split(';').forEach(function (part) {
+          part = part.trim();
+          if (!part) {
+            return;
+          }
+          var scolon = part.indexOf(':');
+          if (scolon === -1) {
+            return;
+          }
+          pushKey(el, 'data-style', part.slice(scolon + 1).trim());
+        });
+      }
+      // data-format: nur Muster, kein Feld-Schlüssel
     }
 
     // Relative .html-Links (Prototyp-Rest) – keine data-link/data-attr-Steuerung
@@ -620,6 +668,18 @@
             }
             return;
           }
+          if (ref.repeat === 'pages') {
+            if (PAGE_ENTRY_KEYS[key] || isBuiltinKey(key)) {
+              return;
+            }
+            var dotPages = key.indexOf('.');
+            if (dotPages > 0) {
+              // z. B. kategorie.title in Beitragskarte – Base bleibt unchecked ohne Zielschema
+              return;
+            }
+            // Feld-IDs des Zieltyps werden nicht streng gegen dieses Schema geprüft
+            return;
+          }
           if (ref.repeat && fieldMap[ref.repeat] && fieldMap[ref.repeat].type === 'repeater') {
             if (key === ref.repeat) {
               usedTop[key] = true;
@@ -668,6 +728,29 @@
             usedTop[key] = true;
             return;
           }
+          var dot = key.indexOf('.');
+          if (dot > 0) {
+            var base = key.slice(0, dot);
+            if (fieldMap[base]) {
+              usedTop[base] = true;
+              if (
+                fieldMap[base].type !== 'reference' &&
+                fieldMap[base].type !== 'link'
+              ) {
+                add(
+                  'warn',
+                  'dot-not-ref',
+                  'Punktnotation „' +
+                    key +
+                    '“: Feld „' +
+                    base +
+                    '“ ist kein Verweis (reference).',
+                  scan.source
+                );
+              }
+              return;
+            }
+          }
           if (key.indexOf('.') === -1) {
             add(
               'err',
@@ -678,7 +761,33 @@
                 ref.attr +
                 '): kein Feld im Bauplan „' +
                 type +
-                '“. Erlaubt ohne Bauplan: page.*, site.*, global.*, nav, home.',
+                '“. Erlaubt ohne Bauplan: page.*, site.*, global.*, nav, home, pages.',
+              scan.source
+            );
+          }
+        });
+
+        (scan.pagesQueries || []).forEach(function (pq) {
+          if (!pq.type) {
+            add(
+              'err',
+              'pages-type',
+              'data-' +
+                pq.kind +
+                '="pages" ohne data-type (Seitentyp fehlt).',
+              scan.source
+            );
+          } else if (!schemas[pq.type]) {
+            add(
+              'err',
+              'pages-type-unknown',
+              'data-' +
+                pq.kind +
+                '="pages" data-type="' +
+                pq.type +
+                '": kein Bauplan schemas/' +
+                pq.type +
+                '.json.',
               scan.source
             );
           }

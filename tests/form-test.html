@@ -818,6 +818,89 @@
         moveLog.join(',')
       );
 
+      // Paket 3: reference-Exportprüfung + Lösch-Referrer
+      (function () {
+        var schema = {
+          type: 'beitrag',
+          template: 'b.html',
+          groups: [{
+            fields: [
+              { id: 'kat', type: 'reference', label: 'Kat', targetType: 'kategorie', required: true }
+            ]
+          }]
+        };
+        var pages = [
+          pg('beitrag-1', {
+            type: 'beitrag',
+            title: 'B1',
+            slug: 'b1',
+            status: 'published',
+            fields: { kat: 'fehlt' }
+          }),
+          pg('beitrag-2', {
+            type: 'beitrag',
+            title: 'B2',
+            slug: 'b2',
+            status: 'published',
+            fields: { kat: 'entwurf-kat' }
+          }),
+          pg('beitrag-3', {
+            type: 'beitrag',
+            title: 'B3',
+            slug: 'b3',
+            status: 'draft',
+            fields: { kat: 'fehlt' }
+          }),
+          pg('politik', { type: 'kategorie', title: 'Politik', slug: 'politik', status: 'published', fields: {} }),
+          pg('entwurf-kat', { type: 'kategorie', title: 'E', slug: 'e', status: 'draft', fields: {} })
+        ];
+        var miss = KBS.content.validatePage(pages[0], schema, { pages: pages });
+        assert(
+          'ref fehlt blockiert published',
+          miss.errors.some(function (e) { return /fehlt/.test(e.message); }),
+          miss.errors.map(function (e) { return e.message; }).join(';')
+        );
+        var draftTarget = KBS.content.validatePage(pages[1], schema, { pages: pages });
+        assert(
+          'ref Entwurf-Ziel blockiert nicht',
+          draftTarget.errors.length === 0,
+          draftTarget.errors.map(function (e) { return e.message; }).join(';')
+        );
+        var draftSrc = KBS.content.validatePage(pages[2], schema, { pages: pages });
+        assert(
+          'ref Entwurf-Quelle blockiert nicht',
+          draftSrc.errors.length === 0,
+          draftSrc.errors.map(function (e) { return e.message; }).join(';')
+        );
+        var ok = KBS.content.validatePage(
+          Object.assign({}, pages[0], { fields: { kat: 'politik' } }),
+          schema,
+          { pages: pages }
+        );
+        assert('ref ok', ok.errors.length === 0, ok.errors.map(function (e) { return e.message; }).join(';'));
+
+        var wrongType = KBS.content.validatePage(
+          Object.assign({}, pages[0], { fields: { kat: 'beitrag-2' } }),
+          schema,
+          { pages: pages }
+        );
+        assert(
+          'ref falscher Typ',
+          wrongType.errors.some(function (e) { return /Typ/.test(e.message); }),
+          wrongType.errors.map(function (e) { return e.message; }).join(';')
+        );
+
+        var refs = KBS.pages.findReferrers('politik', [
+          Object.assign({}, pages[0], { fields: { kat: 'politik' } }),
+          pages[3]
+        ], { beitrag: schema, kategorie: { type: 'kategorie', groups: [] } });
+        assert(
+          'findReferrers',
+          refs.length === 1 && refs[0].id === 'beitrag-1',
+          refs.map(function (p) { return p.id; }).join(',')
+        );
+      })();
+
       // Paket 3: Feldtypen render/read
       (function () {
         var pages = [

@@ -302,6 +302,87 @@
   }
 
   /**
+   * Seiten, die per reference oder link.page auf targetId zeigen.
+   * @returns {object[]}
+   */
+  function findReferrers(targetId, pages, schemas) {
+    var tid = String(targetId || '');
+    if (!tid) {
+      return [];
+    }
+    var out = [];
+    (pages || []).forEach(function (p) {
+      if (!p || pageKey(p) === tid || p._damaged) {
+        return;
+      }
+      var schema = schemas && p.type ? schemas[p.type] : null;
+      if (pageReferencesTarget(p, tid, schema)) {
+        out.push(p);
+      }
+    });
+    return out;
+  }
+
+  function pageReferencesTarget(page, targetId, schema) {
+    var fields = (page && page.fields) || {};
+    if (schema && KBS.schema) {
+      var map = KBS.schema.fieldMap(schema);
+      return Object.keys(map).some(function (id) {
+        return fieldValueRefs(map[id], fields[id], targetId);
+      });
+    }
+    return Object.keys(fields).some(function (id) {
+      return valueMightRef(fields[id], targetId);
+    });
+  }
+
+  function fieldValueRefs(field, value, targetId) {
+    if (!field) {
+      return false;
+    }
+    if (field.type === 'reference') {
+      if (field.multiple) {
+        return Array.isArray(value) && value.indexOf(targetId) !== -1;
+      }
+      return value === targetId;
+    }
+    if (field.type === 'link') {
+      return !!(value && typeof value === 'object' && value.page === targetId);
+    }
+    if (field.type === 'repeater' && Array.isArray(value)) {
+      return value.some(function (item) {
+        if (!item || typeof item !== 'object') {
+          return false;
+        }
+        return (field.fields || []).some(function (sub) {
+          return fieldValueRefs(sub, item[sub.id], targetId);
+        });
+      });
+    }
+    return false;
+  }
+
+  function valueMightRef(value, targetId) {
+    if (value === targetId) {
+      return true;
+    }
+    if (Array.isArray(value)) {
+      return value.some(function (v) {
+        return v === targetId || valueMightRef(v, targetId);
+      });
+    }
+    if (value && typeof value === 'object') {
+      if (value.page === targetId) {
+        return true;
+      }
+      return Object.keys(value).some(function (k) {
+        return valueMightRef(value[k], targetId);
+      });
+    }
+    return false;
+  }
+
+  /**
    * @returns {{ ok: boolean, reason?: string }}
    */
   function canDelete(page, pages) {
@@ -655,6 +736,7 @@
     create: create,
     duplicate: duplicate,
     canDelete: canDelete,
+    findReferrers: findReferrers,
     moveToTrash: moveToTrash,
     listTrash: listTrash,
     restoreFromTrash: restoreFromTrash,
