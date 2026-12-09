@@ -26,9 +26,10 @@ Details: SPEC Abschnitte 1 und 2.
 | `beispiel/` | fester **Prüfstand** inkl. `erwartet/`; Backend öffnet ihn nur lesend |
 | `spielwiese/` | Ordner für **Handtests** (wie ein echtes Projekt) |
 | `_spike/` | frühe Machbarkeitstests / Spike |
-| `ki/` | vorgesehen für KI-Prozessdokumente (noch nicht angelegt; SPEC: `START.md` in Schritt 5) |
+| `ki/` | Anleitung für die KI (Teil des Pakets; u. a. `SKILL.md`) |
+| `docs/` | Entwicklungsdokumentation (nicht Teil eines Nutzerprojekts) |
+| `docs/reviews/` | Review-Berichte (`review-*.md`) |
 | `SPEC.md` | Vertrag |
-| `review-*.md` | Review-Berichte |
 
 Die Struktur eines **Projektordners** (was das Backend öffnet) steht in SPEC Abschnitt 3 (`config/`, `schemas/`, `templates/`, `content/`, `dist/`, …).
 
@@ -44,7 +45,7 @@ Tests: Dateien unter `tests/` per Doppelklick öffnen (ebenfalls Chrome/Edge). M
 ## Arbeitsweise
 
 - **Cursor** baut und ändert Code und SPEC nach Auftrag.
-- **Claude Code** prüft (Reviews); Befunde werden in `review-*.md` festgehalten und gegen die SPEC geklärt.
+- **Claude Code** prüft (Reviews); Befunde werden unter `docs/reviews/` festgehalten und gegen die SPEC geklärt.
 - **SPEC.md** ist der Vertrag: bei Unklarheiten gilt die SPEC; Widersprüche melden, nicht still entscheiden.
 - **Commits** nach abgeschlossenen Schritten/Teilen; klarer Bezug zum Inhalt.
 - **Chrome per Doppelklick** (`file://`) ist der maßgebliche Laufweg für Backend und Tests.
@@ -71,7 +72,7 @@ Aus SPEC („Später“ / Abschnitt 10) und Reviews, noch nicht umgesetzt:
 - `PROJEKT.md`, `config/status.json`
 - Paketierung / Release-Schnitt des Cores für Projekte
 
-Bekannte Restthemen aus Reviews nur, soweit nicht bereits behoben: siehe `review-backend.md` / `review-backend-claude.md` und neuere Commits.
+Bekannte Restthemen aus Reviews nur, soweit nicht bereits behoben: siehe `docs/reviews/review-backend.md` / `docs/reviews/review-backend-claude.md` und neuere Commits.
 
 ## Nächste Schritte
 

@@ -116,6 +116,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 ├── START.md            # Einstieg für die KI (Schritt 5)
 ├── SPEC.md             # dieses Dokument
 ├── README.md           # Orientierung für Mensch und übernehmende KI
+├── docs/               # Entwicklungsdokumentation (Reviews u. a.) – nicht Teil eines Nutzerprojekts
+├── ki/                 # Anleitung für die KI – Teil des Pakets
 ├── core/               # Motor – wird von der KI nie verändert
 │   ├── admin/          # Oberfläche (CSS, JS)
 │   └── lib/            # fs.js, schema.js, render.js, export.js
@@ -139,6 +141,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 Zusätzlich enthält `beispiel/` den Ordner `erwartet/` – ein reines Entwicklungsartefakt mit von Hand geschriebenen Soll-Ausgaben. Er gehört nicht zur Projektstruktur, wird nie exportiert und vom Backend ignoriert.
 
 `beispiel/` ist ein fester Prüfstand und wird nur zusammen mit `erwartet/` geändert. Für manuelle Tests dient `spielwiese/`.
+
+`docs/` (inkl. `docs/reviews/`) ist Entwicklungsdokumentation und gehört nicht zu einem Nutzerprojekt. `ki/` ist Anleitung für die KI und Teil des ausgelieferten Pakets.
 
 ---
 
