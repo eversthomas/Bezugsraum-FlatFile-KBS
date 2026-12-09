@@ -1,4 +1,4 @@
-# Backend-Checkliste (Schritt 3–4, SPEC v0.9)
+# Backend-Checkliste (Schritt 3–4, SPEC v0.16)
 
 Chrome oder Edge, `admin.html` per Doppelklick öffnen. Als Projektordner **`spielwiese/`** wählen (nicht den Repository-Stamm, nicht `beispiel/`).
 
@@ -110,11 +110,25 @@ Zielbreite: Desktop ab ca. 1280 px.
 - [ ] Bestehendes Bild zeigt Vorschaubild im Formular (Blob-URL im Backend-Dokument ist ok)
 - [ ] Nach Upload erscheint das neue Bild im Formularfeld und in der Seitenvorschau
 
+## Oberfläche (Paket 2)
+
+- [ ] Kopfzeile bleibt beim Scrollen im Formular sichtbar (Ordner, Seitentitel, Status Entwurf/veröffentlicht, Ungespeichert, Speichern, Export)
+- [ ] Trennbalken zwischen Seitenliste | Formular | Vorschau: mit Maus ziehbar, mit Fokus + Pfeiltasten, Doppelklick setzt zurück
+- [ ] Spaltenbreiten bleiben nach Reload (pro Projektordner) erhalten
+- [ ] Formular: Seiteneigenschaften als erster einklappbarer Abschnitt
+- [ ] Schema-Gruppen als Karten; Sprungleiste oben bleibt beim Scrollen sichtbar
+- [ ] Mehr als 3 Gruppen: nur die erste startet offen (oder gemerkter Zustand)
+- [ ] Speichern mit Fehlern öffnet betroffene Gruppen; Zähler „Pflicht offen / Fehler“ sichtbar
+- [ ] Repeater eingeklappt: Kurzbeschriftung + Vorschaubild, falls Bildfeld vorhanden
+- [ ] Optional in `config/site.json`: `"admin": { "accent": "#2F5FFF" }` → Knöpfe/Akzente ändern sich; sehr helle Farbe wird abgedunkelt
+- [ ] Auto-Export-Schalter (Standard aus): nach Speichern erscheint nach ~1,5 s Export; bei Fehlern bleibt `dist/` unangetastet
+- [ ] „zuletzt exportiert: HH:MM“ nach manuellem oder Auto-Export
+
 ## Export
 
 - [ ] Button „Exportieren“ in der Kopfzeile
 - [ ] Bei ungespeicherten Änderungen: Nachfrage vor dem Export
-- [ ] Meldezeile zeigt Fortschritt, danach Zusammenfassung (Seiten / dist/)
+- [ ] Meldezeile zeigt Fortschritt, danach **gebündelte** Zusammenfassung (Ursachen, einklappbare Hinweise)
 - [ ] Unter `spielwiese/dist/` entstehen die veröffentlichten Seiten sowie `assets/` und `media/`
 - [ ] `spielwiese/static/robots.txt` erscheint als `dist/robots.txt`
 - [ ] Entwürfe fehlen in `dist/`

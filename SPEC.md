@@ -1,6 +1,6 @@
 # SPEC – Bezugsraum-FlatFile-KBS
 
-Stand: v0.15 (Ordner-Handle je Projekt, Prüfung ohne Fehlalarme, gebündelter Bericht)
+Stand: v0.16 (Backend-Oberfläche, Accent, Auto-Export, Projekt-Update)
 Zweck: Verbindlicher Vertrag zwischen Core (Backend, Renderer, Export), KI und Projektdaten.
 Alles, was hier steht, gilt für Cursor, für die spätere KI-Führung und für das Beispielprojekt.
 
@@ -752,3 +752,4 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 | 2026-12-09 | Bericht: gebündelte Hinweiszahl, Partial „alle N Seiten“, mehrere Entwurf-Ziele als ein Befund | Testbericht 1 |
 | 2026-12-09 | Optionaler Auto-Export nach Speichern (Probe zuerst, dist/ nur ohne Fehler) | Testbericht 1 (D10.5) |
 | 2026-12-09 | `werkzeuge/projekt-aktualisieren.sh`; README Update-Pfad; Version auf start.html | Testbericht 1 |
+| 2026-12-09 | SPEC v0.16: Backend-Oberfläche, Accent, Auto-Export, Projekt-Update | Testbericht 1 (Paket 2) |

@@ -2,7 +2,7 @@
 
 Ein flat-file Content-System ohne Server: Backend und Website sind HTML, CSS und Vanilla-JS. Redaktion läuft im Browser (Chrome/Edge) über die File System Access API; Inhalte und Konfiguration liegen als JSON und Templates im Projektordner.
 
-Der verbindliche Vertrag für Verhalten, Datenformat und Module ist **[SPEC.md](SPEC.md)** (Stand v0.15). Dieses README fasst Orientierung und Einstieg zusammen.
+Der verbindliche Vertrag für Verhalten, Datenformat und Module ist **[SPEC.md](SPEC.md)** (Stand v0.16). Dieses README fasst Orientierung und Einstieg zusammen.
 
 ## Ein Website-Projekt beginnen
 
@@ -97,6 +97,7 @@ Erledigt (laut Commits und SPEC):
 - Meilenstein **„Backend fertig“** (SPEC v0.13)
 - KI-Paket und Prüfmonitor (SPEC v0.14): `pruefen.html` → `config/pruefbericht.md`, Teilstände ohne Seiten, Direktiven `data-link` / `data-class`
 - Nach Testlauf 1 (SPEC v0.15): IndexedDB-Handle je Seitenordner, Prüfung ohne `data-link`-Fehlalarme, gebündelter Bericht (`report.js`), Export-Hinweise einklappbar
+- Backend-Oberfläche (SPEC v0.16): feste Kopfzeile, Spalten ziehen, Formulargruppen, `admin.accent`, Auto-Export, `projekt-aktualisieren.sh`
 - Release-ZIP und Einstiegsanleitung (ab `KBS.version` 0.1.0)
 
 Feldtypen derzeit: `text`, `textarea`, `image`, `repeater`.
