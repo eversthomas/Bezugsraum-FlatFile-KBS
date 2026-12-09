@@ -19,13 +19,148 @@
     current: true
   };
 
-  function finding(level, code, message, where) {
+  function finding(level, code, message, where, fix) {
     return {
       level: level,
       code: code,
       message: String(message || ''),
-      where: where || ''
+      where: where || '',
+      fix: fix ? String(fix) : ''
     };
+  }
+
+  function overallStatus(summary) {
+    if (!summary) {
+      return 'grün';
+    }
+    if (summary.err > 0) {
+      return 'rot';
+    }
+    if (summary.warn > 0) {
+      return 'gelb';
+    }
+    return 'grün';
+  }
+
+  function defaultFix(f) {
+    if (f && f.fix) {
+      return f.fix;
+    }
+    var code = f && f.code ? f.code : '';
+    if (code === 'not-setup') {
+      return 'Prototyp in _prototype/ ablegen und Einrichtung mit der KI starten (start.html).';
+    }
+    if (code === 'marking-unknown') {
+      return 'Bauplan um das Feld ergänzen oder die Markierung in der Vorlage korrigieren.';
+    }
+    if (code === 'field-unused') {
+      return 'Markierung in der Vorlage ergänzen oder das Feld aus dem Bauplan entfernen.';
+    }
+    if (code === 'optional-no-if') {
+      return 'data-if mit derselben Feld-ID am Element oder einem Elternelement ergänzen.';
+    }
+    if (code === 'export-error' || code === 'export-probe') {
+      return 'Die genannten Export-Fehler beheben und erneut prüfen.';
+    }
+    if (code === 'html-link') {
+      return 'Statt relativer .html-Links data-link=\"<slug>\" oder einen stamm-relativen Pfad (/slug/) verwenden.';
+    }
+    return 'Befund prüfen und Datei bzw. Markierung korrigieren.';
+  }
+
+  /**
+   * Markdown-Bericht für config/pruefbericht.md (für Menschen und KI).
+   * @param {{ findings?: object[], summary?: object, notSetup?: boolean }} report
+   * @param {string} [isoTime]
+   */
+  function formatPruefbericht(report, isoTime) {
+    report = report || {};
+    var summary = report.summary || { ok: 0, warn: 0, err: 0 };
+    var status = report.notSetup && summary.err === 0 && summary.warn === 0
+      ? 'gelb'
+      : overallStatus(summary);
+    // notSetup soll nicht als „grün“ erscheinen
+    if (report.notSetup && status === 'grün') {
+      status = 'gelb';
+    }
+    var lines = [];
+    lines.push('# Prüfbericht');
+    lines.push('');
+    lines.push('- Zeit: ' + (isoTime || new Date().toISOString()));
+    lines.push('- Status: ' + status);
+    lines.push(
+      '- Kurz: ' +
+        (summary.err || 0) +
+        ' rot, ' +
+        (summary.warn || 0) +
+        ' gelb, ' +
+        (summary.ok || 0) +
+        ' grün'
+    );
+    lines.push('');
+    lines.push('## Befunde');
+    lines.push('');
+    var findings = report.findings || [];
+    if (!findings.length) {
+      lines.push('Keine Befunde.');
+      lines.push('');
+      return lines.join('\n');
+    }
+    findings.forEach(function (f) {
+      var mark =
+        f.level === 'ok' ? 'GRÜN' : f.level === 'warn' ? 'GELB' : 'ROT';
+      lines.push('### ' + mark + ' — ' + (f.where || 'Projekt'));
+      lines.push('**Problem:** ' + (f.message || ''));
+      lines.push('**Abhilfe:** ' + defaultFix(f));
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  async function writePruefbericht(report) {
+    var text = formatPruefbericht(report, new Date().toISOString());
+    await KBS.fs.ensureDir('config');
+    await KBS.fs.writeText('config/pruefbericht.md', text);
+    return text;
+  }
+
+  /**
+   * Fingerabdruck der prüfrelevanten Projektdateien (ohne pruefbericht.md / dist).
+   */
+  async function projectFingerprint() {
+    var parts = [];
+    async function walk(dir) {
+      if (!(await KBS.fs.exists(dir))) {
+        return;
+      }
+      var entries = await KBS.fs.list(dir);
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        if (!e || e.name === '.DS_Store' || e.name === 'pruefbericht.md') {
+          continue;
+        }
+        var p = dir ? dir + '/' + e.name : e.name;
+        if (e.kind === 'directory') {
+          if (e.name === 'dist' || e.name === '_trash') {
+            continue;
+          }
+          await walk(p);
+        } else {
+          try {
+            var st = await KBS.fs.stat(p);
+            parts.push(p + ':' + (st.lastModified || 0) + ':' + (st.size || 0));
+          } catch (errStat) {
+            parts.push(p + ':?');
+          }
+        }
+      }
+    }
+    var roots = ['config', 'schemas', 'templates', 'content', 'assets', 'static'];
+    for (var r = 0; r < roots.length; r++) {
+      await walk(roots[r]);
+    }
+    parts.sort();
+    return parts.join('|');
   }
 
   function isBuiltinKey(key) {
@@ -741,6 +876,10 @@
   KBS.check = {
     scanHtml: scanHtml,
     runProject: runProject,
+    formatPruefbericht: formatPruefbericht,
+    writePruefbericht: writePruefbericht,
+    projectFingerprint: projectFingerprint,
+    overallStatus: overallStatus,
     _isBuiltinKey: isBuiltinKey
   };
 })(typeof window !== 'undefined' ? window.KBS : null);

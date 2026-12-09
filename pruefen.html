@@ -52,6 +52,17 @@
     button.secondary { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     .status { font-size: 0.95rem; color: var(--muted); }
+    .monitor {
+      font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
+      font-size: 0.9rem;
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-left: 3px solid #c9a227;
+      padding: 0.55rem 0.75rem;
+      margin: 0 0 1rem;
+      display: none;
+    }
+    .monitor.is-on { display: block; }
     .summary {
       font-family: "Avenir Next", "Segoe UI", "Helvetica Neue", sans-serif;
       font-weight: 600;
@@ -82,13 +93,15 @@
   <main>
     <h1>Projekt prüfen</h1>
     <p class="lead">
-      Wählt einen Projektordner und prüft Baupläne, Markierungen, Inhalte und einen Probeexport
-      im Speicher – ohne <code>dist/</code> zu verändern. Nur Chrome oder Edge.
+      Wähle einen Projektordner. Die Prüfung läuft danach automatisch und schreibt
+      <code>config/pruefbericht.md</code> – für dich und für die KI. Tab bitte offen lassen.
+      Nur Chrome oder Edge.
     </p>
+    <p class="monitor" id="monitorHint" role="status">Prüfmonitor aktiv – Tab bitte offen lassen</p>
     <div class="gate" id="gate">
       <div class="row">
         <button type="button" id="btnPick">Projektordner wählen</button>
-        <button type="button" class="secondary" id="btnRun" disabled>Prüfung starten</button>
+        <button type="button" class="secondary" id="btnRun" disabled>Jetzt prüfen</button>
       </div>
       <p class="status">Status: <strong id="folderLabel">kein Ordner</strong></p>
     </div>
@@ -124,17 +137,119 @@
       var btnRun = document.getElementById('btnRun');
       var resultsEl = document.getElementById('results');
       var summaryEl = document.getElementById('summary');
+      var monitorHint = document.getElementById('monitorHint');
       var ready = false;
+      var running = false;
+      var lastFingerprint = '';
+      var monitorTimer = null;
+      var POLL_MS = 3000;
 
       function setReady(on, label) {
         ready = !!on;
-        btnRun.disabled = !ready;
+        btnRun.disabled = !ready || running;
         folderLabel.textContent = label || (ready ? 'bereit' : 'kein Ordner');
+        if (ready) {
+          monitorHint.classList.add('is-on');
+        } else {
+          monitorHint.classList.remove('is-on');
+        }
       }
 
       function showGate(msg) {
         resultsEl.innerHTML = '';
         summaryEl.textContent = msg || '';
+      }
+
+      function renderReport(report) {
+        var s = report.summary || { ok: 0, warn: 0, err: 0 };
+        if (report.notSetup) {
+          summaryEl.textContent = 'Noch nicht eingerichtet. Bericht: config/pruefbericht.md';
+        } else {
+          var status = KBS.check.overallStatus(s);
+          summaryEl.textContent =
+            'Status ' + status + ' – ' +
+            s.err + ' rot, ' + s.warn + ' gelb, ' + s.ok + ' grün.' +
+            (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '') +
+            ' Bericht: config/pruefbericht.md';
+        }
+        resultsEl.innerHTML = '';
+        (report.findings || []).forEach(function (f) {
+          var div = document.createElement('div');
+          div.className = 'finding ' + (f.level === 'ok' ? 'ok' : f.level === 'warn' ? 'warn' : 'err');
+          var mark = f.level === 'ok' ? 'GRÜN' : f.level === 'warn' ? 'GELB' : 'ROT';
+          div.textContent = mark + ' [' + f.code + '] ' + f.message;
+          if (f.where) {
+            var meta = document.createElement('span');
+            meta.className = 'meta';
+            meta.textContent = 'Ort: ' + f.where;
+            div.appendChild(meta);
+          }
+          resultsEl.appendChild(div);
+        });
+      }
+
+      function runCheck() {
+        if (!ready || running) {
+          return Promise.resolve();
+        }
+        running = true;
+        btnRun.disabled = true;
+        summaryEl.textContent = 'Prüfung läuft …';
+        return KBS.check.runProject()
+          .then(function (report) {
+            return KBS.check.writePruefbericht(report).then(function () {
+              return report;
+            });
+          })
+          .then(function (report) {
+            renderReport(report);
+          })
+          .catch(function (err) {
+            summaryEl.textContent = 'Prüfung abgebrochen.';
+            resultsEl.innerHTML = '';
+            var div = document.createElement('div');
+            div.className = 'finding err';
+            var msg = err && err.message ? err.message : String(err);
+            div.textContent = 'ROT [crash] ' + msg;
+            if (err && err.detail && err.detail !== msg) {
+              var meta = document.createElement('span');
+              meta.className = 'meta';
+              meta.textContent = err.detail;
+              div.appendChild(meta);
+            }
+            resultsEl.appendChild(div);
+          })
+          .then(function () {
+            running = false;
+            btnRun.disabled = !ready;
+            return KBS.check.projectFingerprint().then(function (fp) {
+              lastFingerprint = fp;
+            }).catch(function () { /* ignore */ });
+          });
+      }
+
+      function startMonitor() {
+        if (monitorTimer) {
+          window.clearInterval(monitorTimer);
+        }
+        monitorTimer = window.setInterval(function () {
+          if (!ready || running) {
+            return;
+          }
+          KBS.check.projectFingerprint().then(function (fp) {
+            if (fp && fp !== lastFingerprint) {
+              runCheck();
+            }
+          }).catch(function () { /* ignore */ });
+        }, POLL_MS);
+      }
+
+      function afterFolderReady(label) {
+        setReady(true, label);
+        summaryEl.textContent = 'Ordner gewählt – erste Prüfung …';
+        resultsEl.innerHTML = '';
+        startMonitor();
+        runCheck();
       }
 
       if (!KBS.fs.isSupported()) {
@@ -149,9 +264,7 @@
             setReady(false, 'abgebrochen');
             return;
           }
-          setReady(true, handle.name || 'Projektordner');
-          summaryEl.textContent = 'Ordner gewählt. „Prüfung starten“ ausführen.';
-          resultsEl.innerHTML = '';
+          afterFolderReady(handle.name || 'Projektordner');
         }).catch(function (err) {
           setReady(false, 'Fehler');
           showGate(String(err && err.message ? err.message : err));
@@ -159,57 +272,12 @@
       });
 
       btnRun.addEventListener('click', function () {
-        if (!ready) {
-          return;
-        }
-        btnRun.disabled = true;
-        summaryEl.textContent = 'Prüfung läuft …';
-        resultsEl.innerHTML = '';
-        KBS.check.runProject().then(function (report) {
-          var s = report.summary || { ok: 0, warn: 0, err: 0 };
-          if (report.notSetup) {
-            summaryEl.textContent = 'Noch nicht eingerichtet.';
-          } else {
-            summaryEl.textContent =
-              s.err + ' rot, ' + s.warn + ' gelb, ' + s.ok + ' grün.' +
-              (s.err === 0 && s.warn === 0 ? ' Alles in Ordnung.' : '');
-          }
-          (report.findings || []).forEach(function (f) {
-            var div = document.createElement('div');
-            div.className = 'finding ' + (f.level === 'ok' ? 'ok' : f.level === 'warn' ? 'warn' : 'err');
-            var mark = f.level === 'ok' ? 'GRÜN' : f.level === 'warn' ? 'GELB' : 'ROT';
-            div.textContent = mark + ' [' + f.code + '] ' + f.message;
-            if (f.where) {
-              var meta = document.createElement('span');
-              meta.className = 'meta';
-              meta.textContent = 'Ort: ' + f.where;
-              div.appendChild(meta);
-            }
-            resultsEl.appendChild(div);
-          });
-          btnRun.disabled = false;
-        }).catch(function (err) {
-          summaryEl.textContent = 'Prüfung abgebrochen.';
-          var div = document.createElement('div');
-          div.className = 'finding err';
-          var msg = err && err.message ? err.message : String(err);
-          div.textContent = 'ROT [crash] ' + msg;
-          if (err && err.detail && err.detail !== msg) {
-            var meta = document.createElement('span');
-            meta.className = 'meta';
-            meta.textContent = err.detail;
-            div.appendChild(meta);
-          }
-          resultsEl.appendChild(div);
-          btnRun.disabled = false;
-        });
+        runCheck();
       });
 
-      // Gespeicherten Ordner anbieten
       KBS.fs.restoreProject().then(function (info) {
         if (info && info.handle && info.permission === 'granted') {
-          setReady(true, info.handle.name || 'gespeicherter Ordner');
-          summaryEl.textContent = 'Gespeicherter Ordner wiederhergestellt.';
+          afterFolderReady(info.handle.name || 'gespeicherter Ordner');
         }
       }).catch(function () { /* ignore */ });
     })();

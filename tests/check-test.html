@@ -236,6 +236,28 @@
             }),
           (protoReport.findings || []).map(function (f) { return f.message; }).join(' | ')
         );
+
+        // K1: Prüfbericht schreiben
+        assert('formatPruefbericht vorhanden', typeof KBS.check.formatPruefbericht === 'function');
+        var md = KBS.check.formatPruefbericht(emptyReport, '2026-12-09T17:00:00+01:00');
+        assert(
+          'Prüfbericht enthält Status und Abhilfe',
+          /Status:/.test(md) && /\*\*Problem:\*\*/.test(md) && /\*\*Abhilfe:\*\*/.test(md),
+          md.slice(0, 280)
+        );
+        KBS.fs.attachRoot(KBS.testFs.createRoot(emptySkeleton()));
+        await KBS.check.writePruefbericht(emptyReport);
+        var bericht = await KBS.fs.readText('config/pruefbericht.md');
+        assert(
+          'pruefbericht.md geschrieben',
+          /Prüfbericht/.test(bericht) && /noch nicht eingerichtet/.test(bericht),
+          bericht.slice(0, 200)
+        );
+        var fp1 = await KBS.check.projectFingerprint();
+        assert('Fingerprint nicht leer', !!fp1 && fp1.indexOf('schemas/_global.json') !== -1, fp1.slice(0, 120));
+        // Bericht selbst ändert Fingerprint nicht (ausgeschlossen)
+        var fp2 = await KBS.check.projectFingerprint();
+        assert('Fingerprint ohne pruefbericht', fp1 === fp2);
       } catch (err) {
         assert('Lauf', false, String(err && err.stack || err));
       }

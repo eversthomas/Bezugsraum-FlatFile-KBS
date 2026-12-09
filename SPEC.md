@@ -114,7 +114,7 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 /projekt-root
 ├── start.html          # Einstieg für Menschen (Doppelklick, ohne Server)
 ├── admin.html          # Einstieg Backend (Doppelklick)
-├── pruefen.html        # Projektprüfung (Doppelklick; Probeexport ohne dist/)
+├── pruefen.html        # Projektprüfung / Prüfmonitor (Doppelklick; schreibt config/pruefbericht.md)
 ├── SPEC.md             # dieses Dokument
 ├── README.md           # Orientierung für Mensch und übernehmende KI
 ├── CLAUDE.md           # Kurzregeln für Claude; verweist auf ki/SKILL.md
@@ -130,7 +130,8 @@ Abhängigkeiten laufen nur in eine Richtung: `admin` → `lib`. Kein Modul in `l
 ├── _prototype/         # Design-Prototyp, unverändert (Input)
 ├── config/
 │   ├── site.json       # globale Einstellungen
-│   └── status.json     # Stand der KI-Einrichtung (siehe unten)
+│   ├── status.json     # Stand der KI-Einrichtung (siehe unten)
+│   └── pruefbericht.md # letzter Bericht von pruefen.html (Prüfmonitor; vom Export ignoriert)
 ├── schemas/            # Baupläne der Seitentypen
 ├── templates/          # HTML-Templates (eine Datei pro Seitentyp)
 │   └── partials/       # wiederverwendbare Teile (header, footer)
@@ -174,6 +175,10 @@ Maschinenlesbarer Stand der Einrichtung. Die KI legt die Datei in Station 0 an u
 | `hinweis` | ein Satz für Menschen |
 
 Vorlage für den Inhalt: `ki/vorlagen/status.json`. Vorlage für `PROJEKT.md`: `ki/vorlagen/PROJEKT.md`.
+
+### config/pruefbericht.md
+
+`pruefen.html` schreibt nach jeder Prüfung (und bei geänderten Projektdateien im Prüfmonitor) einen Bericht nach `config/pruefbericht.md`: Zeitstempel, Gesamtstatus (rot/gelb/grün) und Befunde mit Datei, Problem und Abhilfe – so formuliert, dass eine KI sie abarbeiten kann. Die Datei gehört nicht zur Website; der Export ignoriert sie.
 
 ---
 
@@ -495,6 +500,11 @@ Fehler und Warnungen erscheinen **vollständig** und **alle auf einmal** (alle S
 - Beim Öffnen werden alle Seiten einmal geprüft, damit die Markierung „Hinweise“ in der Seitenliste von Anfang an stimmt.
 - Jeder Schritt mit klarer, deutschsprachiger Meldung, falls er scheitert. Fehlt eine Datei beim Laden, nennt die Meldung den Pfad auf Deutsch (z. B. „Datei fehlt: „schemas/_global.json“.“); ein roher Browser-Fehlertext darf nur als Detail darunter stehen.
 
+### Projektprüfung (`pruefen.html`)
+- Nach der Ordnerwahl prüft `pruefen.html` automatisch und schreibt `config/pruefbericht.md` (Zeitstempel, Status rot/gelb/grün, Befunde mit Datei, Problem und Abhilfe).
+- **Prüfmonitor:** Solange der Tab offen bleibt, prüft die Seite alle 3 Sekunden, ob sich Projektdateien geändert haben, und schreibt den Bericht bei Bedarf erneut. Sichtbarer Hinweis: „Prüfmonitor aktiv – Tab bitte offen lassen“.
+- `config/pruefbericht.md` wird vom Export ignoriert (liegt nicht unter `dist/`).
+
 ### Aufbau der Oberfläche
 Drei Bereiche:
 1. **Seitenliste** links: Baum nach `parent` und `order`, Status sichtbar (Entwurf / veröffentlicht), darüber ein fester Eintrag „Globale Inhalte“.
@@ -641,7 +651,7 @@ Gleich sind zwei Seiten, wenn danach Elemente, Attribute und Texte übereinstimm
 - **Testseiten schreiben nie in einen echten Ordner;** sie arbeiten auf einer Kopie im Speicher (`KBS.fs.attachRoot` mit Handles aus `fake-handle.js`).
 - `tests/render-test.html` – rendert die Seiten aus `beispiel/` und vergleicht sie mit `beispiel/erwartet/`. Eine Seite ist nur grün, wenn die Struktur gleich ist **und** keine Warnungen auftreten. Das gerenderte HTML wird immer angezeigt, auch bei ✗.
 - `tests/unit-test.html` – kleine Einzelfälle ohne Ordnerwahl (Randfälle von Pfaden, Direktiven, Sicherheit). Jeder Befund aus einem Review bekommt hier einen Testfall, bevor er behoben wird.
-- `tests/content-test.html`, `tests/export-test.html`, `tests/form-test.html` – Schema/Content, Export und Formularverhalten auf Speicher-Kopie (`fake-handle.js`).
+- `tests/content-test.html`, `tests/export-test.html`, `tests/form-test.html`, `tests/check-test.html` – Schema/Content, Export, Formular und Projektprüfung auf Speicher-Kopie (`fake-handle.js`).
 - **`export-test.html` mit `beispiel/`** exportiert die Speicher-Kopie von `beispiel/` und vergleicht `index.html` und `ueber-uns/index.html` mit `erwartet/` – das ist das Erfolgskriterium aus Abschnitt 9. Eigene Testprojekte laufen getrennt davon und dürfen diesen Vergleich nicht verdecken.
 - Ein Test ersetzt nie genau die Funktion, die er prüfen soll.
 - `fake-handle.js` verhält sich bei ungültigen Namen wie Chrome (`TypeError`) und legt keine Pfade mit `/` als einen Namen an. `tests/fake-fs.js` entfällt.
