@@ -5,7 +5,7 @@
   "slug": "index",
   "description": "Hausarztpraxis in Moers– persönliche Betreuung für die ganze Familie.",
   "parent": null,
-  "order": 1,
+  "order": 10,
   "inMenu": true,
   "status": "published",
   "fields": {

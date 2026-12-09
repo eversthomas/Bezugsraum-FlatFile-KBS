@@ -5,7 +5,7 @@
   "slug": "kontakt",
   "description": "So erreichen Sie die Beispielpraxis in Kamp-Lintfort.",
   "parent": null,
-  "order": 3,
+  "order": 20,
   "inMenu": true,
   "status": "published",
   "fields": {
